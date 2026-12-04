@@ -235,7 +235,11 @@ Pourquoi le tableau s'affiche **après** le `commit` : le SQL Editor n'affiche q
 `pytest tests/sql` : **120 / 120** (97 + 23). `faketime` : samedi 12/12/2026 **120 / 120**, dimanche 13/12/2026 **120 / 120**, 05/01/2027 **120 / 120**. Aucun nouveau test ne lit la date.
 
 ### 10.5 Batterie complète et CI
-_(à compléter)_
+- **Batterie complète en session** (un passage, `bash tests/run-all.sh`, isolation du noyau active) — certain : **COMPLET, RÉUSSI — 1 666 réussis, 0 échoué, 0 SKIP, 5 non bloquants** (les 5 « À TRANCHER » connus de la suite Y, inchangés), code 0. **Étape `sql` : 120 / 0** (97 → 120, la seule étape que FACT-0-bis devait faire bouger). Suite Q : 64 / 0. Rapport daté par le script : commit `73ca49d`, arbre propre (le passage a commencé sur `c9d11bc` + les modifications non encore suivies ; seul ce compte rendu a changé ensuite).
+- **CI de `73ca49d`** — certain :
+  - événement « push » (run 229) : **vert** — COMPLET, RÉUSSI, 1 662 réussis, 0 échoué, 2 SKIP connus (isolation du noyau absente sur le runner, comme `main`), 5 non bloquants ; `sql` 120 / 0 ;
+  - événement « demande de fusion » (run 230) : **ÉCHEC, 1 seul contrôle** — suite Q (recette deux appareils, navigateur) : « Filtre et recherche touchés sur le PC (Interventions) : la mise à jour du téléphone arrive quand même, même écran » (63 / 1) ; `sql` 120 / 0. FACT-0-bis ne touche aucun fichier que la suite Q lit (seulement `tests/sql/`, `tests/supabase-test/`, `docs/`) ; le même commit passe Q sur l'autre événement (64 / 0) et en local (64 / 0). Classement : instabilité de minutage de la suite Q sur le runner (**probable**), pas un effet de FACT-0-bis (**certain** : aucun fichier commun). `tests/*.mjs` est hors périmètre : je n'y touche pas.
+- **Tête finale** (ce commit, compte rendu seulement) : résultat des deux événements dans le message de fin de session et sur la page de #28.
 
 ### 10.6 Fichiers et conflits (certain)
 `git diff --stat c9d11bc` (FACT-0-bis) : 5 fichiers, tous dans la liste autorisée — les trois scripts n° 8, `tests/sql/test_pdp_identifiants.py` et ce compte rendu. `tests/sql/00_supabase_emul.sql` et `tests/sql/conftest.py` : **inchangés** (aucune réécriture du banc).
