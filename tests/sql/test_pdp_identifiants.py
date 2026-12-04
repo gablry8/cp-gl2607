@@ -1,4 +1,4 @@
-# FACT-0 (18/11/2026) — connexion à la plateforme de facturation sur le projet TEST : table climpilot_pdp et fonctions
+# FACT-0 (18/11/2026), complété par FACT-0-bis (04/12/2026) — connexion à la plateforme de facturation sur le projet TEST : table climpilot_pdp et fonctions
 # pdp_cred_set / pdp_cred_get / pdp_cred_delete, sur un VRAI PostgreSQL (banc local, Supabase imité, coffre imité).
 # Lancer : PGHOST=<dossier du socket> PGPORT=54329 pytest -q tests/sql/test_pdp_identifiants.py
 # Base neuve à chaque test : 00_supabase_emul.sql (avec le coffre minimal) + 01_base_actuelle.sql + TOUTES les migrations.
@@ -7,7 +7,11 @@
 # aucune donnée écrite ; copie conforme du relevé du réel (lecture seule du 18/11/2026) et de supabase/schema.sql ; droits ;
 # enregistrer / relire / effacer un identifiant ; retour arrière (refus si la table n'est pas vide) ; script de lecture du réel ;
 # contrôles qui savent dire « À REVOIR » ; garde P6 (aucun droit pour le visiteur non connecté dans public).
-import json, os, re, uuid, pathlib, contextlib
+# FACT-0-bis (relecture de FACT-0) : transactions explicites dans les trois scripts ; retour arrière sous verrou (deux sessions) ;
+# droits du coffre et des colonnes, TRIGGER (et MAINTAIN en 17) ; liste fermée des rôles qui exécutent les fonctions ; refus si un
+# objet existe déjà autrement ; tout annulé si un contrôle n'est pas « OK ». Le SQL Editor n'affiche que le résultat de la DERNIÈRE
+# instruction : resultat_final() fait pareil.
+import json, os, re, uuid, pathlib, contextlib, threading, time
 import psycopg, pytest
 from cible_locale import CibleRefusee, parametres, verifier_connexion
 
@@ -34,6 +38,7 @@ A = '11111111-1111-1111-1111-111111111111'
 B = '22222222-2222-2222-2222-222222222222'
 NB_CONTROLES = 15
 REPERE_VERIF = '-- VÉRIFICATIONS : 15 lignes attendues, TOUTES « OK »'
+REPERE_FIN = '-- FIN DES VÉRIFICATIONS'
 
 # Relevé du réel, lecture seule du 18/11/2026 (pg_attribute, pg_constraint, pg_policies, pg_get_functiondef).
 COLONNES_REEL = ('user_id uuid not null, client_id text not null, secret_id uuid not null, env text, company jsonb, '
@@ -49,22 +54,25 @@ PRIV_TABLE = ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 
 # Droits de la table sur le réel : authenticated = rxtm (lecture, plus REFERENCES, TRIGGER et MAINTAIN laissés par défaut ;
 # MAINTAIN n'existe qu'à partir de PostgreSQL 17), service_role = tout, anon = rien.
 AUTH_TABLE_REEL = {'SELECT', 'REFERENCES', 'TRIGGER'}
+# FACT-0-bis, décision de Gab du 04/12/2026 : TEST plus strict que le réel, l'appli connectée n'y garde que la lecture
+# (contrôle 8 « À REVOIR » attendu sur le réel tant que FACT-A ne l'a pas aligné).
+AUTH_TABLE_TEST = {'SELECT'}
 
 # Libellés des 15 contrôles, dans l'ordre (communs au script TEST et au script de lecture du réel).
-L_COFFRE = 'coffre de Supabase (Vault) présent et utilisable par le propriétaire des fonctions (postgres)'
+L_COFFRE = 'coffre (Vault) : présent, utilisable par le propriétaire des fonctions (postgres), fermé à anon et authenticated'
 L_TABLE = 'table climpilot_pdp présente'
 L_COLONNES = 'climpilot_pdp : colonnes conformes au réel'
 L_CLES = 'climpilot_pdp : clé user_id, liée au compte (effacée avec lui)'
 L_RLS = 'climpilot_pdp : protection par compte activée'
 L_REGLE = 'climpilot_pdp : une seule règle, chacun lit sa propre ligne (authenticated)'
-L_ANON_T = 'climpilot_pdp : aucun droit pour le visiteur non connecté (anon) ni pour public'
-L_AUTH_T = 'climpilot_pdp : appli connectée (authenticated) en lecture seule'
+L_ANON_T = 'climpilot_pdp : aucun droit, même sur une colonne, pour le visiteur non connecté (anon) ni pour public'
+L_AUTH_T = 'climpilot_pdp : appli connectée (authenticated) en lecture seule, aucun autre droit, même sur une colonne'
 L_SERV_T = 'climpilot_pdp : service_role lit et écrit'
 L_SET = 'pdp_cred_set : présente, copie conforme du réel'
 L_GET = 'pdp_cred_get : présente, copie conforme du réel'
 L_DEL = 'pdp_cred_delete : présente, copie conforme du réel'
 L_PROPRIO = 'table et trois fonctions : propriétaire postgres'
-L_FERMEES = 'trois fonctions : aucun droit pour public, anon, authenticated'
+L_FERMEES = 'trois fonctions : exécutables seulement par leur propriétaire et service_role (aucun autre rôle, ni public)'
 L_SERV_F = 'trois fonctions : exécutables par service_role'
 LIBELLES = [L_COFFRE, L_TABLE, L_COLONNES, L_CLES, L_RLS, L_REGLE, L_ANON_T, L_AUTH_T, L_SERV_T,
             L_SET, L_GET, L_DEL, L_PROPRIO, L_FERMEES, L_SERV_F]
@@ -113,15 +121,30 @@ def cnx(user=None, role='authenticated'):
 
 
 def resultat_final(c, script):
-    """Exécute un script SQL complet (une seule transaction implicite, comme le SQL Editor) ; renvoie les lignes du dernier select."""
+    """Exécute un script SQL complet d'un seul envoi, comme le SQL Editor, et renvoie ce que l'éditeur affiche : le résultat de la
+    DERNIÈRE instruction seulement (None si elle ne renvoie pas de lignes, par exemple un « commit » final). Lignes rendues sous la
+    forme (libellé, état), qu'il y ait ou non une colonne de numéro devant."""
     cur = c.execute(script)
     lignes = None
     while True:
-        if cur.description:
-            lignes = cur.fetchall()
+        lignes = [tuple(r[-2:]) for r in cur.fetchall()] if cur.description else None
         if not cur.nextset():
             break
     return lignes
+
+
+def annuler_si_besoin(c):
+    """Après un STOP dans une transaction explicite, la session reste « transaction annulée » : on la referme (rollback)."""
+    if c.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+        c.execute('rollback')
+
+
+def stop(c, script, motif='STOP'):
+    """Le script s'arrête sur un STOP (message conforme au motif) ; renvoie le message ; la session est refermée."""
+    with pytest.raises(psycopg.errors.RaiseException, match=motif) as e:
+        c.execute(script)
+    annuler_si_besoin(c)
+    return str(e.value)
 
 
 def lire(f):
@@ -130,10 +153,50 @@ def lire(f):
 
 
 def verifications(script):
-    """Partie « VÉRIFICATIONS » d'un script (après le repère), sans la ligne du repère."""
+    """Requête des vérifications d'un script : entre le repère et « FIN DES VÉRIFICATIONS », lignes des repères exclues."""
     texte = lire(script)
     assert REPERE_VERIF in texte, f'{script.name} : repère des vérifications absent'
-    return texte.split(REPERE_VERIF, 1)[1].split('\n', 1)[1]
+    assert REPERE_FIN in texte, f'{script.name} : repère de fin des vérifications absent'
+    return texte.split(REPERE_VERIF, 1)[1].split('\n', 1)[1].split(REPERE_FIN, 1)[0]
+
+
+def avant_commit(script, ajout=''):
+    """Le script coupé juste avant son « commit; » (transaction laissée ouverte), avec un ajout éventuel à cet endroit."""
+    texte = lire(script)
+    assert texte.count('\ncommit;') == 1, f'{script.name} : un seul « commit; » attendu (transaction explicite)'
+    return texte.split('\ncommit;', 1)[0] + ('\n' + ajout if ajout else '')
+
+
+def orphelins(c):
+    """Valeurs de la plateforme restées dans le coffre sans ligne de climpilot_pdp pour les retrouver."""
+    if c.execute("select to_regclass('public.climpilot_pdp') is null").fetchone()[0]:
+        return c.execute("select count(*) from vault.secrets where name like 'superpdp\\_%'").fetchone()[0]
+    return c.execute("""select count(*) from vault.secrets s where s.name like 'superpdp\\_%'
+                        and not exists (select 1 from public.climpilot_pdp p where p.secret_id = s.id)""").fetchone()[0]
+
+
+def attendre_verrou(pid, delai=20):
+    """Attend que la session pid soit bloquée sur un verrou (sondage court, aucune attente fixe)."""
+    fin = time.monotonic() + delai
+    with psycopg.connect(**{**ADMIN, 'dbname': BASE['nom']}, autocommit=True) as c:
+        while time.monotonic() < fin:
+            if c.execute("select wait_event_type = 'Lock' from pg_stat_activity where pid = %s", (pid,)).fetchone() == (True,):
+                return True
+            time.sleep(0.05)
+    return False
+
+
+def en_fond(fn):
+    """Lance fn dans un fil ; renvoie (fil, boîte) où boîte reçoit 'ok' ou 'err'."""
+    boite = {}
+    def corps():
+        try:
+            boite['ok'] = fn()
+        except Exception as e:  # noqa: BLE001 — l'erreur est le résultat attendu de certains essais
+            boite['err'] = e
+    f = threading.Thread(target=corps, daemon=True)
+    f.start()
+    return f, boite
 
 
 def objets(c):
@@ -194,8 +257,7 @@ def pdp_set(c, user, client, valeur, env='sandbox'):
 # ---------- verrous du script TEST ----------
 def test_pdp_01_script_test_sans_marqueur_stop_rien_cree():
     with admin() as c:
-        with pytest.raises(psycopg.errors.RaiseException, match='STOP'):
-            c.execute(lire(SCRIPT_TEST))
+        stop(c, lire(SCRIPT_TEST))
         assert objets(c) == (False, 0)
 
 
@@ -203,8 +265,7 @@ def test_pdp_02_script_test_coffre_absent_stop_rien_cree():
     with admin() as c:
         poser_marqueur(c)
         c.execute('drop schema vault cascade')
-        with pytest.raises(psycopg.errors.RaiseException, match='STOP.*coffre'):
-            c.execute(lire(SCRIPT_TEST))
+        stop(c, lire(SCRIPT_TEST), 'STOP.*coffre')
         assert objets(c) == (False, 0)
 
 
@@ -212,8 +273,7 @@ def test_pdp_03_script_test_par_un_autre_role_que_postgres_stop_rien_cree():
     with admin() as c:
         poser_marqueur(c)
         c.execute('set role service_role')
-        with pytest.raises(psycopg.errors.RaiseException, match='STOP.*postgres'):
-            c.execute(lire(SCRIPT_TEST))
+        stop(c, lire(SCRIPT_TEST), 'STOP.*postgres')
         c.execute('reset role')
         assert objets(c) == (False, 0)
 
@@ -265,7 +325,8 @@ def test_pdp_06_copie_conforme_du_releve_du_reel():
             assert c.execute('select md5(pg_get_functiondef(%s::regprocedure))', (f,)).fetchone()[0] == empreinte, f
             assert c.execute('select pg_get_userbyid(proowner), prosecdef from pg_proc where oid = %s::regprocedure', (f,)).fetchone() == ('postgres', True), f
             assert beneficiaires(c, f) == ['postgres', 'service_role'], f  # réel : {postgres=X/postgres,service_role=X/postgres}
-        assert droits_table(c, 'authenticated') == AUTH_TABLE_REEL
+        assert droits_table(c, 'authenticated') == AUTH_TABLE_TEST  # décision de Gab du 04/12 : TEST plus strict
+        assert not c.execute("select has_any_column_privilege('authenticated', 'public.climpilot_pdp'::regclass, 'UPDATE')").fetchone()[0]
         assert droits_table(c, 'service_role') == set(PRIV_TABLE)
         assert droits_table(c, 'anon') == set()
 
@@ -362,8 +423,7 @@ def test_pdp_11_retour_arriere_refuse_si_la_table_n_est_pas_vide():
         pdp_set(c, A, 'client-a', 'valeur-a')
     with admin() as c:
         photo = instantane(c)
-        with pytest.raises(psycopg.errors.RaiseException, match='STOP.*pas vide'):
-            c.execute(lire(SCRIPT_RETOUR))
+        stop(c, lire(SCRIPT_RETOUR), 'STOP.*pas vide')
         assert instantane(c) == photo
         assert objets(c) == (True, 3)
 
@@ -383,8 +443,7 @@ def test_pdp_13_retour_arriere_sans_marqueur_stop_rien_retire():
     with admin() as c:
         assert tous_ok(installer(c))
         c.execute('drop table public.climpilot_marqueur_test')
-        with pytest.raises(psycopg.errors.RaiseException, match='STOP'):
-            c.execute(lire(SCRIPT_RETOUR))
+        stop(c, lire(SCRIPT_RETOUR))
         assert objets(c) == (True, 3)
 
 
@@ -401,28 +460,47 @@ def test_pdp_14_script_reel_lecture_seule_quinze_ok_rien_modifie():
         assert tous_ok(lignes), lignes
         assert [l for l, _ in lignes] == LIBELLES
         assert instantane(c) == photo
-        # le script se place en lecture seule : une écriture ajoutée à la suite, dans la même transaction, est refusée
+        assert c.info.transaction_status == psycopg.pq.TransactionStatus.IDLE  # transaction refermée
+        # tout le script est dans une transaction explicite en lecture seule (begin read only … commit) : une écriture ajoutée
+        # juste avant le « commit » est refusée par la base
+        texte = lire(SCRIPT_REEL)
+        assert re.match(r'(?:\s*--[^\n]*\n)*\s*begin read only;', texte), 'la 1re instruction doit être « begin read only; »'
         with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
-            c.execute(lire(SCRIPT_REEL) + '\ncreate table public.zz_ecriture (x int);')
+            c.execute(avant_commit(SCRIPT_REEL, 'create table public.zz_ecriture (x int);'))
+        annuler_si_besoin(c)
         assert c.execute("select to_regclass('public.zz_ecriture')").fetchone()[0] is None
+        assert instantane(c) == photo
+
+
+def test_pdp_14b_script_reel_droits_du_releve_du_reel_seul_le_controle_8_a_revoir():
+    """Décision de Gab du 04/12 : TEST plus strict que le réel. Avec les droits relevés sur le réel le 18/11 (l'appli connectée
+    garde REFERENCES et TRIGGER ; MAINTAIN n'existe pas en 16), le script du réel affiche le contrôle 8 « À REVOIR », lui seul."""
+    with admin() as c:
+        assert tous_ok(installer(c))
+        c.execute('drop table public.climpilot_marqueur_test')
+        c.execute('grant references, trigger on public.climpilot_pdp to authenticated')
+        assert droits_table(c, 'authenticated') == AUTH_TABLE_REEL
+        lignes = resultat_final(c, lire(SCRIPT_REEL))
+        assert [l for l, _ in lignes] == LIBELLES
+        assert {l for l, e in lignes if e != 'OK'} == {L_AUTH_T}, lignes
 
 
 def test_pdp_15_script_reel_refuse_le_projet_test():
     with admin() as c:
         assert tous_ok(installer(c))  # le marqueur reste
-        with pytest.raises(psycopg.errors.RaiseException, match='STOP.*TEST'):
-            c.execute(lire(SCRIPT_REEL))
+        stop(c, lire(SCRIPT_REEL), 'STOP.*TEST')
 
 
 def test_pdp_16_memes_controles_dans_les_deux_scripts():
     assert verifications(SCRIPT_TEST) == verifications(SCRIPT_REEL)
+    assert verifications(SCRIPT_TEST).count('union all select') == NB_CONTROLES - 1
 
 
 # ---------- les contrôles savent dire « À REVOIR » ----------
 def test_pdp_17_controles_a_revoir_sur_une_base_sans_les_objets():
     with admin() as c:
         lignes = dict(resultat_final(c, verifications(SCRIPT_REEL)))
-        assert list(lignes) == LIBELLES
+        assert sorted(lignes) == sorted(LIBELLES)
         assert lignes[L_COFFRE] == 'OK'  # le coffre, lui, est là
         assert all(lignes[l] == 'À REVOIR' for l in LIBELLES if l != L_COFFRE), lignes
 
@@ -442,6 +520,20 @@ def test_pdp_17_controles_a_revoir_sur_une_base_sans_les_objets():
     ("create or replace function public.pdp_cred_delete(p_user uuid) returns void language plpgsql security definer "
      "set search_path to 'public', 'vault' as $f$ begin delete from public.climpilot_pdp where user_id = p_user; end $f$", {L_DEL}),
     ('drop schema vault cascade', {L_COFFRE}),
+    # FACT-0-bis : coffre ouvert à l'appli ou au visiteur (table entière ou une colonne)
+    ('grant select on vault.secrets to authenticated', {L_COFFRE}),
+    ('grant select (id) on vault.decrypted_secrets to anon', {L_COFFRE}),
+    ('grant delete on vault.decrypted_secrets to authenticated', {L_COFFRE}),
+    # FACT-0-bis : droits colonne par colonne, TRIGGER et REFERENCES sur la table
+    ('grant select (client_id) on public.climpilot_pdp to anon', {L_ANON_T}),
+    ('grant trigger on public.climpilot_pdp to anon', {L_ANON_T}),
+    ('grant references (env) on public.climpilot_pdp to public', {L_ANON_T, L_AUTH_T}),
+    ('grant update (env) on public.climpilot_pdp to authenticated', {L_AUTH_T}),
+    ('grant insert (client_id) on public.climpilot_pdp to authenticated', {L_AUTH_T}),
+    ('grant trigger on public.climpilot_pdp to authenticated', {L_AUTH_T}),
+    ('grant references on public.climpilot_pdp to authenticated', {L_AUTH_T}),
+    # FACT-0-bis : un autre rôle que le propriétaire et service_role peut exécuter une fonction
+    ('grant execute on function public.pdp_cred_get(uuid) to pg_monitor', {L_FERMEES}),
 ])
 def test_pdp_18_controles_a_revoir_quand_un_objet_ou_un_droit_manque(degat, revoir):
     with admin() as c:
@@ -466,3 +558,137 @@ def test_pdp_19_garde_p6_aucun_droit_anon_dans_public_apres_le_script():
           select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')""").fetchall()
         assert ouverts == [], ouverts
+
+
+# ---------- FACT-0-bis : retour arrière sous verrou (deux sessions) ----------
+def test_pdp_20_retour_arriere_et_connexion_en_cours_jamais_de_valeur_orpheline():
+    """Une connexion s'enregistre (2e session, transaction encore ouverte) pendant que le retour arrière démarre. Avant le verrou,
+    le comptage voyait 0 ligne, la table partait avec la ligne validée entre-temps et la valeur restait dans le coffre."""
+    with admin() as c:
+        assert tous_ok(installer(c))
+    s2 = cnx(role='service_role')
+    s1 = admin()
+    try:
+        s2.execute('begin')
+        pdp_set(s2, A, 'client-a', 'valeur-a')  # pas encore validée
+        fil, boite = en_fond(lambda: resultat_final(s1, lire(SCRIPT_RETOUR)))
+        assert attendre_verrou(s1.info.backend_pid), 'le retour arrière devait attendre la 2e session'
+        s2.execute('commit')
+        fil.join(30)
+        assert not fil.is_alive()
+        annuler_si_besoin(s1)
+    finally:
+        s1.close()
+        s2.close()
+    with admin() as c:
+        assert orphelins(c) == 0, 'ligne supprimée et valeur restée dans le coffre'
+        # issue attendue : refus « pas vide » (STOP), la connexion reste entière
+        assert isinstance(boite.get('err'), psycopg.errors.RaiseException) and 'pas vide' in str(boite['err']), boite
+        assert objets(c) == (True, 3)
+        assert c.execute('select count(*) from public.climpilot_pdp p join vault.secrets s on s.id = p.secret_id').fetchone()[0] == 1
+
+
+def test_pdp_21_pendant_le_retour_arriere_une_ecriture_attend_puis_echoue_sans_rien_laisser():
+    """Le verrou est pris AVANT le comptage et gardé jusqu'au « commit » : une 2e session qui veut enregistrer une connexion attend ;
+    à la fin, la table et les fonctions sont parties, l'écriture échoue, rien ne reste dans le coffre."""
+    with admin() as c:
+        assert tous_ok(installer(c))
+    s1 = admin()
+    s2 = cnx(role='service_role')
+    try:
+        s1.execute(avant_commit(SCRIPT_RETOUR))  # comptage fait, suppressions faites, transaction ouverte
+        assert s1.info.transaction_status == psycopg.pq.TransactionStatus.INTRANS
+        fil, boite = en_fond(lambda: pdp_set(s2, A, 'client-a', 'valeur-a'))
+        assert attendre_verrou(s2.info.backend_pid), "l'écriture devait attendre la fin du retour arrière"
+        s1.execute('commit')
+        fil.join(30)
+        assert not fil.is_alive()
+        assert isinstance(boite.get('err'), psycopg.Error), boite
+    finally:
+        s1.close()
+        s2.close()
+    with admin() as c:
+        assert objets(c) == (False, 0)
+        assert orphelins(c) == 0
+        assert c.execute('select count(*) from vault.secrets').fetchone()[0] == 0
+
+
+def test_pdp_22_retour_arriere_transaction_explicite_resultat_affiche_en_dernier():
+    with admin() as c:
+        assert tous_ok(installer(c))
+        texte = lire(SCRIPT_RETOUR)
+        assert 'in access exclusive mode' in texte
+        assert texte.index('in access exclusive mode') < texte.index('count(*)')  # verrou AVANT le comptage
+        assert texte.index('\nbegin;') < texte.index('in access exclusive mode') < texte.index('drop table') < texte.index('\ncommit;')
+        lignes = resultat_final(c, texte)  # ce que le SQL Editor affiche : la dernière instruction
+        assert lignes and len(lignes) == 4 and all(e == 'OK' for _, e in lignes), lignes
+        assert c.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
+
+
+# ---------- FACT-0-bis : script TEST, une seule transaction, refus des objets déjà présents autrement ----------
+TABLE_CONFORME = """create table public.climpilot_pdp (user_id uuid not null primary key references auth.users(id) on delete cascade,
+    client_id text not null, secret_id uuid not null, env text, company jsonb, updated_at timestamptz not null default now())"""
+
+
+@pytest.mark.parametrize('prepa, motif', [
+    ([TABLE_CONFORME, 'alter table public.climpilot_pdp owner to service_role'], 'climpilot_pdp'),
+    (["create table public.climpilot_pdp (user_id uuid primary key, client_id text, secret_id uuid, env text, company jsonb, updated_at timestamptz)"],
+     'climpilot_pdp'),
+    ([TABLE_CONFORME, "create or replace function public.pdp_cred_delete(p_user uuid) returns void language plpgsql security definer "
+      "set search_path to 'public', 'vault' as $f$ begin delete from public.climpilot_pdp where user_id = p_user; end $f$"], 'pdp_cred_delete'),
+    ([TABLE_CONFORME, "create or replace function public.pdp_cred_get(p_user uuid) returns table(client_id text, client_secret text, env text) "
+      "language sql security definer set search_path to 'public', 'vault' as $f$ select null::text, null::text, null::text $f$",
+      'alter function public.pdp_cred_get(uuid) owner to service_role'], 'pdp_cred_get'),
+])
+def test_pdp_23_script_test_refuse_un_objet_deja_present_autrement_rien_modifie(prepa, motif):
+    with admin() as c:
+        poser_marqueur(c)
+        for q in prepa:
+            c.execute(q)
+        photo = instantane(c)
+        msg = stop(c, lire(SCRIPT_TEST), 'STOP.*déjà présent')
+        assert motif in msg, msg
+        assert instantane(c) == photo  # rien modifié : ni fonction créée, ni droit changé, ni corps remplacé
+
+
+def test_pdp_24_script_test_meme_fonction_meme_proprietaire_deja_presente_accepte():
+    """Une installation conforme (même propriétaire, même définition) n'est pas refusée : le script est rejouable."""
+    with admin() as c:
+        assert tous_ok(installer(c))
+        assert tous_ok(resultat_final(c, lire(SCRIPT_TEST)))
+
+
+def test_pdp_25_script_test_un_controle_en_echec_tout_est_annule_et_liste():
+    """Table conforme déjà là, mais avec une 2e règle : le contrôle 6 échoue à la fin → STOP qui le nomme, rien n'est gardé
+    (ni fonctions, ni droits, ni règle recréée)."""
+    with admin() as c:
+        poser_marqueur(c)
+        c.execute(TABLE_CONFORME)
+        c.execute('create policy autre on public.climpilot_pdp for update to authenticated using (true)')
+        photo = instantane(c)
+        msg = stop(c, lire(SCRIPT_TEST), 'STOP.*échec')
+        assert '6' in msg and L_REGLE in msg, msg
+        assert L_TABLE not in msg and L_SET not in msg, msg  # seuls les contrôles en échec sont listés
+        assert instantane(c) == photo
+        assert objets(c) == (True, 0)
+
+
+def test_pdp_26_script_test_coffre_ouvert_a_l_appli_stop_rien_cree():
+    with admin() as c:
+        poser_marqueur(c)
+        c.execute('grant select (id) on vault.secrets to authenticated')
+        stop(c, lire(SCRIPT_TEST), "STOP : le coffre .*n'est pas fermé")  # refus dès le précontrôle, avant la transaction
+        assert objets(c) == (False, 0)
+
+
+def test_pdp_27_script_test_une_seule_transaction_resultat_affiche_en_dernier():
+    texte = lire(SCRIPT_TEST)
+    debut, fin = texte.index('\nbegin;'), texte.index('\ncommit;')
+    for morceau in ('create table if not exists public.climpilot_pdp', 'CREATE OR REPLACE FUNCTION public.pdp_cred_set',
+                    'grant execute on function public.pdp_cred_delete', REPERE_VERIF):
+        assert debut < texte.index(morceau) < fin, morceau
+    with admin() as c:
+        lignes = installer(c)  # ce que le SQL Editor affiche : la dernière instruction, après le « commit »
+        assert tous_ok(lignes), lignes
+        assert [l for l, _ in lignes] == LIBELLES
+        assert c.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
