@@ -1,6 +1,7 @@
 # ClimPilot — Mission FACT-0 : de quoi installer la fonction `superpdp` sur le projet TEST — compte rendu
 
 > Rédigé le 18/11/2026 par Claude (Opus 5.5), **exécutant** de la mission. Relecture à faire par l'autre modèle (Fable 5.1, skill `relecture-p10`).
+> **Complété le 04/12/2026 par FACT-0-bis** (Opus 5.5, exécutant, même branche) : corrections de la relecture de FACT-0, § 10. Les § 0 à 9 sont mis à jour en conséquence (nombre de « OK », gestes, périmètre).
 > Branche **`outillage/fact-pdp-test`**, partie de `origin/main` = `93efedd`. Demande de fusion **en brouillon** : voir § 4.3. **Tests et scripts SQL seulement** : aucun fichier de l'appli, aucune fonction, aucune migration, rien de déployé, **rien écrit sur Supabase** (ni réel ni TEST).
 > Dossier de la mission : `docs/MISSION-FACT.md` § 1.5, 1.6, 2.1, 5.1 à 5.4, 5.6.
 > **Pas d'outil Projects dans cette session** : la copie `claude/ClimPilot-FACT-0-compte-rendu.md` (avec le relevé détaillé du réel) **n'est pas faite** ; son texte est remis à Gab hors dépôt (message de fin de session). La mission n'en dépendait pas.
@@ -10,15 +11,15 @@
 ## Ce que Gab décide / fait (dans l'ordre)
 
 1. Relecture par **Fable 5.1** (`relecture-p10`, fichiers § 9), puis fusion de la demande de fusion (en brouillon). Rien à faire sur les appareils.
-2. **Geste 3** — Supabase **TEST** › SQL Editor : coller tout `tests/supabase-test/8-pdp-TEST.sql` › Run. Attendu : **15 lignes, toutes « OK »** (liste § 2.1). Un « STOP » ou un « À REVOIR » : s'arrêter, noter l'affichage.
-3. **Geste 4a** — TEST › Authentication › Users : copier l'identifiant **du compte de TEST** (pas celui du réel) ; Edge Functions › Secrets : `ALLOWED_USER_IDS` = cet identifiant (§ 2.2).
-4. **Geste 4b** — TEST › Edge Functions : déployer `superpdp` (tout `supabase/functions/superpdp/index.ts` de `main`), vérification du jeton activée. Attendu dans la copie d'essai : « 🔌 Connecter SUPER PDP » (§ 2.2, messages possibles et quoi faire).
-5. **Geste 5** — copie d'essai › Facture électronique : connecter le **bac à sable** ; attendu « 🧪 Connecté — compte de TEST ». Puis, en lecture seule sur TEST : `select env, company->>'env_brut' as env_brut, updated_at from public.climpilot_pdp;` → `sandbox`, `sandbox` (§ 2.3).
-6. Facultatif, quand tu veux : sur le **réel**, `tests/supabase-test/8-REEL-pdp-lecture.sql` (lecture seule) → **15 « OK »** (§ 2.4). Ma lecture du 18/11 n'a trouvé aucun écart avec le dépôt (§ 1.2).
+2. **Geste 3** — Supabase **TEST** › SQL Editor : coller tout `tests/supabase-test/8-pdp-TEST.sql` › Run. Attendu : **15 lignes, toutes « OK »** (liste § 2.1). Un « STOP » : rien n'a été modifié, s'arrêter, noter le message.
+3. **Geste 4a** — vérifier d'abord que le projet ouvert est ClimPilot-TEST ; TEST › Authentication › Users : copier l'identifiant **du compte de TEST** (pas celui du réel) ; Edge Functions › Secrets : `ALLOWED_USER_IDS` = cet identifiant (§ 2.2).
+4. **Geste 4b** — vérifier d'abord que le projet ouvert est ClimPilot-TEST ; TEST › Edge Functions : déployer `superpdp` (tout `supabase/functions/superpdp/index.ts` de `main`), vérification du jeton activée. Attendu dans la copie d'essai : « 🔌 Connecter SUPER PDP » (§ 2.2, messages possibles et quoi faire).
+5. **Geste 5** — vérifier d'abord que la copie d'essai pointe vers TEST (§ 2.3) ; copie d'essai › Facture électronique : connecter le **bac à sable** ; attendu « 🧪 Connecté — compte de TEST ». Puis, en lecture seule sur TEST : `select env, company->>'env_brut' as env_brut, updated_at from public.climpilot_pdp;` → `sandbox`, `sandbox` (§ 2.3).
+6. Facultatif, quand tu veux : sur le **réel**, `tests/supabase-test/8-REEL-pdp-lecture.sql` (lecture seule) → **14 « OK » et le n° 8 « À REVOIR »** (§ 2.4) : écart connu, voulu par ta décision du 04/12 (TEST plus strict que le réel ; alignement du réel : FACT-A, § 11).
 7. Retour arrière sur TEST si besoin : `8-pdp-retour-arriere.sql` (4 « OK ») ; il **refuse** tant qu'une connexion est enregistrée : « Déconnecter » d'abord (§ 6). Garde-fou voulu.
 8. Copier le texte remis hors dépôt dans le Project (`claude/ClimPilot-FACT-0-compte-rendu.md`) : l'outil manquait ici.
 9. Lignes proposées pour `docs/FILE-DES-MISSIONS.md` et `docs/ESSAIS-SUPABASE-TEST.md` (non touchés, interdit ici) : § 8.
-10. Rien à trancher dans cette mission. Une information (§ 1.3) : sur TEST, l'appli connectée garde le droit de **lire sa propre ligne** de la table, comme sur le réel (règle donnée : le réel fait foi pour la copie conforme).
+10. Décision prise le 04/12 (FACT-0-bis) : sur TEST, l'appli connectée n'a **que** la lecture de sa propre ligne (ni REFERENCES, ni TRIGGER, ni MAINTAIN, qui restent sur le réel) ; reports à FACT-A : § 11.
 
 ---
 
@@ -38,47 +39,51 @@
 - Le coffre du réel : même version et mêmes droits que sur TEST.
 
 ### 1.3 Une information, pas une décision
-La consigne de la mission dit « droits : rien pour public, anon, authenticated ; exécution pour service_role seulement ». Pour les **trois fonctions**, c'est exactement le réel et le script. Pour la **table**, le réel laisse à l'appli connectée la lecture de **sa propre ligne** (règle « lecture si propriétaire » du dossier § 5.3) et rien d'autre d'utile ; le script TEST fait pareil (copie conforme, le réel fait foi). L'appli ne lit pas cette table aujourd'hui (seule la fonction serveur la lit, avec `service_role`) : **certain** (recherche dans tout le code). Si tu préfères que TEST soit plus strict que le réel, c'est une ligne du script à changer ; je ne l'ai pas fait.
+La consigne de la mission dit « droits : rien pour public, anon, authenticated ; exécution pour service_role seulement ». Pour les **trois fonctions**, c'est exactement le réel et le script. Pour la **table**, le réel laisse à l'appli connectée la lecture de **sa propre ligne** (règle « lecture si propriétaire » du dossier § 5.3) et rien d'autre d'utile ; le script TEST fait pareil (copie conforme, le réel fait foi). L'appli ne lit pas cette table aujourd'hui (seule la fonction serveur la lit, avec `service_role`) : **certain** (recherche dans tout le code). Si tu préfères que TEST soit plus strict que le réel, c'est une ligne du script à changer ; je ne l'ai pas fait. **Décidé le 04/12/2026 (FACT-0-bis) : TEST plus strict** ; sur TEST, l'appli connectée ne garde que la lecture de sa ligne (§ 10.1, point 3).
 
 ## 2. Tes gestes, pas à pas (libellés du tableau de bord Supabase : **hypothèse**, ils changent souvent)
 
 ### 2.1 Geste 3 — le script sur TEST (≈ 3 min)
-1. supabase.com › projet **ClimPilot-TEST** (vérifie le nom en haut de la page) › **SQL Editor** › nouvelle requête.
+1. supabase.com › projet **ClimPilot-TEST** › **SQL Editor** › nouvelle requête. **Vérifie que le projet ouvert est ClimPilot-TEST** (nom en haut à gauche, et la référence du projet dans l'adresse : `…/project/<référence>/…`, la même que dans l'adresse `url` de ta copie d'essai).
 2. Ouvre `tests/supabase-test/8-pdp-TEST.sql` sur GitHub (branche `main` après la fusion) › bouton « Raw » › tout copier › coller dans l'éditeur › **Run**.
-3. Attendu : un tableau de **15 lignes**, colonne `etat` = **OK** partout, dans cet ordre :
+3. Attendu : un tableau de **15 lignes** (colonnes `n`, `controle`, `etat`), `etat` = **OK** partout, dans cet ordre. Le script fait tout dans **une seule transaction** : si un seul contrôle n'est pas « OK », **tout est annulé** et tu vois un STOP qui donne les numéros en échec, pas le tableau.
 
 | # | contrôle | attendu |
 |---|---|---|
-| 1 | coffre de Supabase (Vault) présent et utilisable par le propriétaire des fonctions (postgres) | OK |
+| 1 | coffre (Vault) : présent, utilisable par le propriétaire des fonctions (postgres), fermé à anon et authenticated | OK |
 | 2 | table climpilot_pdp présente | OK |
 | 3 | climpilot_pdp : colonnes conformes au réel | OK |
 | 4 | climpilot_pdp : clé user_id, liée au compte (effacée avec lui) | OK |
 | 5 | climpilot_pdp : protection par compte activée | OK |
 | 6 | climpilot_pdp : une seule règle, chacun lit sa propre ligne (authenticated) | OK |
-| 7 | climpilot_pdp : aucun droit pour le visiteur non connecté (anon) ni pour public | OK |
-| 8 | climpilot_pdp : appli connectée (authenticated) en lecture seule | OK |
+| 7 | climpilot_pdp : aucun droit, même sur une colonne, pour le visiteur non connecté (anon) ni pour public | OK |
+| 8 | climpilot_pdp : appli connectée (authenticated) en lecture seule, aucun autre droit, même sur une colonne | OK |
 | 9 | climpilot_pdp : service_role lit et écrit | OK |
 | 10 | pdp_cred_set : présente, copie conforme du réel | OK |
 | 11 | pdp_cred_get : présente, copie conforme du réel | OK |
 | 12 | pdp_cred_delete : présente, copie conforme du réel | OK |
 | 13 | table et trois fonctions : propriétaire postgres | OK |
-| 14 | trois fonctions : aucun droit pour public, anon, authenticated | OK |
+| 14 | trois fonctions : exécutables seulement par leur propriétaire et service_role (aucun autre rôle, ni public) | OK |
 | 15 | trois fonctions : exécutables par service_role | OK |
 
 4. **Sinon** :
    - message « STOP : pas de marqueur… » : tu n'es pas sur le projet TEST → ne rien faire d'autre ;
-   - « STOP : coffre de Supabase (Vault) absent… » ou « …ne peut pas se servir du coffre… » : rien n'a été créé ; transmets le message ;
+   - « STOP : coffre de Supabase (Vault) absent… », « …ne peut pas se servir du coffre… » ou « …le coffre (Vault) n'est pas fermé à anon et authenticated… » : rien n'a été créé ; transmets le message ;
    - « STOP : à exécuter avec le rôle postgres… » : l'éditeur n'est pas sur le rôle `postgres` (sélecteur de rôle de l'éditeur, s'il existe) ;
-   - une ligne « À REVOIR » : ne pas passer au geste 4, transmets le tableau.
-5. Recoller le script plus tard ne change rien (rejouable), même après le geste 5.
+   - « STOP : déjà présent(s) sur ce projet avec un autre propriétaire ou une autre définition : … » : une table ou une fonction du même nom existe déjà autrement ; rien n'a été modifié ; transmets le message (ne rien supprimer toi-même) ;
+   - « STOP : contrôle(s) en échec : … TOUT est annulé » : rien n'a été modifié ; ne pas passer au geste 4, transmets le message ;
+   - après un STOP, si l'éditeur affiche ensuite « current transaction is aborted » : colle `rollback;` seul › Run (cela ne fait que refermer la transaction annulée), puis continue.
+5. Recoller le script plus tard ne change rien (rejouable), même après le geste 5 : une installation conforme (même propriétaire, même définition) est acceptée.
 
 ### 2.2 Geste 4 — le secret, puis la fonction (≈ 10 min). **Dans cet ordre.**
 **4a. Le secret `ALLOWED_USER_IDS`**
+0. **Vérifie que le projet ouvert est ClimPilot-TEST** (nom en haut à gauche, et la référence du projet dans l'adresse, comme au geste 3).
 1. TEST › **Authentication** › **Users** : repère le compte avec lequel tu te connectes dans la **copie d'essai** (colonne e-mail), ouvre-le, copie son identifiant (« User UID », 36 caractères `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`). Ce n'est **pas** le même que sur le réel.
 2. TEST › **Edge Functions** › **Secrets** › « Add new secret » : nom `ALLOWED_USER_IDS`, valeur = l'identifiant copié (sans espace, sans guillemets) › Save. S'il existe déjà : le modifier.
 3. Attendu : `ALLOWED_USER_IDS` dans la liste, valeur masquée.
 
 **4b. La fonction `superpdp`**
+0. **Vérifie que le projet ouvert est ClimPilot-TEST** (nom en haut à gauche, et la référence du projet dans l'adresse). Un déploiement sur le réel ici serait un déploiement en production.
 1. Sur GitHub, `main` › `supabase/functions/superpdp/index.ts` › « Raw » › tout copier (1re ligne : `// ClimPilot — Edge Function « superpdp »`).
 2. TEST › **Edge Functions** › « Deploy a new function » › « Via Editor » ; nom : **`superpdp`** (exactement, en minuscules) ; remplace tout le code d'exemple par le texte copié › « Deploy ».
 3. Réglages de la fonction : vérification du jeton (« Verify JWT ») **activée** (valeur par défaut).
@@ -93,6 +98,9 @@ La consigne de la mission dit « droits : rien pour public, anon, authenticated 
 | « Connecte-toi au cloud ClimPilot… » | pas connecté dans la copie d'essai | se connecter |
 
 ### 2.3 Geste 5 — le bac à sable depuis la copie d'essai (≈ 5 min)
+0. **Avant tout, deux vérifications** :
+   - **vérifie que le projet ouvert dans Supabase est ClimPilot-TEST** (nom en haut à gauche, et la référence du projet dans l'adresse) : c'est là que tu feras le contrôle de l'étape 4 ;
+   - **vérifie que la copie d'essai pointe vers TEST** : dans le navigateur, ouvre l'adresse de ta copie d'essai suivie de `/essai-config.js`. La ligne `url` doit commencer par `https://<référence>.supabase.co`, avec **la même référence** que dans l'adresse du tableau de bord de ClimPilot-TEST. Une autre référence : STOP, ne connecte rien. (La copie refuse déjà de démarrer si elle pointe vers le réel : c'est une 2e vérification, voulue.)
 1. Copie d'essai (bandeau rouge « VERSION D'ESSAI »), connectée au cloud avec le compte de TEST › **⚡ Facture électronique**.
 2. Colle le `client_id` et le `client_secret` de ton compte **bac à sable** SUPER PDP › « Connecter ».
 3. Attendu : **« 🧪 Connecté — compte de TEST »**, le nom de la société de test, la ligne « Bac à sable : … ».
@@ -105,7 +113,7 @@ La consigne de la mission dit « droits : rien pour public, anon, authenticated 
 5. Ta copie d'essai doit contenir le `next-superpdp.js` de `main` (règle « bac à sable seulement si `sandbox` », P6+, 03/11/2026). Si elle a été construite avant, la faire reconstruire (`tools/essai/construire-copie-essai.sh`) : **probable** que le résultat attendu soit le même, la plateforme annonçant `sandbox`.
 
 ### 2.4 Facultatif — lecture seule sur le réel (≈ 2 min)
-supabase.com › projet **réel** › SQL Editor › coller tout `tests/supabase-test/8-REEL-pdp-lecture.sql` › Run. Attendu : **15 lignes « OK »**, les mêmes que § 2.1. Le script se met en lecture seule dès sa 1re ligne (une écriture serait refusée par la base) et s'arrête (« STOP ») s'il voit le marqueur de TEST. Il ne lit ni ligne de la table ni coffre.
+supabase.com › projet **réel** › SQL Editor › coller tout `tests/supabase-test/8-REEL-pdp-lecture.sql` › Run. Attendu : **15 lignes, 14 « OK » et le n° 8 « À REVOIR »** (mêmes contrôles que § 2.1). Le n° 8 est l'écart **connu** de ta décision du 04/12 : sur le réel, l'appli connectée garde des droits inutiles sur la table (REFERENCES, TRIGGER, MAINTAIN), à retirer avec FACT-A (§ 11). Toute autre ligne « À REVOIR » : transmets le tableau. Tout le script est dans **une transaction en lecture seule** ouverte dès sa 1re ligne (`begin read only` … `commit`) : une écriture serait refusée par la base. Il s'arrête (« STOP ») s'il voit le marqueur de TEST. Il ne lit ni ligne de la table ni coffre.
 
 ## 3. Tests : rouge, puis vert
 
@@ -150,7 +158,7 @@ Demande de fusion **en brouillon** : [gablry8/cp-gl2607#28](https://github.com/g
 
 ## 5. Fichiers et branches ouvertes
 
-### 5.1 `git diff --stat origin/main` (tests et scripts, commit `159e9fa` ; plus ce compte rendu)
+### 5.1 `git diff --stat origin/main` (tests et scripts, commit `159e9fa` ; plus ce compte rendu) — **périmètre : cinq fichiers ajoutés et un fichier de test complété** (`tests/sql/00_supabase_emul.sql`, ajout en fin de fichier) ; état après FACT-0-bis : § 10.6
 ```
  tests/sql/00_supabase_emul.sql               |  44 +++
  tests/sql/test_pdp_identifiants.py           | 468 +++++++++++++++++++++++++++
@@ -165,7 +173,7 @@ Aucune ligne retirée. Aucun fichier de la liste interdite (appli, `sw.js`, `sup
 `git merge-tree --write-tree HEAD <branche>` (tête `159e9fa`) : **aucun conflit** avec `origin/correctif/compte`, `origin/outillage/environnement-4` et `origin/correctif/preuve-signature`. Tests SQL rejoués sur chacun des trois arbres fusionnés : COMPTE **97 / 97**, ENVIRONNEMENT-4 **97 / 97**, PREUVE-SIGNATURE **124 / 124** (97 + ses 27). Le nouveau test ne bouge pas quand une autre branche ajoute une migration.
 
 ## 6. Retour arrière
-- **TEST** : `tests/supabase-test/8-pdp-retour-arriere.sql` (verrou par marqueur) retire les trois fonctions et la table, **seulement si la table est vide** ; sinon STOP (la valeur rangée dans le coffre resterait sans rien pour la retrouver). Pour vider : copie d'essai › Facture électronique › « Déconnecter » (efface la ligne et la valeur du coffre). Attendu : 4 « OK » ; rejouable. La fonction `superpdp` déployée et le secret se retirent dans Edge Functions (gestes à l'inverse du § 2.2).
+- **TEST** : `tests/supabase-test/8-pdp-retour-arriere.sql` (verrou par marqueur) retire les trois fonctions et la table, **seulement si la table est vide**, dans **une seule transaction** où la table est verrouillée **avant** le comptage et jusqu'à la fin des suppressions (FACT-0-bis) : aucune connexion ne peut s'enregistrer entre les deux ; sinon STOP (la valeur rangée dans le coffre resterait sans rien pour la retrouver). Pour vider : copie d'essai › Facture électronique › « Déconnecter » (efface la ligne et la valeur du coffre). Attendu : 4 « OK » ; rejouable. La fonction `superpdp` déployée et le secret se retirent dans Edge Functions (gestes à l'inverse du § 2.2).
 - **Réel** : rien à retirer (rien n'y est installé ; le script du réel ne fait que lire).
 - **Dépôt** : fusionner ou non cette branche ne change rien à l'appli.
 
@@ -188,5 +196,69 @@ Aucune ligne retirée. Aucun fichier de la liste interdite (appli, `sw.js`, `sup
 2. `tests/supabase-test/8-pdp-retour-arriere.sql`
 3. `tests/supabase-test/8-REEL-pdp-lecture.sql`
 4. `tests/sql/test_pdp_identifiants.py`
-5. `tests/sql/00_supabase_emul.sql` (bloc ajouté en fin de fichier)
+5. `tests/sql/00_supabase_emul.sql` (bloc ajouté en fin de fichier ; inchangé par FACT-0-bis)
 6. ce compte rendu (et la copie du Project, quand elle sera faite)
+
+FACT-0-bis : relecture **courte** possible sur les fichiers 1 à 4 et 6 (le § 10 donne ce qui a changé et pourquoi).
+
+## 10. FACT-0-bis (04/12/2026) : corrections de la relecture de FACT-0
+
+> Exécutant : Claude (Opus 5.5), session Claude Code, branche **`outillage/fact-pdp-test`** (demande de fusion #28, **toujours en brouillon**), partie de `c9d11bc`. Tests, scripts SQL et compte rendu **seulement** : aucun fichier de l'appli, aucune fonction, aucune migration, rien déployé, **rien écrit sur Supabase** (ni réel ni TEST ; aucune lecture en ligne non plus). Les trois fonctions `pdp_cred_*` **ne changent pas** : empreintes des contrôles 10 à 12 identiques (`c4dc578e…`, `7e4e584b…`, `e3a97fd4…`).
+> Décision prise en cours de mission (question posée à Gab, réponse « TEST plus strict ») : contrôle 8 étendu à TRIGGER et MAINTAIN, l'appli connectée ne garde que la lecture sur TEST ; le script du réel affiche donc le n° 8 « À REVOIR » (écart connu, § 11).
+> **Pas d'outil Projects dans cette session** : la copie `claude/ClimPilot-FACT-0-compte-rendu.md` n'est pas mise à jour ; le texte complet est dans le message de fin de session.
+
+### 10.1 Ce qui a changé (certain : lu et exécuté)
+1. **Retour arrière** (`8-pdp-retour-arriere.sql`) : une transaction explicite (`begin` … `commit`) ; la table est verrouillée (`lock … in access exclusive mode`) **avant** le comptage et le reste jusqu'au `commit`, après les suppressions. Une connexion en cours d'enregistrement est attendue puis comptée (→ STOP) ; une connexion qui arrive pendant le retour arrière attend, puis échoue (la table n'existe plus) sans rien laisser dans le coffre. Le tableau des 4 contrôles s'affiche après le `commit`.
+2. **Coffre** (précontrôle et contrôle n° 1 du script TEST, n° 1 du script du réel) : tous les droits que les trois fonctions utilisent vraiment pour `postgres` (usage du schéma, les deux fonctions du coffre, lecture de `vault.secrets.id` et effacement, lecture de `id` et de `decrypted_secret` dans `vault.decrypted_secrets`) ; et **aucun** droit, table entière ou colonne, pour `anon` et `authenticated` sur `vault.secrets` et `vault.decrypted_secrets` (MAINTAIN compris en PostgreSQL 17).
+3. **Droits** : contrôles 7 et 8 étendus aux droits colonne par colonne (`has_any_column_privilege`), à TRIGGER et REFERENCES, et à MAINTAIN quand la version le connaît (≥ 17, lu dans `server_version_num`) ; le 7 regarde aussi les droits donnés à `public` sur une colonne. Le script TEST retire **tous** les droits de l'appli connectée puis lui redonne la seule lecture (décision du 04/12). Contrôle 14 : liste attendue — seuls le propriétaire et `service_role` ont EXECUTE sur les trois fonctions (tout autre rôle, ou `public`, → « À REVOIR »).
+4. **Script TEST** : précontrôles d'abord, **avant** la transaction (ils ne modifient rien ; placés avant pour qu'un refus, le cas le plus fréquent, ne laisse pas la session en « transaction annulée »), dont le **refus** d'une table ou d'une fonction déjà présente avec un autre propriétaire ou une autre définition (colonnes, clés, empreinte) : STOP qui nomme les objets. Puis **une seule transaction** : table, droits, fonctions, et les 15 vérifications ; si une seule n'est pas « OK », **tout est annulé** et le STOP liste les contrôles en échec (numéro et libellé). Le tableau s'affiche après le `commit`. **Rejeu sur une installation conforme : toujours 15 « OK »** (testé).
+5. **Script du réel** : tout le script dans `begin read only;` … `commit;` (1re instruction) ; il ne lit toujours ni ligne de la table ni coffre. Le tableau s'affiche après le `commit` en relisant le résultat rangé pour la session (réglage `climpilot.pdp_controles`, sans écriture).
+6. **Compte rendu** : vérification du projet ouvert avant les gestes 4a, 4b et 5 ; vérification que la copie d'essai pointe vers TEST avant le geste 5 ; périmètre corrigé (§ 5.1) ; § 11 « Reporté à FACT-A ».
+
+Pourquoi le tableau s'affiche **après** le `commit` : le SQL Editor n'affiche que le résultat de la **dernière** instruction (**probable** : comportement de PostgreSQL pour un envoi de plusieurs instructions, confirmé par des retours d'utilisateurs de Supabase ; pas de documentation officielle trouvée). Un `commit` en dernier aurait affiché « Success. No rows returned ». Les tests imitent l'éditeur : seul le résultat de la dernière instruction compte.
+
+**Nombre de « OK » attendus** : `8-pdp-TEST.sql` **15 « OK »** (inchangé, une colonne `n` en plus) ; `8-pdp-retour-arriere.sql` **4 « OK »** (inchangé) ; `8-REEL-pdp-lecture.sql` **14 « OK » + n° 8 « À REVOIR »** (écart connu).
+
+### 10.2 Rouge sur les scripts de FACT-0 (certain ; journaux hors dépôt, dossier de travail de la session)
+- Nouveau fichier de tests joué contre les scripts de `c9d11bc` : **40 échecs / 54**.
+- Le test à deux sessions (20) échoue **sur le défaut visé** : « ligne supprimée et valeur restée dans le coffre » (1 valeur orpheline). Le 21 (écriture pendant le retour arrière) échoue faute de transaction explicite.
+- Refus des objets déjà présents (23, 4 cas), annulation sur contrôle en échec (25), coffre ouvert à l'appli (26) : « DID NOT RAISE » (l'ancien script installait quand même ; il **remplaçait** même en silence une fonction de corps différent).
+- Anciens contrôles face aux 11 nouveaux dégâts du test 18 (script à part, hors dépôt) : **10 sur 11 passaient inaperçus** (tout « OK ») — coffre ouvert à `authenticated` ou à `anon` (table ou colonne), lecture d'une colonne par `anon`, REFERENCES d'une colonne donné à `public`, écriture d'une colonne, TRIGGER ou REFERENCES pour `authenticated`, EXECUTE donné à un autre rôle. Le 11e (TRIGGER pour `anon`) était déjà vu : gardé comme non-régression.
+- Script du réel : l'écriture ajoutée avant le `commit` n'est pas testable (pas de `commit`) → échec.
+
+### 10.3 Vert (certain)
+- `tests/sql/test_pdp_identifiants.py` : **54 / 54** (31 avant, **23 nouveaux** : 14b, 11 cas de plus au 18, 20 à 27 dont 4 cas au 23). Tests à deux sessions rejoués 15 fois : 15 / 15 verts (aucune attente fixe : sondage court de `pg_stat_activity`).
+- Mutations (copies restaurées, comparées) : verrou du retour arrière retiré → 20 et 22 échouent ; `begin` retiré → 21 et 22 ; refus des objets déjà présents neutralisé → 23 (4 cas) ; annulation sur contrôle en échec neutralisée → 25 ; précontrôle « coffre fermé » affaibli → 26 (après un test resserré : sans cela, le contrôle n° 1 annulait déjà tout, mais le test ne distinguait pas les deux barrières) ; droits de l'appli non retirés → 42 échecs (le contrôle 8 échoue, tout est annulé, l'installation manque partout) ; `begin read only` remplacé par `begin` → 14.
+- Les deux scripts ont **exactement** le même bloc de 15 contrôles (test 16, entre les repères « VÉRIFICATIONS » et « FIN DES VÉRIFICATIONS »).
+
+### 10.4 Tests SQL complets et faketime (certain)
+`pytest tests/sql` : **120 / 120** (97 + 23). `faketime` : samedi 12/12/2026 **120 / 120**, dimanche 13/12/2026 **120 / 120**, 05/01/2027 **120 / 120**. Aucun nouveau test ne lit la date.
+
+### 10.5 Batterie complète et CI
+_(à compléter)_
+
+### 10.6 Fichiers et conflits (certain)
+`git diff --stat c9d11bc` (FACT-0-bis) : 5 fichiers, tous dans la liste autorisée — les trois scripts n° 8, `tests/sql/test_pdp_identifiants.py` et ce compte rendu. `tests/sql/00_supabase_emul.sql` et `tests/sql/conftest.py` : **inchangés** (aucune réécriture du banc).
+```
+ tests/sql/test_pdp_identifiants.py           | 280 ++++++++++++++++++++++++---
+ tests/supabase-test/8-REEL-pdp-lecture.sql   | 182 ++++++++++-------
+ tests/supabase-test/8-pdp-TEST.sql           | 260 +++++++++++++++++--------
+ tests/supabase-test/8-pdp-retour-arriere.sql |  24 ++-
+ (+ docs/FACT-0-COMPTE-RENDU.md)
+```
+Toute la branche contre `origin/main` : cinq fichiers ajoutés (`docs/FACT-0-COMPTE-RENDU.md`, les trois scripts n° 8, `tests/sql/test_pdp_identifiants.py`) et un fichier de test complété (`tests/sql/00_supabase_emul.sql`, 44 lignes ajoutées en fin de fichier, 0 retirée) ; 0 ligne retirée de `main`.
+`git merge-tree --write-tree` (tête `ff24f4c`) : **aucun conflit** avec `origin/correctif/compte` (`037f339`), `origin/outillage/environnement-4` (`441c02f`) et `origin/correctif/preuve-signature` (`96c12f4`). Tests SQL rejoués sur chacun des trois arbres fusionnés : COMPTE **120 / 120**, ENVIRONNEMENT-4 **120 / 120**, PREUVE-SIGNATURE **147 / 147** (120 + ses 27).
+
+### 10.7 Ce qui n'a pas pu être vérifié
+- Rien n'a été joué sur le vrai projet TEST ni sur le réel (PostgreSQL 17, rôles réels) : seulement PostgreSQL 16 local, coffre imité. Ton geste 3 le dira.
+- **MAINTAIN** : PostgreSQL 16 ne le connaît pas ; la branche « ≥ 17 » des contrôles n'est **pas exécutée** sur le banc (**probable** qu'elle marche : même fonction `has_table_privilege`, droit documenté en 17).
+- Les droits de `postgres` sur le coffre (précontrôle et contrôle n° 1) : sur le banc, `postgres` est super-utilisateur, le refus ne se provoque pas. Il faudrait un vrai rôle non super-utilisateur dans le banc : réécriture du banc, **non faite** (consigne).
+- Sur le vrai Supabase, un droit colonne par colonne d'`anon` ou d'`authenticated` sur le coffre n'a jamais été relu (FACT-0 n'a lu que les droits de table) : **probable** qu'il n'y en ait pas ; s'il y en avait, le geste 3 s'arrêterait (STOP « coffre … pas fermé »), voulu.
+- Après un STOP dans une transaction, PostgreSQL laisse la session « transaction annulée » (vu sur le banc). Si le SQL Editor réutilise la même connexion, la requête suivante peut afficher « current transaction is aborted » : `rollback;` seul la referme (**hypothèse** sur le comportement de l'éditeur, consigne écrite aux § 2.1 et en tête des scripts).
+- L'affichage du **dernier** résultat seulement par le SQL Editor : **probable** (§ 10.1), non vu dans l'éditeur.
+- Le réglage de session `climpilot.pdp_controles` (réglage personnalisé, accepté par PostgreSQL sans droit particulier) : **probable** qu'il soit accepté par Supabase ; sinon les scripts s'arrêtent avec une erreur, sans rien modifier.
+
+## 11. Reporté à FACT-A (deux bases)
+- **Retirer le droit de lecture directe de `climpilot_pdp` par `authenticated`** (et, sur le réel, les droits inutiles REFERENCES, TRIGGER, MAINTAIN : contrôle 8 « À REVOIR » sur le réel en attendant). L'appli ne lit pas cette table : la fonction serveur la lit (avec `service_role`) et masque le `client_id`. La règle « lecture si propriétaire » partirait avec. Changement de droits sur les deux bases : migration, donc mission à part.
+- **Faire refuser par `superpdp`, sur TEST, un compte dont l'environnement n'est pas le bac à sable, AVANT tout enregistrement** (aujourd'hui, le contrôle se fait par les messages de l'appli et le contrôle en lecture du geste 5.4 ; la fonction serveur n'est pas modifiée ici).
+
