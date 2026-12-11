@@ -835,19 +835,33 @@ await calme(S10, TEL10); await pret(S10, TEL10);
 const c10 = { telB: await noteDe(TEL10, ids10[1]), srvA: noteSrv(ids10[0]), srvB: noteSrv(ids10[1]), srvC: noteSrv(ids10[2]) };
 r('Enregistré pendant un envoi qui croise une modification du PC : la fusion garde les trois modifications',
   c10.telB === 'B2 conflit' && c10.srvA === 'A2 conflit' && c10.srvB === 'B2 conflit' && c10.srvC === 'C2 sur le PC', j(c10));
-/* d. filtre d'affichage touché sur le PC : la mise à jour n'attend pas */
+/* d. filtre d'affichage touché sur le PC : la mise à jour n'attend pas
+   OUTILLAGE-5 (11/12/2026) : rouge 2 fois sur la CI ({"v":"nx_journee","recharges":1} : la note arrive, l'écran n'est pas gardé). Cause (défaut du TEST) :
+   le saut d'horloge de 21 s (pour passer le délai de 20 s entre deux vérifications) tombait parfois PENDANT un rechargement déjà lancé par la
+   vérification de chaque minute (verifMinute), juste après l'envoi du téléphone. La page suivante voyait alors un rechargement « vieux » de plus de
+   10 s (horloge de la page) et, comme voulu par l'appli (next-raccourcis.js : jamais après un F5), ne rouvrait pas l'écran ; « Ma journée » prenait
+   la main. Reproduit à coup sûr en forçant ce moment (copie hors dépôt, 3 sur 3). Dans la vraie vie, l'horloge ne saute pas pendant un rechargement.
+   Correction : l'horloge de la page du PC est mise EN PAUSE (au repos, rien à envoyer) avant que le téléphone écrive ; aucune minuterie de la page ne
+   part alors avant le saut. Le saut et la reprise sont faits ensuite : la vérification de chaque minute (si elle tombe) ou le retour sur la fenêtre
+   lancent la mise à jour APRÈS le saut, comme sur un vrai PC. Même contrôle ; les conditions de mise en place sont ajoutées au détail et exigées. */
 await revenir(S10, PC10); await vueAffichee(S10, PC10, 'dep');
 const opt = await PC10.p.evaluate(() => { const s = document.getElementById('depFilter'); const o = [...s.options].find((x) => !x.selected); return o ? o.value : null; });
 if (opt != null) await PC10.p.selectOption('#depFilter', opt);
 await PC10.p.locator('#depSrch').fill('fictif');
+await pret(S10, PC10);
+const reposD = await auRepos(PC10);
+const tPause = await PC10.p.evaluate(() => Date.now());
+await PC10.p.clock.pauseAt(tPause + 1000); /* au plus 1 s plus tard que l'instant lu (une heure passée serait refusée par Playwright) */
 await noter(TEL10, ids10[2], 'Pendant le filtre'); await pret(S10, TEL10);
 let n0 = PC10.chargements;
+const avantSaut = await PC10.p.evaluate(() => ({ gel: !!window.__cpGel, recharge: !!window.__rechargeEnCours, pret: !!(window.nxStore && nxStore.ready) })).catch((e) => ({ err: String(e && e.message || e).slice(0, 80) }));
 await PC10.p.clock.fastForward(21000);
+await PC10.p.clock.resume();
 await PC10.p.evaluate(() => window.dispatchEvent(new Event('focus')));
 /* attente sur condition : le PC s'est rechargé avec la note du téléphone (au plus 25 s) */
 await attendreQue(async () => PC10.chargements > n0 && (await noteDe(PC10, ids10[2]).catch(() => '')) === 'Pendant le filtre', 25000); await calme(S10, PC10);
-const d10 = { note: await noteDe(PC10, ids10[2]), v: await lire(S10, PC10, () => window._curView), recharges: PC10.chargements - n0 };
-r('Filtre et recherche touchés sur le PC (Interventions) : la mise à jour du téléphone arrive quand même, même écran', d10.note === 'Pendant le filtre' && d10.v === 'dep' && d10.recharges >= 1, j(d10));
+const d10 = { note: await noteDe(PC10, ids10[2]), v: await lire(S10, PC10, () => window._curView), recharges: PC10.chargements - n0, reposD, avantSaut };
+r('Filtre et recherche touchés sur le PC (Interventions) : la mise à jour du téléphone arrive quand même, même écran', reposD && avantSaut.gel === false && avantSaut.recharge === false && d10.note === 'Pendant le filtre' && d10.v === 'dep' && d10.recharges >= 1, j(d10));
 /* e. une case enregistrée tout de suite ne clôt pas la saisie d'un autre bloc de l'écran */
 await vueAffichee(S10, TEL10, 'params');
 await TEL10.p.locator('#pe_avis').fill('https://g.page/r/q10-pas-enregistre/review');
