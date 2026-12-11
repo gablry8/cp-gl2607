@@ -767,7 +767,11 @@ const observateurVoile = () => {
     obs.observe(document, { childList: true, subtree: true }); };
   armer(); window.__q10Armer = armer; };
 await PC10.p.addInitScript(observateurVoile); /* pages suivantes */
-await PC10.p.evaluate(observateurVoile);      /* page actuelle */
+/* page actuelle — OUTILLAGE-5 (11/12/2026) : lecture tolérante à un rechargement (lire, banc-appareils.mjs). « Essai interrompu — Execution context
+   was destroyed » (FACT-0 en local, puis 2 fois sous charge ici) venait de CETTE ligne (pile relevée) : juste après l'ouverture d'« Interventions », un
+   envoi du PC en conflit avec la connexion du téléphone rechargeait la page pendant la pose de l'observateur. Après un rechargement, l'observateur
+   est déjà posé par le script d'initialisation ci-dessus ; la reprise attend que le PC soit calme. Aucun contrôle changé. */
+await lire(S10, PC10, observateurVoile);
 /* « l'état d'avant n'est pas réenregistré » : le réenregistrement fait pendant le voile ne marque RIEN à envoyer.
    - cas d'origine (PC sans modification en attente au moment du voile, dirtyAvant false) : exigence inchangée, rien à envoyer après (dirty false),
      et en plus le compteur d'écritures de l'appli (_cpEcritures, qui n'avance pas pendant le gel : markDirty) n'a pas bougé ;
