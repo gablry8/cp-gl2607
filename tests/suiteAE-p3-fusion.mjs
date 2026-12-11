@@ -113,14 +113,22 @@ const PARAMS = () => { Object.assign(P.entreprise, { nom: 'Froid Essai (fictif)'
   const O = await lire(S, PC, () => (DEVIS.find((d) => d.statut === 'accepte') || {}).id);
   try {
     /* le PC « ancienne version » : la seconde passe de cpMerge et la garde à la réception ne font rien (comme en 1134) — jusqu'à son prochain rechargement */
-    const stub = await lire(S, PC, () => { window.cpFusionEtats = function () { return { out: {}, arbitrages: [] }; }; return typeof window.cpFusionEtats; });
+    /* OUTILLAGE-5 (11/12/2026) : échec aléatoire sur la CI (#28, d93d48a) : serveur « annulé » + date, journal du téléphone vide = la fusion du PC
+       s'est faite avec la VRAIE règle P3, donc sans le faux « ancien code ». Cause probable : un envoi automatique du PC encore en attente (la
+       connexion du téléphone venait de changer le serveur) part après la pose du faux, tombe en conflit, et le rechargement qui suit efface le faux.
+       Reproduit par mutation (envoi en attente sur le PC juste avant la pose) : ancien test ROUGE, même signature. Correction : le PC est mis au
+       repos (envoi fait, rechargement absorbé) AVANT la pose, et la mise en place exige que le faux soit toujours là juste avant le retour du réseau. */
+    await pret(S, PC);
+    const chStub = PC.chargements;
+    const stub = await lire(S, PC, () => { window.cpFusionEtats = function () { return { out: {}, arbitrages: [] }; }; window.cpFusionEtats.__ae5 = 1; return typeof window.cpFusionEtats; });
     const c0 = S.conflits, e0 = S.ecritures;
     await couper(S, PC);
     const okAnn = await annuler(S, TEL, O, 'abandon'); await synchroAuto(S, TEL);
     await lire(S, PC, (x) => { planifDevis(x[0], x[1]); }, [O, JOUR]);
+    const stubAvantRetour = await lire(S, PC, () => !!(window.cpFusionEtats && window.cpFusionEtats.__ae5)), chargementsAvantRetour = PC.chargements - chStub;
     await retablir(S, PC); await pret(S, PC);
     const sApresPC = devisSrv(S, O);
-    r('AE5 — mise en place : le PC « ancienne version » fusionne avec l\'ancienne règle et renvoie O « accepté » + date (l\'annulation du téléphone est perdue sur le serveur)', stub === 'function' && okAnn === true && S.conflits - c0 >= 1 && sApresPC.statut === 'accepte' && sApresPC.datePlanif === JOUR, j({ stub, okAnn, conflits: S.conflits - c0, srv: { statut: sApresPC.statut, date: sApresPC.datePlanif } }));
+    r('AE5 — mise en place : le PC « ancienne version » fusionne avec l\'ancienne règle et renvoie O « accepté » + date (l\'annulation du téléphone est perdue sur le serveur)', stub === 'function' && stubAvantRetour === true && okAnn === true && S.conflits - c0 >= 1 && sApresPC.statut === 'accepte' && sApresPC.datePlanif === JOUR, j({ stub, stubAvantRetour, chargementsAvantRetour, okAnn, conflits: S.conflits - c0, srv: { statut: sApresPC.statut, date: sApresPC.datePlanif } }));
     /* le téléphone (P3) reçoit cet état : la garde à la réception remet « annulé » et renvoie (une écriture) */
     const e1 = S.ecritures;
     await revenir(S, TEL); await pret(S, TEL);
