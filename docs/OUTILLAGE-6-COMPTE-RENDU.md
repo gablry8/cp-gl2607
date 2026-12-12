@@ -7,9 +7,10 @@
 
 ## Ce que Gab décide / fait (dans l'ordre)
 1. **Fait ici** : le compteur de la suite W oubliait des enveloppes. Corrigé (1 ligne de test), golden régénéré avec ton accord : `go` 14 → **18**, `compute` 2 → **3**, `recalc` 2 → **3**. Rien d'autre n'a bougé dans le golden.
+   - **À confirmer par toi** : la suite AB (contrôle AB12) fige l'empreinte de chaque golden pour repérer une régénération non voulue. J'ai remplacé **la seule empreinte d'`enveloppes.json`** (1 ligne de `tests/suiteAB-securite.mjs`), sinon la batterie reste rouge. C'est la suite directe de ta régénération ; si tu préfères qu'on en parle avant, ne fusionne pas (§ 2.4).
 2. **Rien ne change dans l'appli** : le nombre réel d'enveloppes était déjà 18 / 3 / 3 ; seul le comptage du test était faux.
 3. **Ton geste** : relecture par **Fable 5.1** (`relecture-p10`) et par ChatGPT (fichiers en fin de compte rendu), puis fusion.
-4. **Ordre de fusion** : cette branche ne touche aucun fichier de #24 (COMPTE) ni de #29 (OUTILLAGE-5). Avec le compteur corrigé, le code de #24 donne le même golden (vérifié, § 2.4) : l'ordre de fusion est libre.
+4. **Ordre de fusion** : cette branche ne touche aucun fichier de #24 (COMPTE) ni de #29 (OUTILLAGE-5). Avec le compteur corrigé, le code de #24 donne le même golden (vérifié, § 2.5) : l'ordre de fusion est libre.
 5. **CORRECTIF-Q7 n'est pas lancé** : il attend la fusion de #24 (COMPTE) **et** de cette branche (règle du prompt du 12/12). Les deux sont des gestes à toi.
 6. **Pas de faille, pas de montant, pas de golden Y ou Z touché.**
 7. Résultats : preuve rouge sur `main`, verte sur la branche ; suite W 64 / 0 ; batterie et CI : § 4 et § 5.
@@ -83,8 +84,14 @@ Rien d'autre dans la suite.
 - Suite W **avant** régénération, code corrigé : 61 réussis, **3 échecs**, exactement les trois attendus : « enveloppes de go : 18 (figé : 14) ; compute : 3 (figé : 2) ; recalc : 3 (figé : 2) ».
 - Suite W **après** régénération : **64 réussis, 0 échec** (`CP_SUITES=suiteW-enveloppes`, code 3 = passage partiel normal).
 
-### 2.4 Compatibilité avec #24 (COMPTE, `correctif/compte`) — certain
+### 2.4 Empreinte du golden dans AB12 (certain : batterie lue)
+- La première batterie complète (§ 4) a échoué sur AB12 : « Références golden … 20 fichiers identiques à ceux de main (aucune régénération sur cette branche) », détail `enveloppes.json`. C'est **voulu** : AB12 est un garde-fou contre une régénération non annoncée.
+- Correction : `tests/suiteAB-securite.mjs` l. 587, empreinte sha256 d'`enveloppes.json` `3595c295…888e` (celle de `main`) → `b5d83e54…d184` (le nouveau golden). Les 19 autres empreintes (Y, Z, U) ne changent pas.
+- Après : suite AB **86 / 0**.
+
+### 2.5 Compatibilité avec #24 (COMPTE, `correctif/compte`) — certain
 Compteur corrigé appliqué au code de `origin/correctif/compte` : 44 couches, **0 écart** avec le nouveau golden `statique`. #24 ne modifie ni `tests/suiteW-enveloppes.mjs` ni `tests/golden/enveloppes.json`. Les parties W2 et W3 n'ont pas été rejouées sur #24 (hors périmètre : cette branche ne les change pas).
+`git merge-tree --write-tree` de cette branche avec `origin/correctif/compte` (#24) puis avec `origin/outillage/tests-stables-5` (#29) : **aucun conflit** (code 0 dans les deux cas). Ni #24 ni #29 ne touchent `tests/suiteAB-securite.mjs` ni `tests/golden/`.
 
 ## 3. Golden `tests/golden/enveloppes.json` : avant / après
 Régénéré par `CP_GOLDEN_REGEN=1 CP_SUITES=suiteW-enveloppes bash tests/run-all.sh`. Comparaison clé par clé des trois parties (`statique`, `doubleExecution`, `couche404`) : **seules `statique.go`, `statique.compute` et `statique.recalc` ont changé**. `doubleExecution` (44 couches) et `couche404` (2 couches) sont identiques octet pour octet.
@@ -98,7 +105,11 @@ Régénéré par `CP_GOLDEN_REGEN=1 CP_SUITES=suiteW-enveloppes bash tests/run-a
 `git diff --stat` du golden : 6 lignes ajoutées, 0 supprimée.
 
 ## 4. Batterie complète (locale)
-BATTERIE_A_REMPLIR
+- **1er passage** (contenu de `511aa86`, avant la mise à jour d'AB12) : **1 690 réussis, 3 échoués**, 0 SKIP, 5 non bloquants (les « À TRANCHER » connus de Y).
+  - AB12 (1 échec) : l'empreinte d'`enveloppes.json`, attendue (§ 2.4).
+  - Suite Q (2 échecs) : « PC resté ouvert, revenu au premier plan… » (`{"note":"Vu sur le téléphone","v":"nx_journee"}`) et « Conflit pendant une saisie… ». **Sans lien avec cette branche (certain)** : Q ne lit ni `suiteW-enveloppes.mjs` ni `enveloppes.json`. Le symptôme (la vue revient à « Ma journée ») ressemble à l'instabilité de Q traitée par #29 (OUTILLAGE-5), pas encore fusionnée (probable).
+- **Contrôles rejoués un par un** (`ea01354`) : AB 86 / 0 ; Q **64 / 0 deux fois de suite** ; W 64 / 0 sous faketime au samedi 19/12/2026, au dimanche 20/12/2026 et au 05/01/2027 (date lue dans chaque rapport).
+- **2e passage complet** (`ea01354`) : BATTERIE2_A_REMPLIR
 
 ## 5. CI
 CI_A_REMPLIR
