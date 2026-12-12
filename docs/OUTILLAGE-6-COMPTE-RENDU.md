@@ -3,17 +3,17 @@
 > Rédigé le 12/12/2026 par Claude (Opus 5.5), **exécutant** de la mission. Tests seulement : **aucun fichier de l'appli**.
 > Accord écrit de Gab du 12/12/2026 (en tête du prompt) : régénération de `tests/golden/enveloppes.json`, partie « statique » seulement (`go`, `compute`, `recalc`). Aucune autre régénération.
 > **Pas d'outil Projects dans cette session** : la copie dans le Project n'est pas faite. Tout le compte rendu est aussi dans le message final.
-> Tout est **sur une branche** : `outillage/compteur-w-6` (demande de fusion en brouillon, § 7). Rien n'est en ligne (main), rien sur TEST.
+> Tout est **sur une branche** : `outillage/compteur-w-6` (demande de fusion **#30**, en brouillon). Rien n'est en ligne (main), rien sur TEST.
 
 ## Ce que Gab décide / fait (dans l'ordre)
 1. **Fait ici** : le compteur de la suite W oubliait des enveloppes. Corrigé (1 ligne de test), golden régénéré avec ton accord : `go` 14 → **18**, `compute` 2 → **3**, `recalc` 2 → **3**. Rien d'autre n'a bougé dans le golden.
    - **À confirmer par toi** : la suite AB (contrôle AB12) fige l'empreinte de chaque golden pour repérer une régénération non voulue. J'ai remplacé **la seule empreinte d'`enveloppes.json`** (1 ligne de `tests/suiteAB-securite.mjs`), sinon la batterie reste rouge. C'est la suite directe de ta régénération ; si tu préfères qu'on en parle avant, ne fusionne pas (§ 2.4).
 2. **Rien ne change dans l'appli** : le nombre réel d'enveloppes était déjà 18 / 3 / 3 ; seul le comptage du test était faux.
 3. **Ton geste** : relecture par **Fable 5.1** (`relecture-p10`) et par ChatGPT (fichiers en fin de compte rendu), puis fusion.
-4. **Ordre de fusion** : cette branche ne touche aucun fichier de #24 (COMPTE) ni de #29 (OUTILLAGE-5). Avec le compteur corrigé, le code de #24 donne le même golden (vérifié, § 2.5) : l'ordre de fusion est libre.
+4. **Ordre de fusion** : cette branche ne touche aucun fichier de #24 (COMPTE) ni de #29 (OUTILLAGE-5), aucun conflit. Avec le compteur corrigé, le code de #24 donne le même golden (vérifié, § 2.5) : l'ordre de fusion est libre.
 5. **CORRECTIF-Q7 n'est pas lancé** : il attend la fusion de #24 (COMPTE) **et** de cette branche (règle du prompt du 12/12). Les deux sont des gestes à toi.
 6. **Pas de faille, pas de montant, pas de golden Y ou Z touché.**
-7. Résultats : preuve rouge sur `main`, verte sur la branche ; suite W 64 / 0 ; batterie et CI : § 4 et § 5.
+7. Résultats : preuve rouge sur `main`, verte sur la branche ; W 64 / 0 (et aux 3 dates faketime) ; batterie locale 1 693 / 0 ; CI de `ea01354` verte sur push et pull_request (§ 4, § 5).
 
 ---
 
@@ -47,7 +47,7 @@ Commande : pour chaque couche listée dans `index.html` (`type="text/x-climpilot
 | `printDevis` | 1 | 1 | devis2 |
 | `openDevis` | 1 | 1 | devis2 |
 
-En gras : les couches oubliées par l'ancien compteur. Résultat identique au § 5.2 d'OUTILLAGE-5.
+En gras : les couches oubliées par l'ancien compteur. Résultat identique au § 5.2 d'OUTILLAGE-5 (lu sur la branche `outillage/tests-stables-5`, #29 n'étant pas fusionnée).
 
 ### 1.3 Ce que W1 compte, et ce qu'il ne compte pas (certain : grep)
 W1 compte des **couches** (une couche = 1, même si elle enveloppe deux fois), et seulement la forme `window.X = function`. Pour information, sans rien changer à la suite :
@@ -109,13 +109,25 @@ Régénéré par `CP_GOLDEN_REGEN=1 CP_SUITES=suiteW-enveloppes bash tests/run-a
   - AB12 (1 échec) : l'empreinte d'`enveloppes.json`, attendue (§ 2.4).
   - Suite Q (2 échecs) : « PC resté ouvert, revenu au premier plan… » (`{"note":"Vu sur le téléphone","v":"nx_journee"}`) et « Conflit pendant une saisie… ». **Sans lien avec cette branche (certain)** : Q ne lit ni `suiteW-enveloppes.mjs` ni `enveloppes.json`. Le symptôme (la vue revient à « Ma journée ») ressemble à l'instabilité de Q traitée par #29 (OUTILLAGE-5), pas encore fusionnée (probable).
 - **Contrôles rejoués un par un** (`ea01354`) : AB 86 / 0 ; Q **64 / 0 deux fois de suite** ; W 64 / 0 sous faketime au samedi 19/12/2026, au dimanche 20/12/2026 et au 05/01/2027 (date lue dans chaque rapport).
-- **2e passage complet** (`ea01354`) : BATTERIE2_A_REMPLIR
+- **2e passage complet** (arbre de `ea01354` ; le rapport affiche `0e118d3`, qui n'ajoute que ce compte rendu) : **COMPLET, RÉUSSI — 1 693 réussis, 0 échoué, 0 SKIP**, 5 non bloquants (les « À TRANCHER » connus de Y). Q 64 / 0, W 64 / 0, AB 86 / 0.
 
 ## 5. CI
-CI_A_REMPLIR
+Contrôle « batterie complète », rapport lu (`gh api …/commits/<sha>/check-runs`).
+
+| Tête | Événement | Run | Résultat |
+|---|---|---|---|
+| `511aa86` | push / pull_request (#30) | 245 / 246 | annulés (push suivant) ; auraient échoué sur AB12 (§ 2.4) |
+| `ea01354` | push | 247 | **vert** : 1 689 réussis, 0 échoué, 2 SKIP connus, 5 non bloquants ; Q 64 / 0, W 64 / 0, AB 86 / 0 |
+| `ea01354` | pull_request (#30) | 248 | **vert** |
+| `0e118d3` et tête finale | push et pull_request | voir #30 | relancés par des commits qui ne touchent que ce compte rendu |
 
 ## 6. `git diff --stat origin/main`
-DIFFSTAT_A_REMPLIR
+```
+ docs/OUTILLAGE-6-COMPTE-RENDU.md | (ce fichier, nouveau)
+ tests/golden/enveloppes.json     |   6 ++
+ tests/suiteAB-securite.mjs       |   2 +-
+ tests/suiteW-enveloppes.mjs      |   2 +-
+```
 
 Aucun fichier de l'appli (`index.html`, `sw.js`, `signer.html`, `next-*.js`, `vendor/`, `supabase/`), donc pas de changement de cache (`const C=`) ni de version. Aucun golden Y, Z, U touché.
 
@@ -131,5 +143,6 @@ Aucun fichier de l'appli (`index.html`, `sw.js`, `signer.html`, `next-*.js`, `ve
 
 ## 9. Fichiers à faire relire par ChatGPT
 1. `tests/suiteW-enveloppes.mjs` : l. 25-26 (la ligne corrigée).
-2. `tests/golden/enveloppes.json` : partie `statique`, clés `go`, `compute`, `recalc`.
-3. `docs/OUTILLAGE-6-COMPTE-RENDU.md` : ce compte rendu (surtout § 1.2 et § 3).
+2. `tests/suiteAB-securite.mjs` : l. 587 (empreinte d'`enveloppes.json`, seule changée).
+3. `tests/golden/enveloppes.json` : partie `statique`, clés `go`, `compute`, `recalc`.
+4. `docs/OUTILLAGE-6-COMPTE-RENDU.md` : ce compte rendu (surtout § 1.2 et § 3).
