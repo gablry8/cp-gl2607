@@ -1,0 +1,124 @@
+# ClimPilot — Mission OUTILLAGE-6 : compteur de la suite W (enveloppes) — compte rendu
+
+> Rédigé le 12/12/2026 par Claude (Opus 5.5), **exécutant** de la mission. Tests seulement : **aucun fichier de l'appli**.
+> Accord écrit de Gab du 12/12/2026 (en tête du prompt) : régénération de `tests/golden/enveloppes.json`, partie « statique » seulement (`go`, `compute`, `recalc`). Aucune autre régénération.
+> **Pas d'outil Projects dans cette session** : la copie dans le Project n'est pas faite. Tout le compte rendu est aussi dans le message final.
+> Tout est **sur une branche** : `outillage/compteur-w-6` (demande de fusion en brouillon, § 7). Rien n'est en ligne (main), rien sur TEST.
+
+## Ce que Gab décide / fait (dans l'ordre)
+1. **Fait ici** : le compteur de la suite W oubliait des enveloppes. Corrigé (1 ligne de test), golden régénéré avec ton accord : `go` 14 → **18**, `compute` 2 → **3**, `recalc` 2 → **3**. Rien d'autre n'a bougé dans le golden.
+2. **Rien ne change dans l'appli** : le nombre réel d'enveloppes était déjà 18 / 3 / 3 ; seul le comptage du test était faux.
+3. **Ton geste** : relecture par **Fable 5.1** (`relecture-p10`) et par ChatGPT (fichiers en fin de compte rendu), puis fusion.
+4. **Ordre de fusion** : cette branche ne touche aucun fichier de #24 (COMPTE) ni de #29 (OUTILLAGE-5). Avec le compteur corrigé, le code de #24 donne le même golden (vérifié, § 2.4) : l'ordre de fusion est libre.
+5. **CORRECTIF-Q7 n'est pas lancé** : il attend la fusion de #24 (COMPTE) **et** de cette branche (règle du prompt du 12/12). Les deux sont des gestes à toi.
+6. **Pas de faille, pas de montant, pas de golden Y ou Z touché.**
+7. Résultats : preuve rouge sur `main`, verte sur la branche ; suite W 64 / 0 ; batterie et CI : § 4 et § 5.
+
+---
+
+## 1. Constat (certain : code lu, recompté à la main)
+
+### 1.1 Le défaut
+- W1 (`tests/suiteW-enveloppes.mjs`, l. 25-26) cherche `window.<fonction> = function` dans chaque couche avec **une seule** expression régulière en mode `g`.
+- En mode `g`, `test()` reprend la recherche à `lastIndex`. L'ancien code ne remettait `lastIndex` à zéro **que si la recherche échouait** (`re.test(...) || (re.lastIndex = 0, false)`).
+- Après une couche qui contient la fonction, la couche suivante est donc lue **à partir de la position du match précédent**. Si son propre `window.go = function` est plus haut dans le fichier, il est sauté, puis `lastIndex` repart à zéro. D'où des « trous » juste après une couche trouvée.
+
+### 1.2 Recomptage indépendant (grep, 44 couches chargées par `index.html`)
+Commande : pour chaque couche listée dans `index.html` (`type="text/x-climpilot"`), `grep -qE "window\.<fn>\s*=\s*function"`.
+
+| Fonction | Golden (ancien) | Recomptage | Couches (dans l'ordre de chargement) |
+|---|---|---|---|
+| `go` | 14 | **18** | addons, regime, statut, activite, **relance**, commande, assistant, **signature**, cerfa, **journee**, devis2, mod-entretien, adresse, avoir, **einvoice**, superpdp, emission, objectifs |
+| `compute` | 2 | **3** | addons, **regime**, devis2 |
+| `recalc` | 2 | **3** | addons, **regime**, devis2 |
+| `updateBadges` | 4 | 4 | addons, relance, avoir, objectifs |
+| `renderDash` | 3 | 3 | addons, statut, objectifs |
+| `showStep` | 2 | 2 | addons, statut |
+| `formToDevis` | 2 | 2 | addons, devis2 |
+| `loadDevisToForm` | 2 | 2 | addons, devis2 |
+| `saveDevis` | 2 | 2 | addons, devis2 |
+| `migrate` | 1 | 1 | statut |
+| `renderPlanning` | 3 | 3 | addons, adresse, planning |
+| `openFlu` | 2 | 2 | cerfa, flu-guide |
+| `saveFlu` | 2 | 2 | cerfa, flu-guide |
+| `nextFacNum` | 1 | 1 | emission |
+| `renderList` | 1 | 1 | statut |
+| `printDevis` | 1 | 1 | devis2 |
+| `openDevis` | 1 | 1 | devis2 |
+
+En gras : les couches oubliées par l'ancien compteur. Résultat identique au § 5.2 d'OUTILLAGE-5.
+
+### 1.3 Ce que W1 compte, et ce qu'il ne compte pas (certain : grep)
+W1 compte des **couches** (une couche = 1, même si elle enveloppe deux fois), et seulement la forme `window.X = function`. Pour information, sans rien changer à la suite :
+- `go` : 18 couches, **19** affectations `window.go = function` (2 dans `next-devis2.js`), et **23** affectations `window.go =` toutes formes (4 de plus, sous une autre forme : `next-fiabilite.js`, `next-particuliers.js`, `next-taux.js`, `next-documents.js`). C'est le « 23 » d'OUTILLAGE-5.
+- `compute` : 3 couches ; une 4e affectation d'une autre forme dans `next-mobile.js`.
+- `recalc` : 3 couches, aucune autre forme.
+- Ces formes non comptées ne sont **pas** un défaut de cette mission (le prompt limite la correction à `lastIndex`). Élargir le motif changerait encore le golden : ce serait une décision à part (probable : utile pour la mission P4 sur les enveloppes).
+
+### 1.4 Couches
+`index.html` déclare **44** couches `next-*.js` (45 fichiers `next-*.js` au total : `next-store.js` est le chargeur, il n'est pas dans la liste). Le « 45 couches » de `CLAUDE.md` compte probablement `next-store.js` (probable).
+
+## 2. Test rouge, correction, test vert
+
+### 2.1 Preuve ROUGE sur `main` (`8da67c0`) — journal hors dépôt
+Script de preuve (hors dépôt, dans la session) : il extrait le bloc W1 **tel qu'il est écrit** dans `tests/suiteW-enveloppes.mjs`, l'exécute, et compare son résultat à un recomptage indépendant (une expression neuve, sans `g`, par couche).
+```
+FAIL  go : W1 14, recomptage 18 — oubliées par W1 : relance, signature, journee, einvoice
+FAIL  compute : W1 2, recomptage 3 — oubliées par W1 : regime
+FAIL  recalc : W1 2, recomptage 3 — oubliées par W1 : regime
+PASS  updateBadges : W1 4, recomptage 4
+… (13 autres PASS)
+44 couches ; 3 fonction(s) en écart        → code 1
+```
+
+### 2.2 Correction (une ligne, `tests/suiteW-enveloppes.mjs` l. 26)
+```diff
+-  nouveau.statique[fn] = couches.filter((f) => re.test(sources[f]) || (re.lastIndex = 0, false)).map(…);
++  nouveau.statique[fn] = couches.filter((f) => (re.lastIndex = 0, re.test(sources[f]))).map(…); /* lastIndex remis à zéro AVANT chaque fichier (OUTILLAGE-6) */
+```
+Rien d'autre dans la suite.
+
+### 2.3 Vert
+- Même script de preuve sur la branche : **0 écart** sur les 17 fonctions (code 0).
+- Suite W **avant** régénération, code corrigé : 61 réussis, **3 échecs**, exactement les trois attendus : « enveloppes de go : 18 (figé : 14) ; compute : 3 (figé : 2) ; recalc : 3 (figé : 2) ».
+- Suite W **après** régénération : **64 réussis, 0 échec** (`CP_SUITES=suiteW-enveloppes`, code 3 = passage partiel normal).
+
+### 2.4 Compatibilité avec #24 (COMPTE, `correctif/compte`) — certain
+Compteur corrigé appliqué au code de `origin/correctif/compte` : 44 couches, **0 écart** avec le nouveau golden `statique`. #24 ne modifie ni `tests/suiteW-enveloppes.mjs` ni `tests/golden/enveloppes.json`. Les parties W2 et W3 n'ont pas été rejouées sur #24 (hors périmètre : cette branche ne les change pas).
+
+## 3. Golden `tests/golden/enveloppes.json` : avant / après
+Régénéré par `CP_GOLDEN_REGEN=1 CP_SUITES=suiteW-enveloppes bash tests/run-all.sh`. Comparaison clé par clé des trois parties (`statique`, `doubleExecution`, `couche404`) : **seules `statique.go`, `statique.compute` et `statique.recalc` ont changé**. `doubleExecution` (44 couches) et `couche404` (2 couches) sont identiques octet pour octet.
+
+| Clé | AVANT | APRÈS |
+|---|---|---|
+| `statique.go` | addons, regime, statut, activite, commande, assistant, cerfa, devis2, mod-entretien, adresse, avoir, superpdp, emission, objectifs (14) | addons, regime, statut, activite, **relance**, commande, assistant, **signature**, cerfa, **journee**, devis2, mod-entretien, adresse, avoir, **einvoice**, superpdp, emission, objectifs (18) |
+| `statique.compute` | addons, devis2 (2) | addons, **regime**, devis2 (3) |
+| `statique.recalc` | addons, devis2 (2) | addons, **regime**, devis2 (3) |
+
+`git diff --stat` du golden : 6 lignes ajoutées, 0 supprimée.
+
+## 4. Batterie complète (locale)
+BATTERIE_A_REMPLIR
+
+## 5. CI
+CI_A_REMPLIR
+
+## 6. `git diff --stat origin/main`
+DIFFSTAT_A_REMPLIR
+
+Aucun fichier de l'appli (`index.html`, `sw.js`, `signer.html`, `next-*.js`, `vendor/`, `supabase/`), donc pas de changement de cache (`const C=`) ni de version. Aucun golden Y, Z, U touché.
+
+## 7. Ce qui n'a pas pu être vérifié, et écarts
+- **Outil Projects absent** : copie `claude/ClimPilot-OUTILLAGE-6-compte-rendu.md` dans le Project non faite. À faire par Gab ou une session qui a l'outil.
+- **Nom de branche** : la consigne système de la session proposait `claude/modest-sagan-nljfv7`. J'ai suivi le prompt de la mission (`outillage/compteur-w-6`), comme OUTILLAGE-4 et 5.
+- **`docs/FILE-DES-MISSIONS.md` non modifié** : #24 le touche (§ 8).
+- **Contrôle permanent « W1 = recomptage »** : non ajouté à la suite (le prompt limite la correction à une ligne). Le script de preuve est resté hors dépôt. Idée, si tu la veux plus tard : un contrôle de W qui recompte chaque couche avec une expression neuve.
+
+## 8. Lignes à ajouter à `docs/FILE-DES-MISSIONS.md` (non modifié ici : #24 le touche)
+- Section « Outillage » : `| OUTILLAGE-6 : compteur de la suite W (lastIndex), golden enveloppes.json régénéré (statique : go 14 → 18, compute 2 → 3, recalc 2 → 3 ; accord écrit de Gab du 12/12) | outillage/compteur-w-6 | fait le 12/12 (Opus 5.5), PR en brouillon ; docs/OUTILLAGE-6-COMPTE-RENDU.md | relecture Fable 5.1 + ChatGPT, puis fusion par Gab |`
+- Ligne suivante : `| CORRECTIF-Q7 : « Facturer » pendant le démarrage | correctif/q7-facturer-demarrage | prompt prêt (12/12) ; attend la fusion de #24 (COMPTE) et d'OUTILLAGE-6 | lancement d'une session Claude Code | Gab |`
+
+## 9. Fichiers à faire relire par ChatGPT
+1. `tests/suiteW-enveloppes.mjs` : l. 25-26 (la ligne corrigée).
+2. `tests/golden/enveloppes.json` : partie `statique`, clés `go`, `compute`, `recalc`.
+3. `docs/OUTILLAGE-6-COMPTE-RENDU.md` : ce compte rendu (surtout § 1.2 et § 3).
