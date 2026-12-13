@@ -124,7 +124,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: rapport-tests-${{ github.run_number }}
+          name: rapport-tests-${{ github.run_number }}-${{ github.run_attempt }}
           path: |
             ${{ env.CP_TEST_OUT }}/rapport.md
             ${{ env.CP_TEST_OUT }}/rapport.json

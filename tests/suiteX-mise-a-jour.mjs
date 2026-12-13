@@ -47,12 +47,18 @@ const b = await lancerNavigateur();
   const besoins = new Set(['/', '/index.html']);
   for (const m of idx.matchAll(/<script[^>]*\s(?:src|data-src)="([^"h][^"]*)"/g)) besoins.add('/' + m[1].split('?')[0]);
   for (const m of idx.matchAll(/<link rel="(?:stylesheet|manifest|apple-touch-icon)" href="([^"h][^"]*)"/g)) besoins.add('/' + m[1]);
+  /* OUTILLAGE-5 (11/12/2026, constat 6 de la relecture de #26) : les icônes DÉCLARÉES dans manifest.json (icônes de l'appli et de ses raccourcis)
+     font aussi partie des besoins. Avant, seule l'icône de la balise apple-touch-icon (icon-192.png) était exigée : icon-512.png retirée de la
+     liste de sw.js passait (mutation hors dépôt : ancienne suite 8 PASS / 0 FAIL, nouvelle 7 / 1, « manquants : /icon-512.png »). Chemins relatifs au manifeste (à la racine), adresses externes ignorées. */
+  const manif = JSON.parse(fs.readFileSync(path.join(RACINE, 'manifest.json'), 'utf8'));
+  const iconesManif = [...(manif.icons || []), ...(manif.shortcuts || []).flatMap((s) => s.icons || [])].map((i) => String(i && i.src || '')).filter((s) => s && !/^(https?:|data:)/.test(s));
+  for (const s of iconesManif) besoins.add('/' + s.replace(/^\.?\//, ''));
   for (const css of [...besoins].filter((f) => f.endsWith('.css'))) { const t = fs.existsSync(path.join(RACINE, css)) ? fs.readFileSync(path.join(RACINE, css), 'utf8') : ''; for (const m of t.matchAll(/url\(\s*['"]?(?!data:|https?:)([^'")]+)['"]?\s*\)/g)) besoins.add('/' + m[1].replace(/^\.?\//, '')); }
   const ctx0 = await b.newContext({ serviceWorkers: 'allow' }); const p0 = await ctx0.newPage(); p0.setDefaultTimeout(90000); p0.setDefaultNavigationTimeout(90000); const errs0 = []; p0.on('pageerror', (e) => errs0.push(String(e).slice(0, 160)));
   await p0.goto(URL + '_installer.html');
   const cles = await p0.evaluate(async ([re, n]) => { for (let i = 0; i < 120; i++) { const ks = await caches.keys(); const k = ks.find((x) => new RegExp(re).test(x)); if (k) { const c = await caches.open(k); const l = await c.keys(); if (l.length >= n) return l.map((r) => new URL(r.url).pathname).sort(); } await new Promise((r) => setTimeout(r, 250)); } return null; }, [cacheActuel.replace(/[-.]/g, '\\$&'), listeSw.length]);
   const manquants = cles ? [...besoins].filter((f) => !cles.includes(f)) : [...besoins];
-  rec(G, `Installation seule (page sans appli) : le cache « ${cacheActuel} » contient tout ce que index.html charge (${besoins.size} fichiers nécessaires, ${cles ? cles.length : 0} en cache)`, !!cles && manquants.length === 0 && errs0.length === 0, j({ manquants, erreurs: errs0, fichiersEnCache: cles ? cles.length : null, requetesServeur: journal.length }));
+  rec(G, `Installation seule (page sans appli) : le cache « ${cacheActuel} » contient tout ce que index.html charge et les icônes du manifeste (${besoins.size} fichiers nécessaires, ${cles ? cles.length : 0} en cache)`, !!cles && manquants.length === 0 && errs0.length === 0, j({ manquants, erreurs: errs0, fichiersEnCache: cles ? cles.length : null, iconesDuManifeste: [...new Set(iconesManif)], requetesServeur: journal.length }));
   await ctx0.close(); racine = ANCIEN; journal.length = 0;
 }
 
