@@ -90,11 +90,15 @@ for(const mobile of [true,false]){
    le lien sort de l'écran dès que la grande hauteur dépasse ≈ 705 px (sonde du 13/12, docs/OUTILLAGE-7-COMPTE-RENDU.md).
    « Cliquable » : elementFromPoint au centre du lien = le lien, puis un vrai toucher à ces coordonnées appelle cloudLogout (remplacée par un espion :
    personne n'est déconnecté). Pas de clic Playwright sur le lien : il ferait défiler le menu pour l'atteindre, ce qu'un doigt ne peut pas faire.
-   Témoin : fenêtre de PC 577 × 546 sans émulation (vu par Gab : pied visible). */
-const GRANDE_H=750;
+   Témoin : fenêtre de PC 577 × 546 sans émulation (vu par Gab : pied visible).
+   Décision de Gab du 13/12/2026 : tant que la correction du menu n'est pas appliquée (mission de code à venir), les 4 contrôles iPhone (pied, deux liens,
+   toucher) sont NON BLOQUANTS — statut « À TRANCHER » : listés dans chaque rapport, jamais comptés comme réussis. Le reste de A6 (menu ouvert, aucune
+   erreur) et tout le témoin PC restent bloquants. La mission de correction passe A6_DEFAUT_CONNU à false (une ligne) : A6 redevient entièrement bloquant.
+   Si le défaut disparaît alors que A6_DEFAUT_CONNU vaut encore true, un contrôle BLOQUANT le signale, pour que la constante ne soit pas oubliée. */
+const GRANDE_H=750, A6_DEFAUT_CONNU=true;
 for(const cas of [
-  {G:'Menu ☰ iPhone 14 (Safari, barres affichées)',ctx:{...devices['iPhone 14']},grandeH:GRANDE_H},
-  {G:'Menu ☰ PC 577 × 546 (témoin)',ctx:{viewport:{width:577,height:546}},grandeH:0}
+  {G:'Menu ☰ iPhone 14 (Safari, barres affichées)',ctx:{...devices['iPhone 14']},grandeH:GRANDE_H,defautConnu:A6_DEFAUT_CONNU},
+  {G:'Menu ☰ PC 577 × 546 (témoin)',ctx:{viewport:{width:577,height:546}},grandeH:0,defautConnu:false}
 ]){
   const G=cas.G, b=await getBrowser();
   const ctx=await b.newContext({...cas.ctx,locale:'fr-FR',timezoneId:'Europe/Paris',serviceWorkers:'block'});
@@ -122,9 +126,11 @@ for(const cas of [
   const d=JSON.stringify({ecran:m.ecran,menu:m.menu&&{haut:m.menu.haut,bas:m.menu.bas},pied:m.pied&&{haut:m.pied.haut,bas:m.pied.bas},defilementMenu:m.defilementMenu,
     deconnexion:{haut:m.deconnexion.haut,bas:m.deconnexion.bas,centre:[m.deconnexion.cx,m.deconnexion.cy],sous:m.deconnexion.sous}});
   rec(G,'Menu ☰ ouvert par le bouton (menu entièrement à l\'écran, côté gauche)',ouvert,d);
-  rec(G,'Pied du menu (synchro, « ⟳ Synchroniser · Déconnexion ») entier dans l\'écran visible',!!m.pied&&m.pied.haut>=0&&m.pied.bas<=m.H&&m.defilementMenu===0,d);
-  rec(G,'« ⟳ Synchroniser » visible et cliquable (elementFromPoint au centre = le lien)',m.synchroniser.dedans===true&&m.synchroniser.cliquable===true,JSON.stringify(m.synchroniser));
-  rec(G,'« Déconnexion » visible et cliquable (elementFromPoint au centre = le lien)',m.deconnexion.dedans===true&&m.deconnexion.cliquable===true,JSON.stringify(m.deconnexion));
+  /* défaut connu (décision de Gab du 13/12) : un contrôle iPhone en échec est noté « À TRANCHER » (non bloquant), jamais « PASS » */
+  const vus=[], verdict=(nom,ok,detail)=>{ vus.push(ok===true); rec(G,cas.defautConnu&&ok!==true?nom+' — DÉFAUT CONNU (OUTILLAGE-7) : correction proposée, pas encore appliquée':nom,ok===true?true:cas.defautConnu?'À TRANCHER':false,detail); };
+  verdict('Pied du menu (synchro, « ⟳ Synchroniser · Déconnexion ») entier dans l\'écran visible',!!m.pied&&m.pied.haut>=0&&m.pied.bas<=m.H&&m.defilementMenu===0,d);
+  verdict('« ⟳ Synchroniser » visible et cliquable (elementFromPoint au centre = le lien)',m.synchroniser.dedans===true&&m.synchroniser.cliquable===true,JSON.stringify(m.synchroniser));
+  verdict('« Déconnexion » visible et cliquable (elementFromPoint au centre = le lien)',m.deconnexion.dedans===true&&m.deconnexion.cliquable===true,JSON.stringify(m.deconnexion));
   /* vrai toucher (téléphone) ou clic (PC) aux coordonnées du centre, sans défilement ; cloudLogout remplacée par un espion */
   let appels=null, quoi='centre hors de l\'écran visible : rien à toucher';
   if(!m.deconnexion.absent&&m.deconnexion.cy>=0&&m.deconnexion.cy<m.H&&m.deconnexion.cx>=0){
@@ -132,7 +138,8 @@ for(const cas of [
     if(cas.ctx.hasTouch) await p.touchscreen.tap(m.deconnexion.cx,m.deconnexion.cy); else await p.mouse.click(m.deconnexion.cx,m.deconnexion.cy);
     await p.waitForTimeout(150); appels=await p.evaluate(()=>window.__cpA6); quoi='appels de cloudLogout : '+appels;
   }
-  rec(G,'Toucher « Déconnexion » appelle bien la déconnexion (espion, une fois)',appels===1,quoi+' ; '+d);
+  verdict('Toucher « Déconnexion » appelle bien la déconnexion (espion, une fois)',appels===1,quoi+' ; '+d);
+  if(cas.defautConnu&&vus.every(Boolean)) rec(G,'Le défaut connu du menu a disparu : passer A6_DEFAUT_CONNU à false dans tests/suiteA.mjs (A6 redevient bloquant)',false,'les 4 contrôles iPhone passent');
   rec(G,'Aucune erreur de page',errs.length===0,[...new Set(errs)].slice(0,6).join(' | '));
   await ctx.close();
 }
