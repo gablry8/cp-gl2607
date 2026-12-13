@@ -23,7 +23,7 @@ const couches = [...fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8').mat
 const sources = Object.fromEntries(couches.map((f) => [f, fs.readFileSync(path.join(RACINE, f), 'utf8')]));
 for (const fn of FONCTIONS) {
   const re = new RegExp('window\\.' + fn + '\\s*=\\s*function', 'g');
-  nouveau.statique[fn] = couches.filter((f) => re.test(sources[f]) || (re.lastIndex = 0, false)).map((f) => f.replace(/^next-|\.js$/g, ''));
+  nouveau.statique[fn] = couches.filter((f) => (re.lastIndex = 0, re.test(sources[f]))).map((f) => f.replace(/^next-|\.js$/g, '')); /* lastIndex remis à zéro AVANT chaque fichier (OUTILLAGE-6) */
 }
 rec(G, `${couches.length} couches chargées dans l'ordre par next-store.js`, couches.length >= 36, couches.join(' '));
 if (!regen) for (const fn of FONCTIONS) rec(G, `enveloppes de ${fn} : ${nouveau.statique[fn].length} (figé : ${(golden.statique[fn] || []).length})`, j(nouveau.statique[fn]) === j(golden.statique[fn]), { attendu: golden.statique[fn], obtenu: nouveau.statique[fn] });

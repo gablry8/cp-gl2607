@@ -136,6 +136,13 @@
   - fichiers : `tests/lib.mjs`, éventuellement `tests/suiteB.mjs` et `tests/suiteX-mise-a-jour.mjs` ;
   - **golden : aucun d'après ma lecture** (Y, Z, W et U n'utilisent pas `SEED`).
   - **Écart avec le prompt**, qui dit que cela changerait des golden : je n'ai pas pu lire le constat de ChatGPT (§ 7). À vérifier par la relecture avant d'en faire une mission.
+- **Rectificatif du 13/12/2026 (OUTILLAGE-6, d'après la relecture ChatGPT du 13/12, constat 7 ; certain : code lu)**. La phrase « Y, Z, W et U n'utilisent pas `SEED` » est **fausse pour Y** :
+  - la suite Y (`tests/suiteY-golden-docs.mjs`) appelle `releverDocuments()` de `tests/golden/generer-documents.mjs`, qui ouvre `pageFigee({ horloge: HORLOGE })` puis exécute `p.evaluate(SEED)` : Y utilise donc `SEED`, **indirectement** ;
+  - mais l'horloge de cette page est **déjà figée** à `HORLOGE` (`tests/golden/cas-calculs.mjs`, 20/10/2026 10:00 +02:00), la même constante que `REF` (`tests/lib.mjs` l. 9 : `REF.jour = HORLOGE.slice(0, 10)`). Dans Y, `dISO(new Date())` vaut déjà `REF.jour` (probable hors fuseaux extrêmes : `dISO` lit l'heure locale ; vrai de UTC−8 à UTC+14) ;
+  - **une correction compatible** de la date de `SEED` (même date que l'horloge quand elle est figée, par exemple `window.__REF ? __REF.jour : dISO(new Date())`) ne change donc **aucun golden** ;
+  - en revanche, remplacer la date par `__REF.jour` **tout court casserait le générateur** et la suite Y : `pageFigee()` (`tests/golden/page-figee.mjs`) n'injecte pas `window.__REF` (seule `page()` de `tests/lib.mjs`, l. 51, le fait), et `SEED` lèverait une erreur dans la page ;
+  - **vérifié aussi par exécution** (13/12, copies hors dépôt de la branche OUTILLAGE-6, `CP_SUITES=suiteY-golden-docs`) : avec `(window.__REF && window.__REF.jour) || dISO(new Date())`, suite Y 21 / 0 et aucun fichier de `tests/golden/` modifié ; avec `__REF.jour` seul, la suite Y plante (`page.evaluate: ReferenceError: __REF is not defined`) ;
+  - `tests/lib.mjs` n'est **pas** corrigé ici (OUTILLAGE-6 ne le touche pas) ; une future mission devra garder `SEED` utilisable dans les deux pages.
 ### 5.2 Compteur de la suite W (enveloppes)
 - Constat (certain : recompté).
   - W1 cherche `window.<fonction> = function` avec une expression régulière en mode `g`, réutilisée d'un fichier à l'autre. Quand une couche contient la fonction, la position de recherche n'est pas remise à zéro, et la couche suivante est lue **à partir de cette position** : des enveloppes sont sautées.

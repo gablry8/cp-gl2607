@@ -5,23 +5,29 @@
    "regime",
    "statut",
    "activite",
+   "relance",
    "commande",
    "assistant",
+   "signature",
    "cerfa",
+   "journee",
    "devis2",
    "mod-entretien",
    "adresse",
    "avoir",
+   "einvoice",
    "superpdp",
    "emission",
    "objectifs"
   ],
   "compute": [
    "addons",
+   "regime",
    "devis2"
   ],
   "recalc": [
    "addons",
+   "regime",
    "devis2"
   ],
   "updateBadges": [
