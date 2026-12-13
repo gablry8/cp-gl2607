@@ -591,15 +591,23 @@ async function preparer(opts,jour){
   /* OUTILLAGE-4 (13/11/2026) : on attend l'ÉCRAN, plus un délai fixe. L'écran de démarrage habituel est « Ma journée » : next-journee.js y bascule
      1,4 s après son démarrage, lui-même retardé jusqu'à 6 s tant que le menu n'est pas prêt ; le raccourci ouvre sa cible 0,9 s après le chargement.
      Avec 2,3 s fixes, une machine lente lisait l'écran avant la bascule (« dash » contre « nx_journee », 2 fois sur 3 processeur bridé).
-     Plafond 15 s : au-delà, l'écran lu tel quel rend le contrôle rouge. Puis 1,2 s de marge : un raccourci accepté à tort ouvrirait sa cible après. */
-  const ecran=async(v)=>{ await p.waitForFunction(v=>window._curView===v,v,{timeout:15000}).catch(()=>{}); await pause(1200); };
-  await p.goto(URL_LOCALE+'index.html?ouvrir=adr'); await ecran('fluides');
-  const u1=await p.evaluate(()=>({vue:window._curView,search:location.search,carte:!!document.getElementById('nxadr')}));
-  await p.goto(URL_LOCALE+'index.html'); await ecran('nx_journee'); const v0=await p.evaluate(()=>window._curView);
-  await p.goto(URL_LOCALE+'index.html?ouvrir=inconnu'); await ecran('nx_journee');
-  const u2=await p.evaluate(()=>({vue:window._curView,search:location.search})); u2.normal=v0;
+     Plafond 15 s, puis 1,2 s de marge : un raccourci accepté à tort ouvrirait sa cible après.
+     OUTILLAGE-5 (11/12/2026, constat 1 de la relecture de #26) : l'expiration n'est plus avalée par un catch vide. Avant, si « Ma journée » ne s'ouvrait
+     plus, les deux navigations restaient sur « dash », l'écran lu valait la référence et le contrôle PASSAIT (mutation hors dépôt : bascule retirée de
+     next-journee.js → contrôle vert). Chaque attente rend l'écran attendu, l'écran observé, sa durée et l'expiration ; une expiration est écrite dans le
+     journal de la suite ; le contrôle exige « nx_journee » aux DEUX navigations (adresse simple et valeur inconnue). */
+  const ecran=async(v)=>{ const t0=Date.now(); let expire=null;
+    await p.waitForFunction(v=>window._curView===v,v,{timeout:15000}).catch(e=>{ expire=String(e&&e.message||e).split('\n')[0].slice(0,160); });
+    const vue=await p.evaluate(()=>window._curView).catch(e=>'lecture impossible : '+String(e&&e.message||e).slice(0,80));
+    if(expire) console.log('ATTENTE EXPIRÉE (raccourcis) : écran « '+v+' » attendu, écran observé « '+vue+' » au bout de '+(Date.now()-t0)+' ms — '+expire);
+    await pause(1200); return {attendu:v,observe:vue,ms:Date.now()-t0-1200,expire}; };
+  await p.goto(URL_LOCALE+'index.html?ouvrir=adr'); const a1=await ecran('fluides');
+  const u1=await p.evaluate(()=>({vue:window._curView,search:location.search,carte:!!document.getElementById('nxadr')})); u1.attente=a1;
+  await p.goto(URL_LOCALE+'index.html'); const a0=await ecran('nx_journee'); const v0=await p.evaluate(()=>window._curView);
+  await p.goto(URL_LOCALE+'index.html?ouvrir=inconnu'); const a2=await ecran('nx_journee');
+  const u2=await p.evaluate(()=>({vue:window._curView,search:location.search})); u2.normal=v0; u2.attentes=[a0,a2];
   rec(G,'Adresse « ?ouvrir=adr » : bon écran, paramètre retiré de l’adresse (pas rejoué au rechargement)',u1.vue==='fluides'&&u1.search===''&&u1.carte,j(u1));
-  rec(G,'Adresse avec une valeur inconnue : ignorée (écran de démarrage habituel), paramètre retiré',u2.vue===u2.normal&&u2.vue!=='fluides'&&u2.search==='',j(u2));
+  rec(G,'Adresse avec une valeur inconnue : ignorée (écran de démarrage habituel « Ma journée », comme l’adresse simple), paramètre retiré',u2.normal==='nx_journee'&&u2.vue==='nx_journee'&&u2.search==='',j(u2));
   rec(G,'Aucune erreur JavaScript (raccourcis)',errs.length===0,errs.join(' | '));
   await ctx.close();
 }
