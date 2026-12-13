@@ -1,5 +1,5 @@
-import { ecrireResultats, RACINE } from './env.mjs';
-import {page,rec,RES,closeBrowser,seed} from './lib.mjs';
+import { ecrireResultats, RACINE, devices, URL_LOCALE } from './env.mjs';
+import {page,rec,RES,closeBrowser,seed,getBrowser,sansBibliothequesCloud} from './lib.mjs';
 import fs from 'fs';
 const ROOT=RACINE;
 
@@ -76,6 +76,64 @@ for(const mobile of [true,false]){
     rec(G,'Petits boutons difficiles au doigt',small.length===0?true:'INFO',small.join(' | '));
   }
   rec(G,'Aucune erreur pendant tout le parcours',errs.length===0,[...new Set(errs)].slice(0,10).join(' | '));
+  await ctx.close();
+}
+
+/* A6 (OUTILLAGE-7, 13/12/2026) — menu ☰ sur iPhone : menu ouvert, le PIED du menu (état de la synchro, « ⟳ Synchroniser · Déconnexion ») doit être
+   visible ET cliquable sans rien faire défiler. Défaut vu par Gab le 13/12 sur son iPhone 14 (iOS 18, Safari) : le bas du menu reste sous la barre
+   d'outils de Safari ; en glissant on l'aperçoit, puis il revient. Sur le PC (fenêtre 577 × 546), le pied est visible.
+   Pourquoi une émulation : Safari compte 100vh avec ses barres REPLIÉES (« grande » hauteur), alors que l'écran visible est plus petit tant que les
+   barres sont affichées. Chromium et WebKit de Playwright n'ont pas ces barres (100vh = hauteur visible) : sans aide, ils ne voient rien.
+   On applique donc la règle de Safari : écran visible 390 × 664 (profil « iPhone 14 » de Playwright = barres affichées) et unités vh / lvh réécrites
+   à la grande hauteur GRANDE_H dans les fichiers de l'appli servis à la page (index.html, next-*.css, next-*.js ; rien n'est modifié sur le disque) ;
+   dvh et svh restent la hauteur visible, comme dans Safari barres affichées. GRANDE_H = 750 px : valeur ESTIMÉE pour un iPhone 14 (barres repliées) ;
+   le lien sort de l'écran dès que la grande hauteur dépasse ≈ 705 px (sonde du 13/12, docs/OUTILLAGE-7-COMPTE-RENDU.md).
+   « Cliquable » : elementFromPoint au centre du lien = le lien, puis un vrai toucher à ces coordonnées appelle cloudLogout (remplacée par un espion :
+   personne n'est déconnecté). Pas de clic Playwright sur le lien : il ferait défiler le menu pour l'atteindre, ce qu'un doigt ne peut pas faire.
+   Témoin : fenêtre de PC 577 × 546 sans émulation (vu par Gab : pied visible). */
+const GRANDE_H=750;
+for(const cas of [
+  {G:'Menu ☰ iPhone 14 (Safari, barres affichées)',ctx:{...devices['iPhone 14']},grandeH:GRANDE_H},
+  {G:'Menu ☰ PC 577 × 546 (témoin)',ctx:{viewport:{width:577,height:546}},grandeH:0}
+]){
+  const G=cas.G, b=await getBrowser();
+  const ctx=await b.newContext({...cas.ctx,locale:'fr-FR',timezoneId:'Europe/Paris',serviceWorkers:'block'});
+  await sansBibliothequesCloud(ctx);
+  if(cas.grandeH) await ctx.route(/\/(index\.html|next-[\w-]+\.(?:css|js))(\?.*)?$/, async r=>{ let res; try{ res=await r.fetch(); }catch(e){ return r.continue(); }
+    const t=(await res.text()).replace(/(\d+(?:\.\d+)?)l?vh\b/g,(m,n)=>(n*cas.grandeH/100)+'px');
+    return r.fulfill({response:res,body:t}); });
+  const p=await ctx.newPage(); const errs=[];
+  p.on('pageerror',e=>errs.push('PAGEERR '+e.message)); p.on('dialog',d=>d.dismiss().catch(()=>{}));
+  await p.goto(URL_LOCALE+'index.html'); await p.waitForTimeout(2200);
+  const bouton=p.locator('#nxNavToggle');
+  if(cas.ctx.hasTouch) await bouton.tap(); else await bouton.click();
+  let ouvert=false; for(let i=0;i<50&&!ouvert;i++){ await p.waitForTimeout(100);
+    ouvert=await p.evaluate(()=>{ const s=document.querySelector('.side'); return document.body.classList.contains('nx-nav-open')&&!!s&&Math.abs(s.getBoundingClientRect().left)<1; }); }
+  await p.waitForTimeout(300);
+  const m=await p.evaluate(()=>{
+    const side=document.querySelector('.side'), pied=side&&side.querySelector('.foot'), liens=pied?[...pied.querySelectorAll('a')]:[];
+    const R=e=>{ const x=e.getBoundingClientRect(); return {haut:Math.round(x.top),bas:Math.round(x.bottom),g:Math.round(x.left),d:Math.round(x.right),cx:Math.round(x.left+x.width/2),cy:Math.round(x.top+x.height/2),l:Math.round(x.width),h:Math.round(x.height)}; };
+    const vu=e=>{ if(!e) return {absent:true}; const r=R(e), sous=document.elementFromPoint(r.cx,r.cy);
+      return {...r,dedans:r.l>0&&r.h>0&&r.haut>=0&&r.g>=0&&r.bas<=innerHeight&&r.d<=innerWidth,cliquable:!!sous&&(sous===e||e.contains(sous)),
+        sous:sous?(sous===e||e.contains(sous)?'le lien':sous.tagName+(sous.id?'#'+sous.id:'')+'.'+String(sous.className).slice(0,30)):'rien (hors de l\'écran)'}; };
+    return {ecran:innerWidth+'×'+innerHeight,H:innerHeight,menu:side?R(side):null,defilementMenu:side?side.scrollTop:null,pied:pied?R(pied):null,
+      synchroniser:vu(liens.find(a=>/Synchroniser/.test(a.textContent))),deconnexion:vu(liens.find(a=>/Déconnexion/.test(a.textContent)))};
+  });
+  const d=JSON.stringify({ecran:m.ecran,menu:m.menu&&{haut:m.menu.haut,bas:m.menu.bas},pied:m.pied&&{haut:m.pied.haut,bas:m.pied.bas},defilementMenu:m.defilementMenu,
+    deconnexion:{haut:m.deconnexion.haut,bas:m.deconnexion.bas,centre:[m.deconnexion.cx,m.deconnexion.cy],sous:m.deconnexion.sous}});
+  rec(G,'Menu ☰ ouvert par le bouton (menu entièrement à l\'écran, côté gauche)',ouvert,d);
+  rec(G,'Pied du menu (synchro, « ⟳ Synchroniser · Déconnexion ») entier dans l\'écran visible',!!m.pied&&m.pied.haut>=0&&m.pied.bas<=m.H&&m.defilementMenu===0,d);
+  rec(G,'« ⟳ Synchroniser » visible et cliquable (elementFromPoint au centre = le lien)',m.synchroniser.dedans===true&&m.synchroniser.cliquable===true,JSON.stringify(m.synchroniser));
+  rec(G,'« Déconnexion » visible et cliquable (elementFromPoint au centre = le lien)',m.deconnexion.dedans===true&&m.deconnexion.cliquable===true,JSON.stringify(m.deconnexion));
+  /* vrai toucher (téléphone) ou clic (PC) aux coordonnées du centre, sans défilement ; cloudLogout remplacée par un espion */
+  let appels=null, quoi='centre hors de l\'écran visible : rien à toucher';
+  if(!m.deconnexion.absent&&m.deconnexion.cy>=0&&m.deconnexion.cy<m.H&&m.deconnexion.cx>=0){
+    await p.evaluate(()=>{ window.__cpA6=0; window.cloudLogout=function(){ window.__cpA6++; }; });
+    if(cas.ctx.hasTouch) await p.touchscreen.tap(m.deconnexion.cx,m.deconnexion.cy); else await p.mouse.click(m.deconnexion.cx,m.deconnexion.cy);
+    await p.waitForTimeout(150); appels=await p.evaluate(()=>window.__cpA6); quoi='appels de cloudLogout : '+appels;
+  }
+  rec(G,'Toucher « Déconnexion » appelle bien la déconnexion (espion, une fois)',appels===1,quoi+' ; '+d);
+  rec(G,'Aucune erreur de page',errs.length===0,[...new Set(errs)].slice(0,6).join(' | '));
   await ctx.close();
 }
 await closeBrowser();
