@@ -582,7 +582,7 @@ await bloc('AB10', async () => {
 /* ============================ AB12 — références golden inchangées sur la branche ============================ */
 await bloc('AB12', async () => {
   const g = G('AB12 golden');
-  /* empreintes des références figées (main du 10/11/2026, après P3). Une régénération voulue par Gab se fait en changeant ces valeurs, en toute conscience. */
+  /* empreintes des références figées (main du 10/11/2026, après P3 ; enveloppes.json : régénération approuvée par Gab le 12-13/12/2026, OUTILLAGE-6). Une régénération voulue par Gab se fait en changeant ces valeurs, en toute conscience. */
   const EMPREINTES = {
     'calculs.json': '36b5bde0d8aaed79f733062a1a1fe00a512a070af1500d8fdcef870e9778bf18', 'enveloppes.json': 'b5d83e5473d17dc21cd37b9c952ae9c5515e3ec593c65cde2d2630584fd2d184', 'fusion-empreinte.txt': 'e5ce83cda99c7fc7b0d8ef4bf92cca9c03f43da6f139dc2a395892055e56b127',
     'documents/avoir-partiel.html': '5875a383f2afb553055b225de7511e3e19ce82de5b40f758d9d356836907dff0', 'documents/avoir-total.html': 'f72a025621964dbace037aab97e1a3c13050dc9b2203bdd9d40e75c4d7910fe8', 'documents/devis-v2.html': 'bf7acbde0180b0d7c3ed815f01adb1b90334370fc8c0a975d4255e1b68124b1b',
@@ -593,7 +593,7 @@ await bloc('AB12', async () => {
     'xml/solde-380-assujetti.xml': '7c2152ff7a2dba7d5130e3d1e3319e1f6aeb94818a5762f85c8eda8d9f684fc4', 'xml/solde-380-pro.xml': '6733b781bf6fb5e2be9c45c1dfb94d1b31dd699d697e1ffeb66900b1d0a80290', 'xml/_controles.json': '5a92633bedb3ef9087a915d2259b276d51f4427b5b430c254c61fe157f7609be',
   };
   const diff = Object.entries(EMPREINTES).filter(([f, h]) => { const fp = path.join(RACINE, 'tests', 'golden', f); return !fs.existsSync(fp) || crypto.createHash('sha256').update(fs.readFileSync(fp)).digest('hex') !== h; }).map(([f]) => f);
-  rec(g, 'Références golden des calculs (Z), des documents et XML (Y), des enveloppes (W) et de la fusion (U) : ' + Object.keys(EMPREINTES).length + ' fichiers identiques à ceux de main (aucune régénération sur cette branche)', diff.length === 0, diff.join(', '));
+  rec(g, 'Références golden des calculs (Z), des documents et XML (Y), des enveloppes (W) et de la fusion (U) : ' + Object.keys(EMPREINTES).length + ' fichiers conformes aux empreintes approuvées (une régénération ne passe qu\'en changeant ces empreintes, avec l\'accord écrit de Gab)', diff.length === 0, diff.join(', '));
 });
 
 /* ============================ AB11 — bibliothèques embarquées ============================ */
