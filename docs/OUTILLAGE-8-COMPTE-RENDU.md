@@ -1,0 +1,228 @@
+# ClimPilot — Mission OUTILLAGE-8 : batterie WebKit (moteur de Safari), à titre indicatif — compte rendu
+
+> Rédigé le 20/12/2026 par Claude (Opus 5.5), **exécutant** de la mission. **Tests, CI et documentation seulement** : aucun fichier de l'appli, aucun golden, aucun déploiement, aucune écriture Supabase.
+> **Pas d'outil Projects dans cette session** : la copie `claude/ClimPilot-OUTILLAGE-8-compte-rendu.md` n'est pas faite ; tout le compte rendu est dans le message final.
+> Tout est **sur une branche** : `outillage/webkit-8`, demande de fusion [#32](https://github.com/gablry8/cp-gl2607/pull/32) **en brouillon**. Rien en ligne (main), rien sur TEST.
+> **Rien n'a été vu sur un vrai iPhone.** Le WebKit de Playwright (26.0, build 2215, sous Linux) n'est pas le Safari d'iOS : un rouge « appli » est une alerte à vérifier sur l'appareil.
+
+## Ce que Gab décide / fait (dans l'ordre)
+1. **Rien ne change pour « batterie complète »** : mêmes nombres avant et après, étape par étape (en session 1 693 / 0 / 0 SKIP / 5 non bloquants ; en CI 1 689 / 0 / 2 SKIP connus / 5, comme `main`). Job CI inchangé (diff § 6).
+2. **Un défaut Safari probable trouvé** : sur téléphone, la fenêtre « Mon relevé bancaire » déborde de 50 px de côté quand la liste « facture » a un long libellé (§ 4). **Essai iPhone de 3 min (§ 4.3)**, puis **ta décision** : l'ajouter à la petite mission de code CORRECTIF-MENU (même passage, un seul `const C=`) — diff proposé, non appliqué.
+3. **Ne rends PAS bloquants** « webkit (indicatif) » ni « rapport — webkit (indicatif) » dans la protection de `main` (rien à faire : ils ne le sont pas).
+4. **Ta décision plus tard** (dans 4 semaines, § 9) : rendre bloquantes Z, Y, U et V en WebKit (calculs et documents identiques dans le moteur de Safari) ; rien d'autre.
+5. **Après la fusion de #24** : petite mission OUTILLAGE-8 bis (1 ligne dans `tests/banc-appareils.mjs`, § 5.2) pour remettre la suite AA en WebKit.
+6. **Relecture** : ChatGPT (fichiers § 13), puis Fable 5.1 (`relecture-p10`), puis fusion de #32. **Aucun conflit** avec #24 ni #31 : ordre de fusion libre.
+7. **Coût** : le job WebKit dure ≈ 20 min, en parallèle de « batterie complète » (qui reste ≈ 27 min) : il ne retarde rien.
+8. **Ajouter les lignes du § 12** à `docs/FILE-DES-MISSIONS.md` et `tests/LISEZMOI.md` (non modifiés ici : #24 les touche).
+
+---
+
+## 1. Inventaire : ce qui, dans le banc, ne marche qu'avec Chromium (fait avant tout code)
+Source de la documentation : le texte de l'API de **Playwright 1.56.1**, livré avec le paquet installé (`playwright-core/types/types.d.ts`, numéros de ligne ci-dessous ; c'est le texte publié sur playwright.dev/docs/api, **probable**, non comparé en ligne) et, pour la variable d'environnement, le code de Playwright 1.56.1 lui-même.
+
+| # | Point du banc | Où | Ce que dit Playwright 1.56 | En WebKit | Certitude |
+|---|---|---|---|---|---|
+| 1 | `channel: 'chromium'` et options en ligne de commande (`--proxy-server`, `--host-resolver-rules`, `--disable-*`) | `tests/env.mjs` l. 58-61 (sur main) | `args` : « The list of Chromium flags » (l. 14781) ; `channel` : distributions Chromium/Chrome/Edge (l. 14805-14817) ; `proxy` : « Network proxy settings », pour tous les navigateurs (l. 15075) | Même mandataire « refus » posé par l'option `proxy`, boucle locale exemptée (`bypass`). Mesuré : une requête vers `x.supabase.co` arrive au mandataire (`CONNECT x.supabase.co:443`), est refusée et notée ; l'autotest d'isolation en WebKit passe ses contrôles réseau | **certain** (mesuré) |
+| 2 | Session CDP `Network.emulateNetworkConditions` (état « en ligne » dans l'espace isolé) | `tests/env.mjs` l. 77-78 (sur main) | « CDP sessions are only supported on Chromium-based browsers » (l. 9013, 9653) | Mesuré dans `unshare -n` : `navigator.onLine` = **false**, et `ctx.setOffline(false)` n'y change rien. Contourné : seule la lecture de `navigator.onLine` est remplacée dans les pages de test (« en ligne », sauf après `setOffline(true)`, qui garde son vrai effet et envoie `offline` / `online`) | **certain** (mesuré avant / après) |
+| 3 | Routes de **contexte** qui voient les requêtes du service worker, grâce à `PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1` | `tests/lib.mjs` l. 10-26 (sur main), `tests/run-all.sh` l. 35 | `route` « will not intercept requests intercepted by Service Worker … We recommend disabling Service Workers … `serviceWorkers: 'block'` » (l. 9030-9040) ; `request.serviceWorker()` « is Chromium only » (l. 20540) ; la variable n'est lue que dans `lib/server/chromium/crServiceWorker.js` (lu) | Service worker **bloqué** en WebKit (`serviceWorkers: 'block'`, l. 10035-10041), sauf pour l'autotest d'isolation (`CP_WEBKIT_SW=allow`). Chaque chargement passe alors par le réseau de la page, que les routes voient | **certain** (doc + code lu) ; effet : rien du service worker n'est testé en WebKit |
+| 4 | Événements et liste des service workers (`ctx.on('serviceworker')`, `ctx.serviceWorkers()`, `r.serviceWorker()`) | `tests/suiteX-mise-a-jour.mjs` | « Service workers are only supported on Chromium-based browsers » (l. 8335, 9179) | Suite X **non applicable** en WebKit : Chromium seulement | **certain** (doc) |
+| 5 | Autres sessions CDP dans les suites | — | — | Aucune : `newCDPSession` n'existe que dans `tests/env.mjs` (recherche dans `tests/` et `tools/apercu/`) | **certain** (lu) |
+| 6 | Coupure réseau par `unshare -n` | `tests/run-all.sh` l. 21-24 | (noyau Linux, hors Playwright) | Fonctionne pour WebKit comme pour Chromium : aucun nom ne se résout, seule la boucle locale existe (contrôles « couche noyau » de l'autotest verts en WebKit). Seul effet de bord : le point 2 | **certain** (mesuré) |
+| 7 | `grantPermissions(['clipboard-read','clipboard-write'])` | `tests/suiteM-adresse-copie.mjs` l. 62 (sur main) ; `tests/banc-appareils.mjs` l. 182 (déjà dans un `try`) | « Supported permissions differ between browsers » (l. 8981-8991) | Mesuré : `Unknown permission: clipboard-write` → la suite M **plantait** (0 contrôle joué). Contourné en WebKit seulement (refus noté, la suite continue) ; en Chromium l'erreur est relevée comme avant | **certain** (mesuré) |
+
+Trouvé en plus pendant les passages (limites du **WebKit de Playwright**, pas du banc Chromium) — chacune est classée « banc » au § 3 :
+- `navigator.storage` (StorageManager) **n'existe pas** dans ce WebKit sous Linux (mesuré : `typeof navigator.storage` = `undefined`, `window.isSecureContext` = `true`).
+- Une propriété posée par un test sur l'objet `indexedDB` **disparaît** avant que l'appli ouvre la base (mesuré : `hasOwnProperty(indexedDB,'open')` vrai au début, faux 9 s plus tard ; l'appli appelle la vraie fonction). **Hypothèse** sur la cause : l'objet JavaScript qui représente `indexedDB` est recréé par WebKit.
+- Un `fetch` en mode `no-cors` refusé par le mandataire rend une réponse « opaque » (statut 0) en WebKit, là où Chromium rejette (mesuré ; le refus est bien dans le journal du mandataire).
+- Playwright remonte en WebKit, comme « erreur de page », un message console de WebKit accompagné d'une pile (mesuré, § 3, bruit « géocodage »).
+- Le message d'erreur d'une variable absente est « Can't find variable: X » en WebKit, « X is not defined » en Chromium (mesuré, § 5.2).
+
+## 2. Ce qui a été fait
+### 2.1 Option `CP_NAVIGATEUR=webkit` (`tests/env.mjs`, `tests/lib.mjs`)
+- Sans la variable (ou `chromium`) : **le même code qu'avant s'exécute** (les ajouts sont tous derrière `if (WEBKIT)` ; le seul changement du chemin Chromium est la condition `NETNS && !WEBKIT`, équivalente puisque `WEBKIT` est faux). Toute autre valeur arrête la suite (pas de repli muet).
+- Avec `webkit` : WebKit de Playwright **1.56.1** (le même paquet épinglé que la CI), profil **« iPhone 13 »** de `page()` (`tests/lib.mjs`, inchangé), mandataire « refus » par l'option `proxy`, service worker bloqué, état « en ligne » rétabli dans l'espace isolé (§ 1, points 1 à 3).
+- `tests/lib.mjs` : réexporte `NAVIGATEUR` ; commentaires seulement.
+- `tests/suiteM-adresse-copie.mjs` : `grantPermissions` dans un `try` ; en WebKit le refus est noté, en Chromium l'erreur est relancée (aucun changement).
+
+### 2.2 Lanceur à part : `tests/webkit/` (pas `run-all.sh`)
+- `lancer.sh` : même isolation que `run-all.sh` (`unshare -n` sinon `CP_SANS_NETNS=1`, gardes Node et Python, serveur local), vérifie que WebKit se lance (sinon code 2), joue l'autotest d'isolation **en WebKit** puis les suites retenues, écrit `rapport-webkit.md` / `rapport-webkit.json`. `CP_SUITES_WEBKIT` pour une liste réduite ; `CP_RAPPORT_CHROMIUM` pour dire si chaque échec existe aussi en Chromium.
+- `classement.mjs` : suites **retenues** (27), **non applicables** (X), **non retenues** (F, Q, AA, avec la raison), et **échecs déjà examinés** (suite, nom du contrôle, au besoin le contenu exact du détail, cause « banc » ou « appli », explication). Un échec qui ne correspond à rien est « NON CLASSÉ ».
+- `rapport.mjs` : classe chaque suite **VERTE**, **ROUGE À CAUSE DU BANC**, **ROUGE À CAUSE DE L'APPLI** (défaut probable sur Safari) ou **ROUGE NON CLASSÉ (à examiner)**. Code de sortie : 0 = rien de nouveau ; 1 = un échec non classé ou une suite plantée ; 2 = lancement impossible.
+- `LISEZMOI.md` : mode d'emploi court.
+
+### 2.3 CI : travail séparé « webkit (indicatif) » (`.github/workflows/tests.yml`)
+- Ajouté **après** le travail `tests` (« batterie complète »), sans `needs` : les deux tournent en parallèle, chacun sur sa machine. `continue-on-error: true` : un rouge WebKit ne fait pas échouer l'exécution.
+- Étapes : Node 22, Python 3.12, `npm i -g playwright@1.56.1`, `npx playwright@1.56.1 install --with-deps webkit`, test `unshare -n`, `bash tests/webkit/lancer.sh`, publication du contrôle **« rapport — webkit (indicatif) »** (success = rien de nouveau ; **neutral** = un défaut « appli » déjà classé ; failure = rouge non classé), résumé, artefact `rapport-webkit-…`.
+- Pas de PostgreSQL ni de validateurs : aucune suite retenue en WebKit n'en a besoin.
+- **Plafond : 45 min**, environ deux fois la durée mesurée (≈ 20 min en CI, § 7) : assez pour un runner lent ; un WebKit bloqué n'occupe pas la machine 90 min (plafond de « batterie complète »). Au-delà, le travail est arrêté, sans effet sur « batterie complète ».
+
+## 3. Tableau des suites en WebKit
+Passage local final sur `172d941` (`bash tests/webkit/lancer.sh`, `unshare -n`, comparaison avec la batterie Chromium `a7d46d3` de la même session) — voir § 8 pour les autres passages.
+
+| Suite | Classement | Réussis / échoués | Durée | Échec(s) |
+|---|---|---:|---:|---|
+| autotest-isolation | ROUGE À CAUSE DU BANC (partie Chromium seulement) | 19 / 1 | 4 s | Navigateur : requête partie d'un service worker refusée |
+| A | VERTE | 14 / 0 | 77 s | — |
+| B | ROUGE À CAUSE DU BANC (partie Chromium seulement) | 53 / 1 | 101 s | Mémoire presque pleine → prévenu au démarrage |
+| C | VERTE | 17 / 0 | 34 s | — |
+| D-memoire | ROUGE À CAUSE DU BANC (partie Chromium seulement) | 17 / 1 | 52 s | Données seulement dans la base + base muette → écran « rouvre », appli non lancée |
+| E-avoirs | VERTE | 19 / 0 | 8 s | — |
+| G-virgule | VERTE | 11 / 0 | 6 s | — |
+| H-superpdp | VERTE | 46 / 0 | 24 s | — |
+| I-emission | VERTE | 43 / 0 | 39 s | — |
+| J-particuliers | VERTE | 56 / 0 | 8 s | — |
+| K-fiscal | VERTE | 32 / 0 | 5 s | — |
+| L-documents | VERTE | 25 / 0 | 10 s | — |
+| M-adresse-copie | ROUGE À CAUSE DU BANC (partie Chromium seulement) | 22 / 1 | 23 s | Copie autorisée : réussite annoncée et texte réellement copié |
+| N-passage-reel | VERTE | 37 / 0 | 19 s | — |
+| O-objectifs | VERTE | 78 / 0 | 32 s | — |
+| P-ameliorations | ROUGE À CAUSE DE L'APPLI (défaut probable sur Safari) | 137 / 1 | 51 s | Téléphone : fenêtre du relevé bancaire sans débordement, bouton de validation visible |
+| R-fiabilite | VERTE | 42 / 0 | 21 s | — |
+| S-planning | VERTE | 21 / 0 | 5 s | — |
+| T-terrain | VERTE | 25 / 0 | 8 s | — |
+| U-fusion | VERTE | 90 / 0 | 0 s | — |
+| V-numerotation | VERTE | 8 / 0 | 4 s | — |
+| W-enveloppes | VERTE | 64 / 0 | 129 s | — |
+| Y-golden-docs | VERTE | 21 / 0 | 3 s | — |
+| Z-golden | VERTE | 55 / 0 | 4 s | — |
+| AC-articles-absents | VERTE | 131 / 0 | 33 s | — |
+| AD-af1-pertes | VERTE | 148 / 0 | 110 s | — |
+| AE-p3-fusion | ROUGE À CAUSE DU BANC (partie Chromium seulement) | 22 / 4 | 130 s | Aucune erreur JavaScript (partie 1) ; Aucune erreur JavaScript (partie 2) ; Aucune erreur JavaScript (partie 3) ; Aucune erreur JavaScript (partie 4) |
+| AB-securite | ROUGE À CAUSE DU BANC (partie Chromium seulement) | 85 / 1 | 219 s | Aucune erreur JavaScript pendant la lecture de plaque |
+| X | NON APPLICABLE (service worker, Chromium seulement) | — | — | — |
+| F, Q, AA | NON RETENUES par défaut (raisons ci-dessous) | — | — | — |
+
+**Total : 1338 réussis, 10 échoués (tous classés), 0 SKIP, 5 non bloquants (les 5 « À TRANCHER » de Y, identiques à Chromium) ; rouges déjà classés seulement (1 suite(s) « appli », 6 « banc »).** Durée du passage : 19 min 20 s ; code de sortie 0.
+
+**Suites non retenues par défaut** (jouables à la main avec `CP_SUITES_WEBKIT=…`) : **F** (validateurs officiels en Python et Saxon, indépendants du navigateur, non installés dans le travail WebKit) ; **Q** (recette deux appareils, 8 min, une instabilité vue, § « Instabilités ») ; **AA** (défaut du banc, § 5.2, à remettre après #24).
+
+**Échecs « banc » (partie Chromium seulement du banc, ou limite du WebKit de Playwright), tous expliqués :**
+- **autotest-isolation**, « requête partie d'un service worker refusée » : WebKit rend une réponse opaque (statut 0) au lieu d'une erreur ; le refus est prouvé par le journal du mandataire (`CONNECT autotest-isolation.supabase.co:443`, refusé). Tous les autres contrôles d'isolation sont verts en WebKit.
+- **B**, « Mémoire presque pleine → prévenu au démarrage » : `navigator.storage` absent de ce WebKit (§ 1) ; l'imitation du test ne s'applique pas.
+- **D**, « Données seulement dans la base + base muette » : l'imitation `indexedDB.open` du test disparaît (§ 1). En Chromium, même séquence : écran « La mémoire de l'appareil ne répond pas » (mesuré).
+- **M**, « Copie autorisée » : l'appli annonce bien la copie (`r: true`) ; c'est la **relecture** du presse-papiers par le test qui est refusée sans la permission. Les 22 autres contrôles de M passent (dont « Texte copié » et « Copie refusée »).
+- **AE** (et Q, AA quand on les joue), « Aucune erreur JavaScript » : uniquement le message de WebKit « Fetch API cannot load https://data.geopf.fr/… due to access control checks » pour le géocodage coupé par le banc. Pile relevée : `fetchJSON` (`next-adresse.js` l. 40) ← `geocode` ← `distance` ; la promesse est rattrapée par l'appli (l. 42, et l. 191 / 279). Le classement n'accepte ce cas que si **chaque** erreur du détail est ce message : toute autre erreur reste « non classée ».
+- **AB13**, « Aucune erreur JavaScript pendant la lecture de plaque » : « Refused to connect to data:application/octet-stream;base64,… ». Le moteur Tesseract embarqué tente d'abord de lire son wasm par `fetch(data:)` (fonction `Na()` de `vendor/tesseract-core/*.wasm.js`, lue), refusé par la CSP (`connect-src` sans `data:`), puis le décode sur place (`Ma()`). La lecture réussit (2 s, mêmes champs qu'en Chromium, « 0 violation de la CSP » dans la page). **Probable** : le même refus a lieu en Chromium, dans le worker, où Playwright ne le montre pas. Rien à corriger.
+
+**Échec « appli »** : suite **P**, § 4.
+
+**Instabilités vues, non classées (à surveiller)** :
+- **O**, « Synchro réelle : une case décochée sur le PC est décochée sur le téléphone » : rouge **une fois** (CI, événement « demande de fusion » de `a7d46d3` : `{"decl":"2027-11-12","envoi":"2027-11-12"}`), vert dans tous les autres passages (__NB_O__). Cause **non établie** ; hypothèse : le test annule l'envoi programmé (`clearTimeout(window._pushT)`) par des appels successifs, sensible au minutage. Laissé « non classé » exprès : s'il revient, le job WebKit devient rouge et le rapport le montre.
+- **Q** (non retenue), « Téléphone sur l'écran « fluides » : la mise à jour … » : rouge une fois dans un passage chargé (mes sondes tournaient en parallèle : note encore ancienne après le rechargement), puis **vert 3 fois sur 3** en jouant la partie 8 seule.
+
+## 4. Défaut Safari probable : fenêtre « Mon relevé bancaire » trop large sur téléphone (suite P)
+### 4.1 Constat, preuve et correction proposée (NON appliquée)
+- **Contrôle** : suite P, « Téléphone : fenêtre du relevé bancaire sans débordement, bouton de validation visible » (profil iPhone 13, 390 px).
+- **Observé en WebKit** (certain, valeurs mesurées, tous les passages) : `{"d":50,"bouton":true}` — la fenêtre peut défiler de **50 px** de côté ; le bouton de validation reste visible. **Vert en Chromium** (`d = 0`) dans toutes les batteries.
+- **Où** (mesuré) : la grille « facture / mode de règlement / date » de chaque ligne (`next-banque.js` l. 310-312) a un contenu de 389 px pour 312 px de large ; en cachant la liste « facture » (option longue « F-2027-202 · L'Atelier du Froid · 450,00 € · du … »), le débordement disparaît ; avec une option courte aussi. **Probable** : WebKit compte le texte de l'option choisie dans le débordement de la liste.
+- **Captures** (hors dépôt, session éphémère) : `wk2/suiteP-releve-telephone.png` (WebKit) et `batt-avant/suiteP-releve-telephone.png` (Chromium) : rien n'est visiblement coupé ; le défaut est une **zone qui glisse de côté**.
+- **Corrections essayées en sonde** (WebKit / Chromium, mesure à 0, 300 ms et 1,5 s) : aucune → 50/50/50 | 0/0/0 ; `select{min-width:0}` → 50/50/50 | 0/0/0 ; `.nxbq-p{overflow-x:hidden}` → 50/50/50 | 0/0/0 ; **`select{contain:paint}`** → **0/0/0 | 0/0/0**.
+- **Diff proposé** (pour la mission de code ; les deux seules listes de `next-banque.js` sont dans cette grille) :
+```diff
+--- next-banque.js l. 310-311
+-        +'<div style="display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))"><select onchange="nxbqFacture('+i+',this.value)" aria-label="Facture">'+opt(r)+'</select>'
+-        +'<select onchange="nxbqMode('+i+',this.value)" aria-label="Mode de règlement">'+…
++        +'<div style="display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))"><select style="contain:paint" onchange="nxbqFacture('+i+',this.value)" aria-label="Facture">'+opt(r)+'</select>'
++        +'<select style="contain:paint" onchange="nxbqMode('+i+',this.value)" aria-label="Mode de règlement">'+…
+```
+  - `sw.js` l. 1 : `next-banque.js` est en cache → incrémenter `const C=` **une fois** sur la branche (avec CORRECTIF-MENU d'OUTILLAGE-7 : un seul incrément pour les deux). `VERSION` / `NX_VERSION` : à demander à Gab.
+  - `tests/webkit/classement.mjs` : retirer l'entrée « appli » de la suite P (elle doit devenir VERTE en WebKit ; sinon le rapport le montre).
+  - Aucun montant, aucun texte affiché, aucun golden ne change (style seulement). `contain:paint` : Safari 15.4 et plus (**probable**, non vérifié en ligne).
+
+### 4.2 Gravité (probable)
+Faible : sur iPhone, la fenêtre glisserait de ≈ 50 px de côté sous le doigt ; rien n'est caché, aucune donnée en jeu. Sur un vrai iPhone, la liste déroulante est dessinée par iOS : le défaut peut être différent, ou absent (**hypothèse**).
+
+### 4.3 Essai à faire par Gab sur son iPhone (3 min, version en ligne, sans rien enregistrer)
+1. Ouvrir ClimPilot dans Safari, aller sur l'écran où l'on importe le relevé bancaire (« Mon relevé bancaire »), avec un relevé de test qui contient un crédit égal au montant d'une facture impayée dont le **nom de client est long**.
+2. Attendu (défaut) : la fenêtre « Mon relevé bancaire » peut **glisser vers la gauche** de quelques millimètres en balayant horizontalement.
+3. Fermer avec ✕ **sans** cliquer « Marquer … payée(s) ».
+- Si rien ne glisse : le dire ; on garde le diff comme précaution ou on l'abandonne (ta décision).
+
+## 5. Autres diffs proposés (non appliqués)
+### 5.1 Aucun pour l'appli en dehors du § 4.
+### 5.2 Banc : `lire()` de `tests/banc-appareils.mjs` (fichier modifié par #24 : à faire après sa fusion)
+- **Constat (certain)** : la suite AA a planté une fois sur cinq en WebKit : `page.evaluate: ReferenceError: Can't find variable: DEVIS` (l. 37, appareil qui se recharge). `lire()` (l. 241-244) ne réessaie que si l'erreur contient `context was destroyed|is not defined|navigation` : le texte de Chromium, pas celui de WebKit.
+```diff
+-    catch (e) { if (i >= 3 || !/context was destroyed|is not defined|navigation/i.test(String(e && e.message))) throw e; …
++    catch (e) { if (i >= 3 || !/context was destroyed|is not defined|Can't find variable|navigation/i.test(String(e && e.message))) throw e; …
+```
+- Puis remettre `suiteAA-registre-illisible` dans `RETENUES` (`tests/webkit/classement.mjs`) et y ajouter `suiteAH-compte` (nouvelle suite de #24).
+
+## 6. `git diff --stat origin/main` (tête de la branche)
+```
+ .github/workflows/tests.yml    | 83 ++++++++++++++++++++++++++++++++++++++++++
+ tests/env.mjs                  | 43 +++++++++++++++++++++-
+ tests/lib.mjs                  |  9 ++++-
+ tests/suiteM-adresse-copie.mjs |  7 +++-
+ tests/webkit/LISEZMOI.md       | 21 +++++++++++
+ tests/webkit/classement.mjs    | 46 +++++++++++++++++++++++
+ tests/webkit/lancer.sh         | 72 ++++++++++++++++++++++++++++++++++++
+ tests/webkit/rapport.mjs       | 80 ++++++++++++++++++++++++++++++++++++++++
+ 8 files changed, 355 insertions(+), 6 deletions(-)
+```
++ ce compte rendu (`docs/OUTILLAGE-8-COMPTE-RENDU.md`). Aucun fichier de l’appli, aucun golden.
+
+Diff du fichier CI : **aucune ligne retirée ni modifiée** ; 83 lignes ajoutées (dont 10 vides) après la dernière ligne du travail `tests` (`retention-days: 30`). Le travail `tests` (« batterie complète ») est donc identique, octet pour octet. Vérification : `git diff origin/main -- .github/workflows/tests.yml | grep -c '^-[^-]'` = 0.
+
+## 7. Durée du job WebKit
+| Run | Événement | Job « webkit (indicatif) » | dont le lanceur | « batterie complète » |
+|---|---|---|---|---|
+__DUREES__
+
+Plafond retenu : **45 min** (§ 2.3). En session (4 processeurs), le passage des suites retenues dure __DUREE_LOCALE__.
+
+## 8. Résultats
+### 8.1 Batterie Chromium avant / après (même session, rapports lus)
+| | Commit | Verdict | Réussis | Échoués | SKIP | Non bloquants |
+|---|---|---|---:|---:|---:|---:|
+| Avant | `cc622b1` (main, copie à part) | COMPLET, RÉUSSI | 1 693 | 0 | 0 | 5 |
+| Après | `a7d46d3` (branche) | COMPLET, RÉUSSI | 1 693 | 0 | 0 | 5 |
+- **Mêmes nombres pour chacune des 39 étapes** (comparaison automatique des deux `rapport.json`). Les 5 non bloquants sont les « À TRANCHER » connus de Y. Durées : 26 min 34 s et 26 min 56 s.
+- `172d941` ne change que `tests/webkit/classement.mjs` (lu par le seul lanceur WebKit) : la batterie Chromium n'est pas rejouée en session pour ce commit ; la CI l'a jouée (§ 8.3).
+
+### 8.2 `lancer.sh` en session et sous faketime (sur `172d941`)
+__FAKETIME__
+
+### 8.3 CI (contrôles lus par `gh api …/check-runs` et journaux des jobs)
+__CI__
+- **Preuve demandée** : sur `35ba74d` (entrée « appli » de P désactivée exprès, donc un rouge **non classé**), le job WebKit est **rouge sur les deux événements** et « rapport — webkit (indicatif) » est en **failure**, alors que « batterie complète » est **verte sur les deux** et que les deux exécutions concluent **success**. Le rouge est retiré par `eab7295` (annulation, contenu identique à `a7d46d3`). Même constat, sans le faire exprès, sur l'événement « demande de fusion » de `a7d46d3` (instabilité de O).
+
+### 8.4 Conflits avec #24 et #31
+`git merge-tree --write-tree` de la branche contre `origin/correctif/compte` (#24) et `origin/outillage/menu-iphone-7` (#31) : **aucun conflit** (code 0), et **aucun fichier en commun** (comparaison des listes `git diff --name-only`). Fichiers de #24 / #31 non touchés : `tests/run-all.sh`, `tests/suiteA.mjs`, `tests/suiteAB-securite.mjs`, `tests/banc-appareils.mjs`, `tests/isolation/rapport.mjs`, `tests/LISEZMOI.md`, `docs/FILE-DES-MISSIONS.md`, `docs/APRES-PRO-V1.md`, `index.html`, `sw.js`.
+
+## 9. Ce qui n'a pas pu être vérifié, écarts, incident
+- **Aucun vrai iPhone, aucun vrai Safari.** WebKit 26.0 de Playwright sous Linux : pas la même interface de liste, pas les barres de Safari (cf. OUTILLAGE-7), pas de StorageManager.
+- **Service worker** : pas testé en WebKit (bloqué, § 1 point 3). La suite X reste en Chromium.
+- **Suite A6 (menu ☰, #31)** : pas encore sur `main` ; quand #31 sera fusionnée, A6 tournera aussi en WebKit (suite A retenue). OUTILLAGE-7 l'a déjà sondée dans WebKit hors batterie.
+- **Pages playwright.dev** non consultées en ligne : la documentation citée est celle livrée avec Playwright 1.56.1.
+- **Outil Projects absent** : copie du compte rendu dans le Project non faite.
+- `docs/FILE-DES-MISSIONS.md` et `tests/LISEZMOI.md` non modifiés (#24 les touche) : lignes au § 12.
+- **Nom de branche** : la consigne de la session proposait `claude/dreamy-dijkstra-tltwfw` ; j'ai suivi le prompt de la mission (`outillage/webkit-8`), comme OUTILLAGE-4 à 7.
+- **Incident (local, corrigé, rien de faux publié)** : pour annuler le rouge provoqué, `git revert -q` a échoué (option inconnue) et la commande suivante, `git commit --amend`, a renommé mon commit local au lieu d'en créer un nouveau. Ce commit modifié n'a **jamais été poussé** ; la branche locale a été remise sur le commit publié `35ba74d` (même contenu, `git reset --soft`), puis l'annulation créée proprement (`eab7295`). Aucun push forcé, aucun historique publié réécrit.
+- **Référence Chromium refaite** : la première batterie « avant » a été arrêtée après 3 suites, parce que j'avais modifié `tests/env.mjs` pendant qu'elle tournait ; la référence a été rejouée dans une copie à part de `main` (`git worktree`, hors dépôt).
+- Un passage WebKit local de découverte (`a7d46d3` + classement provisoire) et ses sondes ne sont pas dans le dépôt ; leurs chiffres utiles sont repris ici.
+
+## 10. Recommandation : suites à rendre bloquantes plus tard (décision de Gab)
+- **Pas maintenant.** Le WebKit de Playwright n'est pas Safari, et il faut quelques semaines de passages pour voir les instabilités (O et Q en ont déjà montré une chacune).
+- **Dans ≈ 4 semaines, si elles restent vertes à chaque passage** : rendre bloquantes en WebKit **Z** (calculs golden), **Y** (documents et XML golden), **U** (fusion) et **V** (numérotation) — ≈ 10 s à elles quatre, sans interface ni minutage. Elles prouvent que **les montants, les factures et les XML sont identiques dans le moteur JavaScript de Safari** (aujourd'hui : identiques, certain pour ce WebKit). Il faudrait alors un contrôle séparé et exigé, pas « webkit (indicatif) ».
+- **Jamais bloquantes en WebKit** : les suites d'interface et à deux appareils (A, B, D, M, O, P, Q, AA, AE…) : trop de différences de banc.
+
+## 11. Ce que ça change pour Gab
+- Chaque push et chaque demande de fusion donnent un **deuxième avis, dans le moteur de Safari**, à côté de « batterie complète ». Il ne bloque rien ; un rouge « NON CLASSÉ » veut dire : quelque chose de nouveau à regarder.
+- Premier résultat : 1 défaut probable (§ 4), et la confirmation que calculs, documents et XML sont identiques dans ce moteur.
+
+## 12. Lignes à ajouter (fichiers non modifiés ici : #24 les touche)
+**`docs/FILE-DES-MISSIONS.md`, section « Outillage »** :
+- `| OUTILLAGE-8 : batterie WebKit indicative (CP_NAVIGATEUR=webkit, tests/webkit/lancer.sh, travail CI « webkit (indicatif) » jamais bloquant) ; 1 défaut Safari probable (relevé bancaire, suite P), diff proposé non appliqué | outillage/webkit-8 | fait le 20/12 (Opus 5.5), PR #32 en brouillon ; docs/OUTILLAGE-8-COMPTE-RENDU.md | relecture ChatGPT + Fable 5.1, essai iPhone (§ 4.3), fusion par Gab | Gab |`
+- Ligne suivante : `| CORRECTIF-MENU élargi : diff § 2.5 d'OUTILLAGE-7 + diff § 4.1 d'OUTILLAGE-8 (next-banque.js l. 310-311, contain:paint), un seul const C= | correctif/menu-iphone | à lancer par Gab, après #24, #31 et #32 | session Claude Code, puis essais iPhone | Gab |`
+- Puis : `| OUTILLAGE-8 bis (après #24) : lire() de banc-appareils reconnaît « Can't find variable » ; AA remise et suiteAH ajoutée à la liste WebKit | outillage/webkit-8-bis | à lancer après la fusion de #24 | session Claude Code | Gab |`
+
+**`tests/LISEZMOI.md`, nouvelle section « Ajouts 20/12/2026 (OUTILLAGE-8) »** :
+- `tests/webkit/lancer.sh` : batterie **WebKit indicative** (moteur de Safari, Playwright 1.56.1) ; rapport `rapport-webkit.md` (suite verte / rouge banc / rouge appli / non classée) ; mode d'emploi `tests/webkit/LISEZMOI.md`. `CP_NAVIGATEUR=webkit` dans `tests/env.mjs` (sans la variable, rien ne change). Ne remplace pas `run-all.sh`.
+
+## 13. Fichiers à faire relire par ChatGPT
+1. `tests/env.mjs` : tout le diff (option `CP_NAVIGATEUR`, `proxy`, service worker bloqué, `enLigneWebKit`) — surtout : le chemin Chromium est-il vraiment inchangé ?
+2. `.github/workflows/tests.yml` : le nouveau travail `webkit` (`continue-on-error`, plafond, conclusion du contrôle) ; vérifier qu'aucune ligne du travail `tests` ne change.
+3. `tests/webkit/lancer.sh`, `tests/webkit/rapport.mjs`, `tests/webkit/classement.mjs` : isolation, codes de sortie, règle de classement (motif du détail « chaque partie »), entrées « banc ».
+4. `tests/suiteM-adresse-copie.mjs` l. 62-65 et `tests/lib.mjs` (commentaires, réexport).
+5. Ce compte rendu, surtout § 1 (inventaire), § 3 (raisons « banc ») et § 4 (défaut et diff proposé).
