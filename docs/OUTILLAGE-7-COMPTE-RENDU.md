@@ -20,7 +20,7 @@
 
 ## 1. Libellé AB12 (constat 4 de la relecture ChatGPT de #30) — certain
 - `tests/suiteAB-securite.mjs` l. 596 : « … 20 fichiers identiques à ceux de main (aucune régénération sur cette branche) » était faux depuis la régénération approuvée d'`enveloppes.json` (OUTILLAGE-6).
-- Nouveau libellé : « … 20 fichiers **conformes aux empreintes approuvées** (une régénération ne passe qu'en changeant ces empreintes, avec l'accord écrit de Gab) ».
+- Nouveau libellé : « … 20 fichiers **conformes aux empreintes approuvées** (une régénération ne passe qu'en changeant ces empreintes, avec l'accord écrit de Gab) ». *Précision du 20/12* : le contrôle automatique vérifie seulement que les 20 fichiers ont les empreintes inscrites dans la suite ; « l'accord écrit de Gab » relève de la **procédure** (règle 4 de `CLAUDE.md`, relecture de la demande de fusion), pas du contrôle : AB12 ne peut pas savoir si un changement d'empreinte a été accordé.
 - Le commentaire daté au-dessus des empreintes (l. 585) cite aussi la régénération approuvée d'`enveloppes.json` (12-13/12/2026, OUTILLAGE-6).
 - **Aucune empreinte ne change**, le contrôle reste aussi strict : `git diff` = 2 lignes (le message et le commentaire). Suite AB : 86 / 0 (§ 3).
 
@@ -78,7 +78,7 @@ Le prompt demandait un test rouge sur `main` **et** une CI verte, sans correctio
 - Les 4 contrôles iPhone (pied, deux liens, toucher) sont notés **« À TRANCHER »** tant qu'ils échouent, avec « DÉFAUT CONNU (OUTILLAGE-7) : correction proposée, pas encore appliquée » dans leur nom. Le rapport les liste à chaque passage et ne les compte jamais comme réussis (`tests/isolation/rapport.mjs`, statuts non bloquants existants ; fichier non modifié).
 - Restent **bloquants** : « Menu ☰ ouvert », « Aucune erreur de page », et tout le témoin PC.
 - Interrupteur : `const GRANDE_H=750, A6_DEFAUT_CONNU=true;` (`tests/suiteA.mjs`). La mission de correction le passe à `false` : A6 redevient entièrement bloquant.
-- **Garde-fou** : si le défaut disparaît alors que la constante vaut encore `true`, un contrôle **bloquant** « Le défaut connu du menu a disparu : passer A6_DEFAUT_CONNU à false… » échoue. La constante ne peut pas être oubliée.
+- **Garde-fou** : si le défaut disparaît alors que la constante vaut encore `true`, un contrôle **bloquant** « Le défaut connu du menu a disparu : passer A6_DEFAUT_CONNU à false… » échoue. *(Corrigé le 20/12 : la phrase « la constante ne peut pas être oubliée » était trop catégorique.)* Le garde-fou rend un oubli **visible** (rouge bloquant) dès que le débordement disparaît, mais il ne peut rien contre une modification de la constante ou du garde-fou lui-même : c'est la relecture qui le voit. Depuis le 20/12, il se déclenche dès que le pied tient entier dans l'écran, quel que soit le résultat des autres contrôles (voir la section « Corrections après la relecture ChatGPT du 20/12 »).
 - Vérifié avec le lanceur (`CP_SUITES=suiteA bash tests/run-all.sh`) :
 
 | Code testé | Constante | Résultat de la suite A |
@@ -201,3 +201,88 @@ Aucun fichier de l'appli (`index.html`, `sw.js`, `signer.html`, `next-*.js`, `ne
 1. `tests/suiteA.mjs` : bloc A6 (l. 82 à 145), surtout la réécriture des `vh`, la mesure `elementFromPoint`, le toucher et la constante `A6_DEFAUT_CONNU` avec son garde-fou.
 2. `tests/suiteAB-securite.mjs` : l. 585 et 596 (commentaire et libellé AB12 ; aucune empreinte changée).
 3. `docs/OUTILLAGE-7-COMPTE-RENDU.md` : ce compte rendu (surtout § 2.1 cause, § 2.4 décision, § 2.5 diff proposé).
+
+---
+
+## Corrections après la relecture ChatGPT du 20/12 (mission CORRECTIONS-31)
+
+> Rédigé le 20-21/12/2026 par Claude (Opus 5.5), exécutant. **Tests et documentation seulement** (aucun fichier de l'appli, aucun golden, aucun déploiement, aucune écriture Supabase). Tout est **sur la branche** `outillage/menu-iphone-7` (#31, **toujours en brouillon**). Rien en ligne (main), rien sur TEST.
+> **Pas d'outil Projects dans cette session** : la copie `claude/ClimPilot-CORRECTIONS-31-compte-rendu.md` n'est pas faite ; la section entière est dans le message final.
+
+### Ce que Gab décide / fait (dans l'ordre)
+1. **Rien à trancher de nouveau** : ta décision du 13/12 (non bloquant tant que ce n'est pas corrigé) est gardée, mais **resserrée** : « À TRANCHER » seulement si le seul problème est d'être sous le bas de l'écran. Tout autre défaut du menu est rouge bloquant (prouvé par 6 mutations, ci-dessous).
+2. **Résultats** : batterie locale **1 703 réussis, 0 échec, 0 SKIP** (+ 9 non bloquants : 4 de A6, 5 connus de Y) ; faketime A vert aux 3 dates.
+3. **CI de `81a370d`** : `pull_request` **verte** ; `push` **rouge sur 1 contrôle de la suite Q** (« Avoir PARTIEL », Q7) : c'est l'échec rare **connu** d'OUTILLAGE-5 (vrai défaut de l'appli, non corrigé), sans lien avec la suite A. CI de la tête finale : voir le message final.
+4. **Ton geste** : faire relire **seulement** les fichiers modifiés depuis `c171e5e` (liste à la fin), par ChatGPT puis Fable 5.1 (`relecture-p10`), puis fusion de #31.
+5. **Aucun conflit** avec #24 (`correctif/compte`) ni avec #32 (`outillage/webkit-8`) : aucun fichier en commun, `git merge-tree` sans conflit.
+
+### A1. « À TRANCHER » seulement pour le défaut connu — certain (exécuté)
+- **Changé** (`tests/suiteA.mjs`, fonction `seulementSousLeBas`) : un contrôle iPhone n'est « À TRANCHER » que si l'élément **existe**, a une **largeur et une hauteur non nulles**, est dans l'écran en haut, à gauche et à droite, et que son **bas est sous le bas de l'écran visible** (`bas > innerHeight`). En plus : si son centre est hors de l'écran, il faut « rien » sous le doigt ; si son centre est dans l'écran, il faut que ce soit le lien sous le doigt. Pour le pied : en plus, menu non défilé. Toucher : « À TRANCHER » seulement s'il n'a pas eu lieu parce que le centre de « Déconnexion » est sous le bas de l'écran.
+- Tout le reste est **FAIL bloquant**, avec « HORS DU DÉFAUT CONNU (bloquant) » en tête du détail : lien absent, lien recouvert dans l'écran, pied de taille nulle, toucher dans l'écran sans appel, plus d'un appel, espion remplacé.
+- **Preuves** (copies hors dépôt, journaux gardés hors dépôt, jamais commitées ; `CP_SUITES=suiteA bash tests/run-all.sh`) :
+
+| Mutation | Résultat de la suite A | Contrôles iPhone |
+|---|---|---|
+| (a) code de l'appli de `main` (identique sur la branche, vérifié par `git diff origin/main`) | **RÉUSSI** : 24 réussis, 0 échoué, **4 « À TRANCHER »** | les 4 : « centre [135,710] hors de l'écran visible 390×664, sous le doigt : rien » |
+| (b) lien « Déconnexion » retiré du pied | **ÉCHEC** : 22 / 4 | « Déconnexion » : FAIL `{"absent":true}` ; toucher : FAIL « lien absent » ; pied et « Synchroniser » restent « À TRANCHER » (vrai débordement) ; + témoin PC (2) |
+| (c) élément fixe posé sur le bas du menu ouvert (dans l'écran), règle de Safari désactivée | **ÉCHEC** : 20 / 7 | « Synchroniser » et « Déconnexion » : FAIL « sous : DIV#mutC » ; toucher : FAIL « pas le lien : pas de toucher » ; + garde-fou (A2) ; + témoin PC (3) |
+| (d1) `onclick="cloudLogout();cloudLogout()"` (correction CSS appliquée pour que le lien soit touchable) | **ÉCHEC** : 26 / 3 | toucher : FAIL « appels : 2, puis 2 500 ms plus tard » ; + garde-fou ; + témoin PC |
+| (d2) `onclick="void 0"` (idem) | **ÉCHEC** : 26 / 3 | toucher : FAIL « aucun appel en 2 s ; appels : 0, puis 0 » ; + garde-fou ; + témoin PC |
+
+- **Avec l'ancien test** (`c171e5e`), les mêmes copies (b), (c), (d2) donnaient côté iPhone **« À TRANCHER »** (non bloquant) au lieu de FAIL. La suite restait rouge **seulement** parce que la mutation cassait aussi le témoin PC. Un défaut propre à l'iPhone serait donc passé. C'était le trou signalé par la relecture.
+- (c), premier essai : mon élément ajouté en fin de page était tombé dans un conteneur de taille nulle et ne recouvrait rien (le test était vert pour les liens, donc la mutation ne testait rien). Je l'ai vu, j'ai posé l'élément juste après `<body>` (sonde : 390 × 120 px en bas, `elementFromPoint` = l'élément) et j'ai rejoué. Les deux journaux sont gardés.
+
+### A2. Garde-fou indépendant des autres contrôles — certain (exécuté)
+- **Changé** : le contrôle bloquant « Le débordement connu du menu a disparu (pied entier dans l'écran) : passer A6_DEFAUT_CONNU à false… » se déclenche dès que le pied tient entier dans l'écran (`haut ≥ 0` et `bas ≤ innerHeight`), **quel que soit** le résultat des autres contrôles (avant : seulement si les 4 passaient).
+- **Preuve (e)** : correction CSS du § 2.5 appliquée, `A6_DEFAUT_CONNU=true` → **ÉCHEC 28 / 1** : le **seul** rouge est le garde-fou (« pied de 550 à 648 px, écran 390×664 »).
+- **Preuve (f)** : même copie, `A6_DEFAUT_CONNU=false` → **RÉUSSI 28 / 0**, aucun non bloquant.
+- Le garde-fou se déclenche aussi dans (c), (d1), (d2) (pied visible) : voulu.
+- **Limite (dite franchement)** : en (g), le pied mesure 0 × 0 et le garde-fou se déclenche aussi, avec un conseil trompeur (« passer à false »). Ce n'est pas dangereux : le pied est de toute façon FAIL bloquant.
+
+### A3. Boîtes de dialogue : plus de `catch` vide — certain (lu)
+- `p.on('dialog', d => d.dismiss().catch(e => errs.push('DIALOG non fermé : …')))` : l'erreur va dans `errs`, et c'est « Aucune erreur de page » (bloquant) qui la signale. Pas de mutation dédiée : provoquer un échec de `dismiss()` demanderait de modifier Playwright. Dans tous les passages, « Aucune erreur de page » est vert.
+
+### A4. Simulation contrôlée — certain (exécuté)
+- **Changé** : si `r.fetch()` échoue pour un fichier à réécrire, l'échec est noté et la requête est **abandonnée** (`r.abort()`, plus de `r.continue()` muet). Un statut autre que 200 est aussi noté. Deux contrôles **bloquants** (cas iPhone seulement) :
+  - « Règle de Safari : tous les fichiers à réécrire se chargent » : sur `main`, **49 fichiers réécrits, 7 remplacements** ;
+  - « Règle de Safari appliquée à next-theme.css » : sur `main`, **3 remplacements** ; `vh` des 3 règles `.side` avant : « aucun, 100vh, 100vh » ; après : « aucun, aucun, aucun ».
+- **Preuve (g)** : chargement de `next-theme.css` détourné dans la copie du test vers `127.0.0.1:9` (refusé) → **ÉCHEC 22 / 7** : « échecs : next-theme.css : route.fetch: connect ECONNREFUSED 127.0.0.1:9 » et « next-theme.css non réécrit (pas servi par la route) », plus les contrôles du menu en FAIL bloquant « HORS DU DÉFAUT CONNU ». Avec l'ancien code, la page aurait reçu le fichier **non réécrit** sans rien dire.
+
+### A5. Toucher — certain (exécuté)
+- **Changé** : le toucher n'a lieu que si le centre de « Déconnexion » est dans l'écran **et** que `elementFromPoint` y donne le lien (ou un de ses descendants), mesuré juste après la pose de l'espion. Sinon pas de toucher, et la raison est dans le détail.
+- `window.cloudLogout === espion` est vérifié **juste avant** le toucher (sinon pas de toucher, FAIL) et **après**.
+- Après le toucher : attente de l'appel **2 s au plus** (`waitForFunction`, délai dépassé noté dans le détail), puis recontrôle **500 ms plus tard** : il faut 1 appel, puis toujours 1.
+- **Preuves** : (b), (c), (d1), (d2) ci-dessus ; témoin PC sur `main` : « toucher en [135,506] (espion en place) ; appel reçu ; appels : 1, puis 1 500 ms plus tard ; espion toujours en place : oui ».
+
+### A6. Défilement noté pour information — certain (exécuté)
+- Dans le détail du contrôle « Toucher » : `window.scrollY` et `document.body.scrollTop` **avant l'ouverture**, **après stabilisation** et **après le toucher** (s'il a eu lieu). Information seulement, aucun verdict.
+- Sur `main` : 0 et 0 partout (iPhone et PC).
+
+### A7. Compte rendu corrigé — certain (lu)
+- § 2.4 : la phrase « La constante ne peut pas être oubliée » était **trop catégorique**. Elle est remplacée : le garde-fou rend un oubli **visible**, mais il ne protège pas d'une modification de la constante ou du garde-fou lui-même ; c'est la relecture qui le voit.
+- § 1 (AB12) : précisé que « l'accord écrit de Gab » relève de la **procédure** (règle 4, relecture de la demande de fusion), **pas** du contrôle automatique. AB12 vérifie seulement les empreintes inscrites.
+
+### Batterie, faketime, CI
+- **Batterie complète locale** (`81a370d`, arbre propre, Chromium 141, rapport lu) : **COMPLET, RÉUSSI : 1 703 réussis, 0 échoué, 0 SKIP**, 9 non bloquants (4 de A6, 5 connus de Y). Suite A 24 / 0 (+ 4), AB 86 / 0, Y 21 / 0, Z 55 / 0 : aucun golden touché.
+- **faketime, suite A** (`CP_SUITES=suiteA faketime "<date> 10:00:00" bash tests/run-all.sh`, date lue dans chaque rapport) : samedi 19/12/2026, dimanche 20/12/2026, mardi 05/01/2027 : **24 / 0, 4 « À TRANCHER »** aux trois dates.
+- **CI de `81a370d`** (contrôle « batterie complète ») :
+  - `pull_request` : **verte** ;
+  - `push` : **ÉCHEC sur 1 contrôle**, « Avoir PARTIEL fait sur le PC : le téléphone pas à jour ne refacture pas le chantier… » (suite Q). Rapport de la CI : 1 698 réussis, 1 échoué, 2 SKIP connus, 9 non bloquants ; suite A 24 / 0 (+ 4). **Probable** : c'est l'échec intermittent **connu** de Q7, documenté dans `docs/OUTILLAGE-5-COMPTE-RENDU.md` § 1.2 (vrai défaut de l'appli : « Facturer » numérote sur l'appareil pendant les premières secondes du chargement ; test volontairement non modifié). Le même commit l'a passé sur l'autre événement, et cette branche ne touche ni la suite Q ni l'appli.
+  - Tête finale (+ ce compte rendu) : voir le message final.
+- **Conflits** : `git merge-tree --write-tree` contre `origin/correctif/compte` (`031b6cc`) et `origin/outillage/webkit-8` (`954480f`) : **code 0, aucun conflit**, aucun fichier modifié en commun.
+
+### `git diff --stat c171e5e` (avant ce commit de compte rendu)
+```
+ tests/suiteA.mjs | 96 +++++++++++++++++++++++++++++++++++++++++++-------------
+ 1 file changed, 74 insertions(+), 22 deletions(-)
+```
+Plus ce fichier (`docs/OUTILLAGE-7-COMPTE-RENDU.md` : § 1, § 2.4 et cette section).
+
+### Ce qui n'a pas pu être vérifié
+- Toujours **aucun vrai iPhone** (inchangé, § 5).
+- A3 : pas de mutation qui fasse échouer `dialog.dismiss()` (il faudrait modifier Playwright).
+- La CI `push` de `81a370d` est rouge sur Q7 (voir ci-dessus) ; je ne l'ai pas relancée (pas de commit vide, pas de relance pour forcer le vert).
+
+### Fichiers à refaire relire (modifiés depuis `c171e5e`)
+1. `tests/suiteA.mjs` : bloc A6 (l. 82 à 197).
+2. `docs/OUTILLAGE-7-COMPTE-RENDU.md` : § 1 (précision AB12), § 2.4 (phrase corrigée), et cette section.
