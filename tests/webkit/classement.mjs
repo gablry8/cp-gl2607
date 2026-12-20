@@ -35,7 +35,8 @@ export const CONNUS = [
     raison: "l'imitation du test (propriété open posée sur l'objet indexedDB) disparaît en WebKit avant que l'appli ouvre la base (mesuré : propriété absente, la vraie fonction est appelée)" },
   { suite: 'suiteM-adresse-copie', motif: /^Copie autorisée : réussite annoncée et texte réellement copié$/, cause: 'banc',
     raison: "le WebKit de Playwright refuse les permissions clipboard-read/clipboard-write : le test ne peut pas relire le presse-papiers (l'appli annonce bien la copie)" },
-  { suite: 'suiteP-ameliorations', motif: /Téléphone : fenêtre du relevé bancaire sans débordement/, cause: 'appli',
+  /* ROUGE PROVOQUÉ EXPRÈS (OUTILLAGE-8, preuve CI, commit temporaire annulé au commit suivant) : entrée P désactivée */
+  { suite: 'suiteP-ameliorations-DESACTIVE', motif: /Téléphone : fenêtre du relevé bancaire sans débordement/, cause: 'appli',
     raison: "la liste « facture à rapprocher » (option longue) fait déborder la fenêtre de 50 px en WebKit, pas en Chromium ; corrigé en sonde par contain:paint sur cette liste (diff proposé, non appliqué)" },
   { suite: 'suiteAB-securite', motif: /^Aucune erreur JavaScript pendant la lecture de plaque$/, detail: /^CONSOLE Refused to connect to data:application\/octet-stream;base64,/, cause: 'banc',
     raison: "le moteur Tesseract tente d'abord de lire son wasm par fetch(data:), refusé par la CSP (connect-src), puis le décode sur place (code lu : Na() puis Ma()) ; la lecture réussit ; WebKit remonte ce message du worker à la page, Chromium non (probable)" },
