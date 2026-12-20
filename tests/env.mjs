@@ -3,6 +3,10 @@
 //   CP_TEST_OUT      dossier des résultats (défaut : <dossier temporaire>/climpilot-tests)
 //   PLAYWRIGHT_MODULE chemin de playwright/index.mjs (défaut : module « playwright » local ou global)
 //   CHROMIUM_PATH    exécutable Chromium (défaut : celui installé par Playwright)
+//   CP_NAVIGATEUR    OUTILLAGE-8 (20/12/2026) : « webkit » = moteur de Safari (WebKit de Playwright), À TITRE INDICATIF, lancé par
+//                    tests/webkit/lancer.sh. Absente (ou « chromium ») : RIEN ne change, la batterie reste en Chromium.
+//   WEBKIT_PATH      exécutable WebKit (facultatif, CP_NAVIGATEUR=webkit seulement ; défaut : celui installé par Playwright)
+//   CP_WEBKIT_SW     « allow » : service worker autorisé en WebKit (autotest d'isolation seulement) ; sinon bloqué, voir lancerNavigateur()
 import fs from 'fs'; import os from 'os'; import path from 'path'; import http from 'http';
 import { fileURLToPath, pathToFileURL } from 'url'; import { createRequire } from 'module'; import { execSync } from 'child_process';
 
@@ -24,6 +28,11 @@ function modulePlaywright() {
 export const PLAYWRIGHT_CHEMIN = modulePlaywright();
 const pw = await import(pathToFileURL(PLAYWRIGHT_CHEMIN).href);
 export const chromium = pw.chromium || pw.default.chromium, devices = pw.devices || pw.default.devices;
+/* OUTILLAGE-8 : moteur choisi. Toute autre valeur que chromium / webkit arrête la suite (pas de repli muet sur Chromium). */
+export const NAVIGATEUR = process.env.CP_NAVIGATEUR || 'chromium';
+if (!['chromium', 'webkit'].includes(NAVIGATEUR)) throw new Error('CP_NAVIGATEUR inconnu : ' + NAVIGATEUR + ' (chromium ou webkit)');
+export const WEBKIT = NAVIGATEUR === 'webkit';
+const webkit = pw.webkit || pw.default.webkit;
 
 /* ---------- journal d'isolation (hôte seulement : ni chemin ni paramètres, donc aucune donnée) ---------- */
 const SUITE = path.basename(process.argv[1] || 'inconnu');
@@ -54,6 +63,14 @@ async function mandataireRefus() {
 }
 export async function optionsLancement() {
   const port = await mandataireRefus();
+  /* OUTILLAGE-8 : WebKit n'a pas les options en ligne de commande de Chromium (--proxy-server, --host-resolver-rules…). Le même
+     mandataire « refus » est posé par l'option « proxy » de Playwright (documentée pour tous les navigateurs) ; la boucle locale est
+     exemptée (bypass), comme Chromium le fait de lui-même. La résolution des noms n'est pas coupée par une règle : dans l'espace
+     réseau isolé (unshare -n) aucun nom ne se résout, et hors de lui tout part au mandataire, qui refuse et note. */
+  if (WEBKIT) return {
+    ...(process.env.WEBKIT_PATH ? { executablePath: process.env.WEBKIT_PATH } : {}),
+    proxy: { server: `http://127.0.0.1:${port}`, bypass: 'localhost,127.0.0.1,[::1]' },
+  };
   return {
     // Chromium complet (channel « chromium ») plutôt que le « headless shell », qui refuse par exemple le presse-papiers
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }),
@@ -77,12 +94,34 @@ async function enLigne(ctx, p) {
   const s = await ctx.newCDPSession(p);
   await s.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, connectionType: 'ethernet' });
 }
+/* OUTILLAGE-8 — en WebKit, le service worker est BLOQUÉ (option de contexte serviceWorkers:'block') sauf demande explicite :
+   Playwright 1.56 ne voit pas les requêtes du service worker hors Chromium (request.serviceWorker() « Chromium only », et
+   PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS n'est lu que par son code Chromium). Les routes de contexte de tests/lib.mjs
+   (bibliothèques cloud remplacées, CSP des tests) ne s'appliqueraient donc plus au 2e chargement servi par le service worker.
+   La documentation recommande ce blocage quand on intercepte des requêtes. Conséquence : les contrôles du service worker
+   (mise à jour, hors ligne, cache) ne sont pas joués en WebKit (suite X : Chromium seulement). */
+/* OUTILLAGE-8 — même problème en WebKit dans l'espace réseau isolé (mesuré : navigator.onLine = false, et ctx.setOffline(false) n'y change
+   rien), mais pas de protocole DevTools. On remplace donc la seule LECTURE de navigator.onLine dans les pages de test : « en ligne »,
+   sauf après ctx.setOffline(true), qui garde son vrai effet (requêtes coupées par Playwright) et rend l'état « hors ligne » avec
+   l'événement offline (online au retour). Les pages ouvertes et les chargements suivants du même contexte suivent cet état. */
+async function enLigneWebKit(ctx) {
+  const lire = () => { Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get() { return !window.__cpHorsLigne; } }); };
+  await ctx.addInitScript(lire);
+  const so = ctx.setOffline.bind(ctx);
+  ctx.setOffline = async (hl) => {
+    await so(hl);
+    await ctx.addInitScript((v) => { window.__cpHorsLigne = v; }, !!hl); // chargements suivants (le dernier script ajouté passe en dernier)
+    for (const p of ctx.pages()) await p.evaluate((v) => { const av = !!window.__cpHorsLigne; window.__cpHorsLigne = v; if (av !== v) window.dispatchEvent(new Event(v ? 'offline' : 'online')); }, !!hl).catch((e) => console.log('enLigneWebKit : page non mise à jour — ' + String(e.message).split('\n')[0]));
+  };
+}
 export async function lancerNavigateur() {
-  const b = await chromium.launch(await optionsLancement());
+  const b = await (WEBKIT ? webkit : chromium).launch(await optionsLancement());
   const nc = b.newContext.bind(b);
   b.newContext = async (o) => {
+    if (WEBKIT && process.env.CP_WEBKIT_SW !== 'allow') o = { ...(o || {}), serviceWorkers: 'block' };
     const ctx = surveiller(await nc(o));
-    if (NETNS) { const np = ctx.newPage.bind(ctx); ctx.newPage = async () => { const p = await np(); await enLigne(ctx, p); return p; }; }
+    if (NETNS && WEBKIT) await enLigneWebKit(ctx);
+    if (NETNS && !WEBKIT) { const np = ctx.newPage.bind(ctx); ctx.newPage = async () => { const p = await np(); await enLigne(ctx, p); return p; }; }
     return ctx;
   };
   return b;

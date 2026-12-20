@@ -1,5 +1,8 @@
 // Batterie de tests ClimPilot — Playwright (Chromium), serveur local :8765
-import { devices, lancerNavigateur, URL_LOCALE } from './env.mjs';
+// OUTILLAGE-8 (20/12/2026) : avec CP_NAVIGATEUR=webkit (tests/webkit/lancer.sh seulement, INDICATIF), les mêmes pages s'ouvrent dans le
+// WebKit de Playwright, avec le même profil « iPhone 13 » (page() ci-dessous) ; sans la variable, rien ne change.
+import { devices, lancerNavigateur, URL_LOCALE, NAVIGATEUR } from './env.mjs';
+export { NAVIGATEUR };
 import { HORLOGE } from './golden/cas-calculs.mjs';
 export const RES=[];
 /* P0-suite (R12, 24/10/2026) — DATE DE RÉFÉRENCE FIGÉE de la batterie : la même que celle des suites golden (mardi 20/10/2026 10:00, Paris).
@@ -10,7 +13,9 @@ export const REF={horloge:HORLOGE,jour:HORLOGE.slice(0,10),an:HORLOGE.slice(0,4)
 /* 20/10/2026 : supabase-js et Chart.js sont embarqués (vendor/) et mis en cache par le service worker.
    Les routes de page ne voient pas ce que le service worker sert : on remplace donc ces fichiers au niveau du
    CONTEXTE (avec PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1, posé par run-all.sh), pour que les tests restent
-   « sans cloud » comme avant, même au 2e chargement. */
+   « sans cloud » comme avant, même au 2e chargement.
+   OUTILLAGE-8 : en WebKit, cette variable est sans effet et le service worker est bloqué (tests/env.mjs) : chaque chargement passe donc
+   par le réseau de la page, que ces routes de contexte voient ; elles restent « sans cloud » sans service worker. */
 export async function sansBibliothequesCloud(ctx){
   await ctx.route(/\/vendor\/supabase-js-/, r=>r.fulfill({status:200,contentType:'application/javascript',body:'/* supabase-js désactivé pendant les tests */'}));
   await ctx.route(/\/vendor\/chart-/, r=>r.fulfill({status:200,contentType:'application/javascript',body:'window.Chart=function(){return{destroy(){},update(){}}};'}));

@@ -132,3 +132,86 @@ jobs:
             ${{ env.CP_TEST_OUT }}/golden/
           if-no-files-found: warn
           retention-days: 30
+
+  # OUTILLAGE-8 (20/12/2026) — batterie WebKit (le moteur de Safari), À TITRE INDICATIF : JAMAIS BLOQUANTE.
+  # Travail SÉPARÉ (aucun « needs ») : le travail « batterie complète » ci-dessus, exigé par la protection de main, ne change pas et ne
+  # dépend pas de celui-ci. continue-on-error : un rouge WebKit ne fait pas échouer l'exécution. Son rapport est publié dans un contrôle
+  # à part, « rapport — webkit (indicatif) », qui ne doit JAMAIS être exigé par la protection de main (décision de Gab, plus tard).
+  # Conclusion de ce contrôle : success = tout vert ou rouges « banc » déjà classés ; neutral = défaut(s) « appli » déjà classé(s) ;
+  # failure = rouge non classé ou lanceur en échec (tests/webkit/lancer.sh, tests/webkit/classement.mjs). Pas de PostgreSQL ni de
+  # validateurs : aucune suite retenue en WebKit n'en a besoin. Plafond : 45 min, environ deux fois le passage mesuré en session
+  # (≈ 20 min pour les suites retenues, 4 processeurs ; docs/OUTILLAGE-8-COMPTE-RENDU.md) : assez pour un runner lent, et un WebKit
+  # bloqué ne tient pas la machine 90 min comme le plafond de « batterie complète ». Au-delà, le travail est arrêté, sans effet sur elle.
+  webkit:
+    name: webkit (indicatif)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: true
+    env:
+      PLAYWRIGHT_VERSION: 1.56.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Dossier de sortie hors du dépôt
+        run: echo "CP_TEST_OUT=$RUNNER_TEMP/climpilot-webkit" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Playwright + WebKit (version épinglée, la même que pour Chromium)
+        run: |
+          npm i -g playwright@${PLAYWRIGHT_VERSION}
+          npx playwright@${PLAYWRIGHT_VERSION} install --with-deps webkit
+
+      - name: Isolation réseau (unshare -n) disponible ?
+        id: netns
+        run: |
+          if unshare -n true 2>/dev/null; then echo "sans=0" >> "$GITHUB_OUTPUT"; echo "unshare -n : OUI";
+          else echo "sans=1" >> "$GITHUB_OUTPUT"; echo "unshare -n : NON — gardes logicielles seulement (CP_SANS_NETNS=1, indiqué dans le rapport)"; fi
+
+      - name: Batterie WebKit (tests/webkit/lancer.sh) — indicative
+        id: webkit
+        env:
+          CP_SANS_NETNS: ${{ steps.netns.outputs.sans }}
+        run: |
+          set +e; bash tests/webkit/lancer.sh; code=$?; echo "code=$code" >> "$GITHUB_OUTPUT"; exit $code
+
+      - name: Rapport dans les Checks du commit (rapport — webkit (indicatif))
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.webkit.outputs.code }}
+        run: |
+          R="$CP_TEST_OUT/rapport-webkit.md"; J="$CP_TEST_OUT/rapport-webkit.json"; T="$RUNNER_TEMP/check-webkit.txt"
+          { if [ -f "$R" ]; then cat "$R"; else echo "PAS DE RAPPORT WEBKIT (lanceur interrompu, code de sortie ${CODE:-?})"; fi
+            echo; echo '## Codes de sortie par étape'; cat "$CP_TEST_OUT/codes.txt" 2>/dev/null || echo '(aucun)'; } > "$T" 2>&1
+          head -c 60000 "$T" > "$T.court"
+          if [ "${CODE:-1}" != 0 ]; then concl=failure; elif [ -f "$J" ] && jq -e '[.suites[].classe|test("APPLI")]|any' "$J" >/dev/null; then concl=neutral; else concl=success; fi
+          jq -n --arg nom "rapport — webkit (indicatif)" --arg sha "$GITHUB_SHA" --arg concl "$concl" --arg titre "WebKit, indicatif — ne bloque rien (code ${CODE:-?})" --rawfile txt "$T.court" \
+            '{name:$nom, head_sha:$sha, status:"completed", conclusion:$concl, output:{title:$titre, summary:"Rapport de tests/webkit/lancer.sh (WebKit de Playwright, pas le Safari d un iPhone ; sans secret).", text:$txt}}' \
+            | gh api "repos/$GITHUB_REPOSITORY/check-runs" --input - >/dev/null && echo "check-run publié ($concl)" || echo "publication du check-run impossible (droits ?)"
+
+      - name: Résumé
+        if: always()
+        run: |
+          if [ -f "$CP_TEST_OUT/rapport-webkit.md" ]; then cat "$CP_TEST_OUT/rapport-webkit.md" >> "$GITHUB_STEP_SUMMARY"; else echo "pas de rapport WebKit (lanceur interrompu)" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Rapport et journaux (artefact)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapport-webkit-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.CP_TEST_OUT }}/rapport-webkit.md
+            ${{ env.CP_TEST_OUT }}/rapport-webkit.json
+            ${{ env.CP_TEST_OUT }}/journaux/
+          if-no-files-found: warn
+          retention-days: 30
