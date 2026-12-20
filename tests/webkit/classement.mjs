@@ -12,13 +12,14 @@ export const NON_APPLICABLES = {
 
 export const NON_RETENUES = {
   'suiteF-einvoice': "validation des XML par les validateurs officiels (Python, Saxon) : ne dépend pas du navigateur, et le travail CI WebKit n'installe pas les validateurs",
+  'suiteAA-registre-illisible': "deux appareils : a planté 1 fois sur 5 passages (« Can't find variable: DEVIS ») : lire() de tests/banc-appareils.mjs ne relit après un rechargement que si l'erreur contient « is not defined » (texte de Chromium), pas le texte de WebKit — défaut du banc, à corriger quand #24 (qui modifie ce fichier) sera fusionnée, puis remettre AA ici dans RETENUES",
   'suiteQ-recette': "recette deux appareils : 8 min, et un contrôle (« fluides », mise à jour reçue) a échoué une fois dans un passage chargé puis réussi 3 fois sur 3 seul — trop long et pas assez stable pour un passage indicatif ; à jouer à la main (CP_SUITES_WEBKIT=suiteQ-recette)",
 };
 
 export const RETENUES = ['suiteA', 'suiteB', 'suiteC', 'suiteD-memoire', 'suiteE-avoirs', 'suiteG-virgule', 'suiteH-superpdp', 'suiteI-emission',
   'suiteJ-particuliers', 'suiteK-fiscal', 'suiteL-documents', 'suiteM-adresse-copie', 'suiteN-passage-reel', 'suiteO-objectifs', 'suiteP-ameliorations',
   'suiteR-fiabilite', 'suiteS-planning', 'suiteT-terrain', 'suiteU-fusion', 'suiteV-numerotation', 'suiteW-enveloppes', 'suiteY-golden-docs', 'suiteZ-golden',
-  'suiteAA-registre-illisible', 'suiteAC-articles-absents', 'suiteAD-af1-pertes', 'suiteAE-p3-fusion', 'suiteAB-securite'];
+  'suiteAC-articles-absents', 'suiteAD-af1-pertes', 'suiteAE-p3-fusion', 'suiteAB-securite'];
 
 /* message de WebKit (« Fetch API cannot load https://data.geopf.fr/… due to access control checks. ») pour une requête de géocodage coupée
    par le banc (route abort de tests/banc-appareils.mjs) : la promesse est rattrapée par l'appli (next-adresse.js, fetchJSON l. 38-43) ;
