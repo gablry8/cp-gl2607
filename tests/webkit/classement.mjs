@@ -21,11 +21,12 @@ export const RETENUES = ['suiteA', 'suiteB', 'suiteC', 'suiteD-memoire', 'suiteE
   'suiteR-fiabilite', 'suiteS-planning', 'suiteT-terrain', 'suiteU-fusion', 'suiteV-numerotation', 'suiteW-enveloppes', 'suiteY-golden-docs', 'suiteZ-golden',
   'suiteAC-articles-absents', 'suiteAD-af1-pertes', 'suiteAE-p3-fusion', 'suiteAB-securite'];
 
-/* message de WebKit (« Fetch API cannot load https://data.geopf.fr/… due to access control checks. ») pour une requête de géocodage coupée
-   par le banc (route abort de tests/banc-appareils.mjs) : la promesse est rattrapée par l'appli (next-adresse.js, fetchJSON l. 38-43) ;
-   Playwright le remonte en WebKit comme « erreur de page » (pile relevée : fetchJSON ← geocode ← distance). Mesuré le 20/12/2026. */
-const GEOPF_COUPE = /^PAGEERR \/data\.geopf\.fr\/geocodage\/search\?\S* due to access control checks\.?$/;
-const BRUIT_GEOPF = "message de WebKit pour le géocodage coupé par le banc (data.geopf.fr) : promesse rattrapée par l'appli, remontée par Playwright WebKit comme erreur de page ; aucune autre erreur dans le détail";
+/* message de WebKit (« Fetch API cannot load https://data.geopf.fr/… due to access control checks. ») pour une requête de géocodage ou
+   d'itinéraire coupée par le banc (route abort de tests/lib.mjs et tests/banc-appareils.mjs) : la promesse est rattrapée par l'appli
+   (next-adresse.js : fetchJSON l. 38-43 ; itinéraire l. 89-94, repli sur une distance estimée) ; Playwright le remonte en WebKit comme
+   « erreur de page » (pile relevée : fetchJSON ← geocode ← distance). Mesuré le 20/12/2026 (itinéraire : suite B, passage du samedi 19/12). */
+const GEOPF_COUPE = /^PAGEERR \/data\.geopf\.fr\/(geocodage\/search|navigation\/itineraire)\?\S* due to access control checks\.?$/;
+const BRUIT_GEOPF = "message de WebKit pour le géocodage ou l'itinéraire coupé par le banc (data.geopf.fr) : promesse rattrapée par l'appli, remontée par Playwright WebKit comme erreur de page ; aucune autre erreur dans le détail";
 
 export const CONNUS = [
   { suite: 'autotest-isolation', motif: /requête partie d'un service worker refusée/, cause: 'banc',
@@ -41,6 +42,7 @@ export const CONNUS = [
   { suite: 'suiteAB-securite', motif: /^Aucune erreur JavaScript pendant la lecture de plaque$/, detail: /^CONSOLE Refused to connect to data:application\/octet-stream;base64,/, cause: 'banc',
     raison: "le moteur Tesseract tente d'abord de lire son wasm par fetch(data:), refusé par la CSP (connect-src), puis le décode sur place (code lu : Na() puis Ma()) ; la lecture réussit ; WebKit remonte ce message du worker à la page, Chromium non (probable)" },
   ...['suiteQ-recette', 'suiteAA-registre-illisible', 'suiteAE-p3-fusion'].map((suite) => ({ suite, motif: /^Aucune erreur JavaScript/, detail: GEOPF_COUPE, cause: 'banc', raison: BRUIT_GEOPF })),
+  { suite: 'suiteB', motif: /^Aucune erreur$/, detail: GEOPF_COUPE, cause: 'banc', raison: BRUIT_GEOPF },
   { suite: 'suiteQ-recette', motif: /^Demande d’avis faite depuis le téléphone/, detail: /"lien":""/, cause: 'banc',
     raison: "le test relit le lien copié dans le presse-papiers : impossible sans les permissions clipboard, refusées par le WebKit de Playwright" },
 ];

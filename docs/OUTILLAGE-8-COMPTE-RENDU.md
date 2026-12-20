@@ -101,13 +101,13 @@ Passage local final sur `172d941` (`bash tests/webkit/lancer.sh`, `unshare -n`, 
 - **B**, « Mémoire presque pleine → prévenu au démarrage » : `navigator.storage` absent de ce WebKit (§ 1) ; l'imitation du test ne s'applique pas.
 - **D**, « Données seulement dans la base + base muette » : l'imitation `indexedDB.open` du test disparaît (§ 1). En Chromium, même séquence : écran « La mémoire de l'appareil ne répond pas » (mesuré).
 - **M**, « Copie autorisée » : l'appli annonce bien la copie (`r: true`) ; c'est la **relecture** du presse-papiers par le test qui est refusée sans la permission. Les 22 autres contrôles de M passent (dont « Texte copié » et « Copie refusée »).
-- **AE** (et Q, AA quand on les joue), « Aucune erreur JavaScript » : uniquement le message de WebKit « Fetch API cannot load https://data.geopf.fr/… due to access control checks » pour le géocodage coupé par le banc. Pile relevée : `fetchJSON` (`next-adresse.js` l. 40) ← `geocode` ← `distance` ; la promesse est rattrapée par l'appli (l. 42, et l. 191 / 279). Le classement n'accepte ce cas que si **chaque** erreur du détail est ce message : toute autre erreur reste « non classée ».
+- **AE** (et Q, AA quand on les joue ; B « Hors réseau : Aucune erreur » une fois), « Aucune erreur JavaScript » : uniquement le message de WebKit « Fetch API cannot load https://data.geopf.fr/… due to access control checks » pour le géocodage ou l'itinéraire coupés par le banc. Pile relevée : `fetchJSON` (`next-adresse.js` l. 40) ← `geocode` ← `distance` ; la promesse est rattrapée par l'appli (l. 42, et l. 191 / 279). Itinéraire : même `fetchJSON`, erreur rattrapée avec repli sur une distance estimée (`next-adresse.js` l. 89-94, lu) ; vu **une seule fois**, dans la suite B du passage « samedi 19/12/2026 » (planning hors réseau) : ce rouge est d'abord sorti **non classé** (code 1) ; le classement a été élargi ensuite (commit final), et le rapport rejoué sur les mêmes résultats donne code 0. Le classement n'accepte ce cas que si **chaque** erreur du détail est ce message : contre-épreuve faite (une erreur `TypeError` ajoutée au même détail → « NON CLASSÉ », code 1).
 - **AB13**, « Aucune erreur JavaScript pendant la lecture de plaque » : « Refused to connect to data:application/octet-stream;base64,… ». Le moteur Tesseract embarqué tente d'abord de lire son wasm par `fetch(data:)` (fonction `Na()` de `vendor/tesseract-core/*.wasm.js`, lue), refusé par la CSP (`connect-src` sans `data:`), puis le décode sur place (`Ma()`). La lecture réussit (2 s, mêmes champs qu'en Chromium, « 0 violation de la CSP » dans la page). **Probable** : le même refus a lieu en Chromium, dans le worker, où Playwright ne le montre pas. Rien à corriger.
 
 **Échec « appli »** : suite **P**, § 4.
 
 **Instabilités vues, non classées (à surveiller)** :
-- **O**, « Synchro réelle : une case décochée sur le PC est décochée sur le téléphone » : rouge **une fois** (CI, événement « demande de fusion » de `a7d46d3` : `{"decl":"2027-11-12","envoi":"2027-11-12"}`), vert dans tous les autres passages (__NB_O__). Cause **non établie** ; hypothèse : le test annule l'envoi programmé (`clearTimeout(window._pushT)`) par des appels successifs, sensible au minutage. Laissé « non classé » exprès : s'il revient, le job WebKit devient rouge et le rapport le montre.
+- **O**, « Synchro réelle : une case décochée sur le PC est décochée sur le téléphone » : rouge **une fois** (CI, événement « demande de fusion » de `a7d46d3` : `{"decl":"2027-11-12","envoi":"2027-11-12"}`), vert dans tous les autres passages (5 en session, 5 en CI hors exécutions annulées). Cause **non établie** ; hypothèse : le test annule l'envoi programmé (`clearTimeout(window._pushT)`) par des appels successifs, sensible au minutage. Laissé « non classé » exprès : s'il revient, le job WebKit devient rouge et le rapport le montre.
 - **Q** (non retenue), « Téléphone sur l'écran « fluides » : la mise à jour … » : rouge une fois dans un passage chargé (mes sondes tournaient en parallèle : note encore ancienne après le rechargement), puis **vert 3 fois sur 3** en jouant la partie 8 seule.
 
 ## 4. Défaut Safari probable : fenêtre « Mon relevé bancaire » trop large sur téléphone (suite P)
@@ -148,28 +148,36 @@ Faible : sur iPhone, la fenêtre glisserait de ≈ 50 px de côté sous le doigt
 ```
 - Puis remettre `suiteAA-registre-illisible` dans `RETENUES` (`tests/webkit/classement.mjs`) et y ajouter `suiteAH-compte` (nouvelle suite de #24).
 
-## 6. `git diff --stat origin/main` (tête de la branche)
+## 6. `git diff --stat origin/main` (tête de la branche, ce compte rendu compris)
 ```
- .github/workflows/tests.yml    | 83 ++++++++++++++++++++++++++++++++++++++++++
- tests/env.mjs                  | 43 +++++++++++++++++++++-
- tests/lib.mjs                  |  9 ++++-
- tests/suiteM-adresse-copie.mjs |  7 +++-
- tests/webkit/LISEZMOI.md       | 21 +++++++++++
- tests/webkit/classement.mjs    | 46 +++++++++++++++++++++++
- tests/webkit/lancer.sh         | 72 ++++++++++++++++++++++++++++++++++++
- tests/webkit/rapport.mjs       | 80 ++++++++++++++++++++++++++++++++++++++++
- 8 files changed, 355 insertions(+), 6 deletions(-)
+ .github/workflows/tests.yml      |  83 +++++++++++++
+ docs/OUTILLAGE-8-COMPTE-RENDU.md | 254 +++++++++++++++++++++++++++++++++++++++
+ tests/env.mjs                    |  43 ++++++-
+ tests/lib.mjs                    |   9 +-
+ tests/suiteM-adresse-copie.mjs   |   7 +-
+ tests/webkit/LISEZMOI.md         |  21 ++++
+ tests/webkit/classement.mjs      |  48 ++++++++
+ tests/webkit/lancer.sh           |  72 +++++++++++
+ tests/webkit/rapport.mjs         |  80 ++++++++++++
+ 9 files changed, 611 insertions(+), 6 deletions(-)
 ```
-+ ce compte rendu (`docs/OUTILLAGE-8-COMPTE-RENDU.md`). Aucun fichier de l’appli, aucun golden.
+Aucun fichier de l’appli, aucun golden.
 
 Diff du fichier CI : **aucune ligne retirée ni modifiée** ; 83 lignes ajoutées (dont 10 vides) après la dernière ligne du travail `tests` (`retention-days: 30`). Le travail `tests` (« batterie complète ») est donc identique, octet pour octet. Vérification : `git diff origin/main -- .github/workflows/tests.yml | grep -c '^-[^-]'` = 0.
 
 ## 7. Durée du job WebKit
-| Run | Événement | Job « webkit (indicatif) » | dont le lanceur | « batterie complète » |
-|---|---|---|---|---|
-__DUREES__
+| Commit | Événement | Job « webkit (indicatif) » | « batterie complète » |
+|---|---|---|---|
+| `a7d46d3` | push | 20 min 17 s, succès (neutral) | 26 min 43 s, succès |
+| `a7d46d3` | demande de fusion | 20 min 07 s, **échec** (O, non classé) | 27 min 25 s, succès |
+| `35ba74d` (rouge provoqué) | push | 21 min 20 s, **échec** | 27 min 26 s, succès |
+| `35ba74d` (rouge provoqué) | demande de fusion | 20 min 40 s, **échec** | 27 min 30 s, succès |
+| `172d941` | push | 19 min 46 s, succès (neutral) | annulée par mon push suivant (`cancel-in-progress`), pas un échec de test |
+| `172d941` | demande de fusion | annulé (même raison) | annulée (même raison) |
+| `c3b185f` | push | 19 min 44 s, succès (neutral) | 27 min 08 s, succès |
+| `c3b185f` | demande de fusion | 20 min 07 s, succès | 26 min 15 s, succès |
 
-Plafond retenu : **45 min** (§ 2.3). En session (4 processeurs), le passage des suites retenues dure __DUREE_LOCALE__.
+Plafond retenu : **45 min** (§ 2.3). En session (4 processeurs), le passage complet de `lancer.sh` dure 19 min 08 s à 19 min 28 s (4 passages).
 
 ## 8. Résultats
 ### 8.1 Batterie Chromium avant / après (même session, rapports lus)
@@ -180,11 +188,30 @@ Plafond retenu : **45 min** (§ 2.3). En session (4 processeurs), le passage des
 - **Mêmes nombres pour chacune des 39 étapes** (comparaison automatique des deux `rapport.json`). Les 5 non bloquants sont les « À TRANCHER » connus de Y. Durées : 26 min 34 s et 26 min 56 s.
 - `172d941` ne change que `tests/webkit/classement.mjs` (lu par le seul lanceur WebKit) : la batterie Chromium n'est pas rejouée en session pour ce commit ; la CI l'a jouée (§ 8.3).
 
-### 8.2 `lancer.sh` en session et sous faketime (sur `172d941`)
-__FAKETIME__
+### 8.2 `lancer.sh` en session et sous faketime (code des tests de `172d941` ; le rapport cite `c3b185f`, commit du brouillon de ce compte rendu, même code)
+| Passage | Horloge vue par les tests | Durée | Verdict du rapport | Code |
+|---|---|---:|---|---:|
+| par défaut (`CP_RAPPORT_CHROMIUM` = batterie `a7d46d3`) | vraie date (20/12/2026) | 19 min 20 s | rouges déjà classés seulement (1 appli, 6 banc) — 1 338 / 10 / 0 / 5 ; chaque échec « vert en Chromium » | 0 |
+| `faketime '2026-12-19 10:00:00'` (samedi) | 19/12/2026 | 19 min 14 s | **NOUVEAU ROUGE NON CLASSÉ (1)** — 1 337 / 11 / 0 / 5 : suite B « Aucune erreur » (itinéraire coupé, § 3) ; rejoué avec le classement final : code 0 | **1**, puis 0 |
+| `faketime '2026-12-20 10:00:00'` (dimanche) | 20/12/2026 | 19 min 28 s | rouges déjà classés seulement (1 appli, 6 banc) — 1 338 / 10 / 0 / 5 | 0 |
+| `faketime '2027-01-05 10:00:00'` | 05/01/2027 | 19 min 08 s | rouges déjà classés seulement (1 appli, 6 banc) — 1 338 / 10 / 0 / 5 | 0 |
+
+(réussis / échoués / SKIP / non bloquants). Mêmes suites vertes dans les quatre passages (21) ; mêmes échecs classés ; les golden Y et Z sont identiques à chaque date. Le seul écart dépendant de la date est le rouge « itinéraire » du samedi, bruit du banc (§ 3) : il a fait ce qu'il doit (code 1, « à examiner »), puis a été examiné et classé.
 
 ### 8.3 CI (contrôles lus par `gh api …/check-runs` et journaux des jobs)
-__CI__
+| Commit | Événement | « batterie complète » (réussis / échoués / SKIP / non bloquants) | « rapport — webkit (indicatif) » | Conclusion de l'exécution |
+|---|---|---|---|---|
+| `cc622b1` (main, référence) | push | 1 689 / 0 / 2 SKIP connus / 5 | — | succès |
+| `a7d46d3` | push | 1 689 / 0 / 2 / 5 | neutral : 1 appli, 7 banc, 0 non classé | succès |
+| `a7d46d3` | demande de fusion | 1 689 / 0 / 2 / 5 | failure : 1 non classé (O, instabilité) | succès |
+| `35ba74d` rouge provoqué | push | 1 689 / 0 / 2 / 5 | failure : « NOUVEAU ROUGE NON CLASSÉ (1) » (P) | succès |
+| `35ba74d` rouge provoqué | demande de fusion | 1 689 / 0 / 2 / 5 | failure (même cause) | succès |
+| `172d941` | push / demande de fusion | annulées (mon push suivant) | neutral (push) | annulée |
+| `c3b185f` | push | 1 689 / 0 / 2 / 5 | neutral : 1 appli, 6 banc, 0 non classé ; 1 334 réussis, 10 échoués, 2 SKIP, 5 non bloquants | succès |
+| `c3b185f` | demande de fusion | succès | neutral : même verdict (1 334 réussis, 1 appli, 6 banc, 0 non classé) | succès |
+| commit final (classement élargi, ce compte rendu) | push / demande de fusion | voir #32 (corps mis à jour) | voir #32 | voir #32 |
+
+Les 2 SKIP de la CI (Chromium comme WebKit) sont les contrôles « couche noyau » de l'autotest d'isolation : la CI n'a pas `unshare` (`CP_SANS_NETNS=1`), déjà connus sur `main`. Sur l'événement « demande de fusion », les contrôles « rapport — … » sont publiés sur le commit de fusion temporaire de GitHub, pas sur le commit de la branche (comme pour « batterie complète » sur `main`) : verdicts lus dans les journaux des jobs.
 - **Preuve demandée** : sur `35ba74d` (entrée « appli » de P désactivée exprès, donc un rouge **non classé**), le job WebKit est **rouge sur les deux événements** et « rapport — webkit (indicatif) » est en **failure**, alors que « batterie complète » est **verte sur les deux** et que les deux exécutions concluent **success**. Le rouge est retiré par `eab7295` (annulation, contenu identique à `a7d46d3`). Même constat, sans le faire exprès, sur l'événement « demande de fusion » de `a7d46d3` (instabilité de O).
 
 ### 8.4 Conflits avec #24 et #31
