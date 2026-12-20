@@ -9,7 +9,7 @@
 1. **Rien ne change pour « batterie complète »** : mêmes nombres avant et après, étape par étape (en session 1 693 / 0 / 0 SKIP / 5 non bloquants ; en CI 1 689 / 0 / 2 SKIP connus / 5, comme `main`). Job CI inchangé (diff § 6).
 2. **Un défaut Safari probable trouvé** : sur téléphone, la fenêtre « Mon relevé bancaire » déborde de 50 px de côté quand la liste « facture » a un long libellé (§ 4). **Essai iPhone de 3 min (§ 4.3)**, puis **ta décision** : l'ajouter à la petite mission de code CORRECTIF-MENU (même passage, un seul `const C=`) — diff proposé, non appliqué.
 3. **Ne rends PAS bloquants** « webkit (indicatif) » ni « rapport — webkit (indicatif) » dans la protection de `main` (rien à faire : ils ne le sont pas).
-4. **Ta décision plus tard** (dans 4 semaines, § 9) : rendre bloquantes Z, Y, U et V en WebKit (calculs et documents identiques dans le moteur de Safari) ; rien d'autre.
+4. **Ta décision plus tard** (dans 4 semaines, § 10) : rendre bloquantes Z, Y, U et V en WebKit (calculs et documents identiques dans le moteur de Safari) ; rien d'autre.
 5. **Après la fusion de #24** : petite mission OUTILLAGE-8 bis (1 ligne dans `tests/banc-appareils.mjs`, § 5.2) pour remettre la suite AA en WebKit.
 6. **Relecture** : ChatGPT (fichiers § 13), puis Fable 5.1 (`relecture-p10`), puis fusion de #32. **Aucun conflit** avec #24 ni #31 : ordre de fusion libre.
 7. **Coût** : le job WebKit dure ≈ 20 min, en parallèle de « batterie complète » (qui reste ≈ 27 min) : il ne retarde rien.
@@ -24,7 +24,7 @@ Source de la documentation : le texte de l'API de **Playwright 1.56.1**, livré 
 |---|---|---|---|---|---|
 | 1 | `channel: 'chromium'` et options en ligne de commande (`--proxy-server`, `--host-resolver-rules`, `--disable-*`) | `tests/env.mjs` l. 58-61 (sur main) | `args` : « The list of Chromium flags » (l. 14781) ; `channel` : distributions Chromium/Chrome/Edge (l. 14805-14817) ; `proxy` : « Network proxy settings », pour tous les navigateurs (l. 15075) | Même mandataire « refus » posé par l'option `proxy`, boucle locale exemptée (`bypass`). Mesuré : une requête vers `x.supabase.co` arrive au mandataire (`CONNECT x.supabase.co:443`), est refusée et notée ; l'autotest d'isolation en WebKit passe ses contrôles réseau | **certain** (mesuré) |
 | 2 | Session CDP `Network.emulateNetworkConditions` (état « en ligne » dans l'espace isolé) | `tests/env.mjs` l. 77-78 (sur main) | « CDP sessions are only supported on Chromium-based browsers » (l. 9013, 9653) | Mesuré dans `unshare -n` : `navigator.onLine` = **false**, et `ctx.setOffline(false)` n'y change rien. Contourné : seule la lecture de `navigator.onLine` est remplacée dans les pages de test (« en ligne », sauf après `setOffline(true)`, qui garde son vrai effet et envoie `offline` / `online`) | **certain** (mesuré avant / après) |
-| 3 | Routes de **contexte** qui voient les requêtes du service worker, grâce à `PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1` | `tests/lib.mjs` l. 10-26 (sur main), `tests/run-all.sh` l. 35 | `route` « will not intercept requests intercepted by Service Worker … We recommend disabling Service Workers … `serviceWorkers: 'block'` » (l. 9030-9040) ; `request.serviceWorker()` « is Chromium only » (l. 20540) ; la variable n'est lue que dans `lib/server/chromium/crServiceWorker.js` (lu) | Service worker **bloqué** en WebKit (`serviceWorkers: 'block'`, l. 10035-10041), sauf pour l'autotest d'isolation (`CP_WEBKIT_SW=allow`). Chaque chargement passe alors par le réseau de la page, que les routes voient | **certain** (doc + code lu) ; effet : rien du service worker n'est testé en WebKit |
+| 3 | Routes de **contexte** qui voient les requêtes du service worker, grâce à `PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1` | `tests/lib.mjs` l. 10-26 (sur main), `tests/run-all.sh` l. 35 | `route` « will not intercept requests intercepted by Service Worker … We recommend disabling Service Workers … `serviceWorkers: 'block'` » (l. 9030-9040) ; `request.serviceWorker()` « is Chromium only » (l. 20540) ; la variable n'est lue que dans `lib/server/chromium/crServiceWorker.js` (lu) | Service worker **bloqué** en WebKit (`serviceWorkers: 'block'`, l. 10035-10041), sauf pour l'autotest d'isolation (`CP_WEBKIT_SW=allow`). Chaque chargement passe alors par le réseau de la page, que les routes voient | **certain** (doc + code lu) ; effet : **service worker bloqué dans les suites WebKit, autorisé seulement dans l'autotest d'isolation ; cache, mise à jour et hors ligne de la PWA : Chromium seulement** |
 | 4 | Événements et liste des service workers (`ctx.on('serviceworker')`, `ctx.serviceWorkers()`, `r.serviceWorker()`) | `tests/suiteX-mise-a-jour.mjs` | « Service workers are only supported on Chromium-based browsers » (l. 8335, 9179) | Suite X **non applicable** en WebKit : Chromium seulement | **certain** (doc) |
 | 5 | Autres sessions CDP dans les suites | — | — | Aucune : `newCDPSession` n'existe que dans `tests/env.mjs` (recherche dans `tests/` et `tools/apercu/`) | **certain** (lu) |
 | 6 | Coupure réseau par `unshare -n` | `tests/run-all.sh` l. 21-24 | (noyau Linux, hors Playwright) | Fonctionne pour WebKit comme pour Chromium : aucun nom ne se résout, seule la boucle locale existe (contrôles « couche noyau » de l'autotest verts en WebKit). Seul effet de bord : le point 2 | **certain** (mesuré) |
@@ -40,7 +40,7 @@ Trouvé en plus pendant les passages (limites du **WebKit de Playwright**, pas d
 ## 2. Ce qui a été fait
 ### 2.1 Option `CP_NAVIGATEUR=webkit` (`tests/env.mjs`, `tests/lib.mjs`)
 - Sans la variable (ou `chromium`) : **le même code qu'avant s'exécute** (les ajouts sont tous derrière `if (WEBKIT)` ; le seul changement du chemin Chromium est la condition `NETNS && !WEBKIT`, équivalente puisque `WEBKIT` est faux). Toute autre valeur arrête la suite (pas de repli muet).
-- Avec `webkit` : WebKit de Playwright **1.56.1** (le même paquet épinglé que la CI), profil **« iPhone 13 »** de `page()` (`tests/lib.mjs`, inchangé), mandataire « refus » par l'option `proxy`, service worker bloqué, état « en ligne » rétabli dans l'espace isolé (§ 1, points 1 à 3).
+- Avec `webkit` : WebKit de Playwright **1.56.1** (le même paquet épinglé que la CI), profil **« iPhone 13 »** de `page()` (`tests/lib.mjs`, inchangé), mandataire « refus » par l'option `proxy`, **service worker bloqué dans les suites WebKit, autorisé seulement dans l'autotest d'isolation ; cache, mise à jour et hors ligne de la PWA : Chromium seulement**, état « en ligne » rétabli dans l'espace isolé (§ 1, points 1 à 3).
 - `tests/lib.mjs` : réexporte `NAVIGATEUR` ; commentaires seulement.
 - `tests/suiteM-adresse-copie.mjs` : `grantPermissions` dans un `try` ; en WebKit le refus est noté, en Chromium l'erreur est relancée (aucun changement).
 
@@ -176,6 +176,8 @@ Diff du fichier CI : **aucune ligne retirée ni modifiée** ; 83 lignes ajoutée
 | `172d941` | demande de fusion | annulé (même raison) | annulée (même raison) |
 | `c3b185f` | push | 19 min 44 s, succès (neutral) | 27 min 08 s, succès |
 | `c3b185f` | demande de fusion | 20 min 07 s, succès | 26 min 15 s, succès |
+| `954480f` | push | 20 min, succès (neutral) | 27 min, succès |
+| `954480f` | demande de fusion | 20 min, succès | 27 min, succès |
 
 Plafond retenu : **45 min** (§ 2.3). En session (4 processeurs), le passage complet de `lancer.sh` dure 19 min 08 s à 19 min 28 s (4 passages).
 
@@ -196,7 +198,7 @@ Plafond retenu : **45 min** (§ 2.3). En session (4 processeurs), le passage com
 | `faketime '2026-12-20 10:00:00'` (dimanche) | 20/12/2026 | 19 min 28 s | rouges déjà classés seulement (1 appli, 6 banc) — 1 338 / 10 / 0 / 5 | 0 |
 | `faketime '2027-01-05 10:00:00'` | 05/01/2027 | 19 min 08 s | rouges déjà classés seulement (1 appli, 6 banc) — 1 338 / 10 / 0 / 5 | 0 |
 
-(réussis / échoués / SKIP / non bloquants). Mêmes suites vertes dans les quatre passages (21) ; mêmes échecs classés ; les golden Y et Z sont identiques à chaque date. Le seul écart dépendant de la date est le rouge « itinéraire » du samedi, bruit du banc (§ 3) : il a fait ce qu'il doit (code 1, « à examiner »), puis a été examiné et classé.
+(réussis / échoués / SKIP / non bloquants). Mêmes suites vertes dans les quatre passages (21) ; mêmes échecs classés ; les golden Y et Z sont identiques à chaque date. Le seul écart dépendant de la date est le rouge « itinéraire » du samedi, bruit du banc (§ 3) : il a fait ce qu'il doit (code 1, « à examiner »), puis a été examiné et **reclassé** ; **son lien avec la date n'est pas expliqué : à surveiller** (relecture du 20/12).
 
 ### 8.3 CI (contrôles lus par `gh api …/check-runs` et journaux des jobs)
 | Commit | Événement | « batterie complète » (réussis / échoués / SKIP / non bloquants) | « rapport — webkit (indicatif) » | Conclusion de l'exécution |
@@ -209,7 +211,8 @@ Plafond retenu : **45 min** (§ 2.3). En session (4 processeurs), le passage com
 | `172d941` | push / demande de fusion | annulées (mon push suivant) | neutral (push) | annulée |
 | `c3b185f` | push | 1 689 / 0 / 2 / 5 | neutral : 1 appli, 6 banc, 0 non classé ; 1 334 réussis, 10 échoués, 2 SKIP, 5 non bloquants | succès |
 | `c3b185f` | demande de fusion | succès | neutral : même verdict (1 334 réussis, 1 appli, 6 banc, 0 non classé) | succès |
-| commit final (classement élargi, ce compte rendu) | push / demande de fusion | voir #32 (corps mis à jour) | voir #32 | voir #32 |
+| `954480f` (classement élargi, ce compte rendu) | push | 1 689 / 0 / 2 / 5, succès (≈ 27 min) | neutral : rouges déjà classés seulement (1 appli, 6 banc, 0 non classé) ; 1 334 réussis, 10 échoués, 2 SKIP, 5 non bloquants | succès |
+| `954480f` | demande de fusion | succès (≈ 27 min) | webkit (indicatif) : succès (≈ 20 min) | succès |
 
 Les 2 SKIP de la CI (Chromium comme WebKit) sont les contrôles « couche noyau » de l'autotest d'isolation : la CI n'a pas `unshare` (`CP_SANS_NETNS=1`), déjà connus sur `main`. Sur l'événement « demande de fusion », les contrôles « rapport — … » sont publiés sur le commit de fusion temporaire de GitHub, pas sur le commit de la branche (comme pour « batterie complète » sur `main`) : verdicts lus dans les journaux des jobs.
 - **Preuve demandée** : sur `35ba74d` (entrée « appli » de P désactivée exprès, donc un rouge **non classé**), le job WebKit est **rouge sur les deux événements** et « rapport — webkit (indicatif) » est en **failure**, alors que « batterie complète » est **verte sur les deux** et que les deux exécutions concluent **success**. Le rouge est retiré par `eab7295` (annulation, contenu identique à `a7d46d3`). Même constat, sans le faire exprès, sur l'événement « demande de fusion » de `a7d46d3` (instabilité de O).
@@ -219,12 +222,14 @@ Les 2 SKIP de la CI (Chromium comme WebKit) sont les contrôles « couche noyau 
 
 ## 9. Ce qui n'a pas pu être vérifié, écarts, incident
 - **Aucun vrai iPhone, aucun vrai Safari.** WebKit 26.0 de Playwright sous Linux : pas la même interface de liste, pas les barres de Safari (cf. OUTILLAGE-7), pas de StorageManager.
-- **Service worker** : pas testé en WebKit (bloqué, § 1 point 3). La suite X reste en Chromium.
+- **Service worker bloqué dans les suites WebKit, autorisé seulement dans l'autotest d'isolation ; cache, mise à jour et hors ligne de la PWA : Chromium seulement** (§ 1 point 3). La suite X reste en Chromium.
 - **Suite A6 (menu ☰, #31)** : pas encore sur `main` ; quand #31 sera fusionnée, A6 tournera aussi en WebKit (suite A retenue). OUTILLAGE-7 l'a déjà sondée dans WebKit hors batterie.
 - **Pages playwright.dev** non consultées en ligne : la documentation citée est celle livrée avec Playwright 1.56.1.
 - **Outil Projects absent** : copie du compte rendu dans le Project non faite.
 - `docs/FILE-DES-MISSIONS.md` et `tests/LISEZMOI.md` non modifiés (#24 les touche) : lignes au § 12.
 - **Nom de branche** : la consigne de la session proposait `claude/dreamy-dijkstra-tltwfw` ; j'ai suivi le prompt de la mission (`outillage/webkit-8`), comme OUTILLAGE-4 à 7.
+- **CI annulée** (`172d941`, push et demande de fusion) : exécutions arrêtées par mon push suivant (`cancel-in-progress` du fichier CI), avant leur fin : ce n'est **pas** un échec de test ; le commit suivant (`c3b185f`) a été joué en entier sur les deux événements (§ 7, § 8.3).
+- **Contrôle des secrets** : la première version de ce compte rendu ne disait pas s'il avait été lancé à chaque commit. Rejoué le 20/12 sur une copie de `954480f` (`bash tools/claude/verif-secrets.sh --branche`) : code 0, rien signalé (**certain**) ; aucune dérogation `CP_SECRETS_OK=1` n'est mentionnée pour cette branche. Pour les corrections après la relecture : lancé avant chaque commit et `--branche` avant chaque push (section « Corrections après la relecture ChatGPT du 20/12 »).
 - **Incident (local, corrigé, rien de faux publié)** : pour annuler le rouge provoqué, `git revert -q` a échoué (option inconnue) et la commande suivante, `git commit --amend`, a renommé mon commit local au lieu d'en créer un nouveau. Ce commit modifié n'a **jamais été poussé** ; la branche locale a été remise sur le commit publié `35ba74d` (même contenu, `git reset --soft`), puis l'annulation créée proprement (`eab7295`). Aucun push forcé, aucun historique publié réécrit.
 - **Référence Chromium refaite** : la première batterie « avant » a été arrêtée après 3 suites, parce que j'avais modifié `tests/env.mjs` pendant qu'elle tournait ; la référence a été rejouée dans une copie à part de `main` (`git worktree`, hors dépôt).
 - Un passage WebKit local de découverte (`a7d46d3` + classement provisoire) et ses sondes ne sont pas dans le dépôt ; leurs chiffres utiles sont repris ici.

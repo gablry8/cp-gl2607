@@ -138,7 +138,8 @@ jobs:
   # dépend pas de celui-ci. continue-on-error : un rouge WebKit ne fait pas échouer l'exécution. Son rapport est publié dans un contrôle
   # à part, « rapport — webkit (indicatif) », qui ne doit JAMAIS être exigé par la protection de main (décision de Gab, plus tard).
   # Conclusion de ce contrôle : success = tout vert ou rouges « banc » déjà classés ; neutral = défaut(s) « appli » déjà classé(s) ;
-  # failure = rouge non classé ou lanceur en échec (tests/webkit/lancer.sh, tests/webkit/classement.mjs). Pas de PostgreSQL ni de
+  # failure = rouge non classé, anomalie, lanceur en échec, ou rapport absent / illisible / incohérent avec le code du lanceur
+  # (tests/webkit/lancer.sh, tests/webkit/classement.mjs) ; un échec de publication du contrôle est écrit dans le résumé du travail. Pas de PostgreSQL ni de
   # validateurs : aucune suite retenue en WebKit n'en a besoin. Plafond : 45 min, environ deux fois le passage mesuré en session
   # (≈ 20 min pour les suites retenues, 4 processeurs ; docs/OUTILLAGE-8-COMPTE-RENDU.md) : assez pour un runner lent, et un WebKit
   # bloqué ne tient pas la machine 90 min comme le plafond de « batterie complète ». Au-delà, le travail est arrêté, sans effet sur elle.
@@ -194,10 +195,15 @@ jobs:
           { if [ -f "$R" ]; then cat "$R"; else echo "PAS DE RAPPORT WEBKIT (lanceur interrompu, code de sortie ${CODE:-?})"; fi
             echo; echo '## Codes de sortie par étape'; cat "$CP_TEST_OUT/codes.txt" 2>/dev/null || echo '(aucun)'; } > "$T" 2>&1
           head -c 60000 "$T" > "$T.court"
-          if [ "${CODE:-1}" != 0 ]; then concl=failure; elif [ -f "$J" ] && jq -e '[.suites[].classe|test("APPLI")]|any' "$J" >/dev/null; then concl=neutral; else concl=success; fi
+          # relecture du 20/12 : rapport absent ou illisible, ou code du rapport ≠ code du lanceur → failure (jamais success par défaut)
+          if [ "${CODE:-1}" != 0 ]; then concl=failure
+          elif [ ! -f "$R" ] || ! jq -e '(.code_sortie == 0) and (.suites | type == "array")' "$J" >/dev/null 2>&1; then concl=failure; echo "rapport WebKit absent ou illisible : conclusion failure"
+          elif jq -e '[.suites[].classe|test("APPLI")]|any' "$J" >/dev/null; then concl=neutral; else concl=success; fi
           jq -n --arg nom "rapport — webkit (indicatif)" --arg sha "$GITHUB_SHA" --arg concl "$concl" --arg titre "WebKit, indicatif — ne bloque rien (code ${CODE:-?})" --rawfile txt "$T.court" \
             '{name:$nom, head_sha:$sha, status:"completed", conclusion:$concl, output:{title:$titre, summary:"Rapport de tests/webkit/lancer.sh (WebKit de Playwright, pas le Safari d un iPhone ; sans secret).", text:$txt}}' \
-            | gh api "repos/$GITHUB_REPOSITORY/check-runs" --input - >/dev/null && echo "check-run publié ($concl)" || echo "publication du check-run impossible (droits ?)"
+            | gh api "repos/$GITHUB_REPOSITORY/check-runs" --input - >/dev/null && echo "check-run publié ($concl)" \
+            || { echo "::warning::publication du contrôle « rapport — webkit (indicatif) » impossible (conclusion calculée : $concl)"
+                 echo "**Publication du contrôle « rapport — webkit (indicatif) » IMPOSSIBLE** (conclusion calculée : $concl) — lire le rapport ci-dessous ou l'artefact." >> "$GITHUB_STEP_SUMMARY"; }
 
       - name: Résumé
         if: always()

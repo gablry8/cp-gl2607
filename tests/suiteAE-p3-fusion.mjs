@@ -100,7 +100,7 @@ const PARAMS = () => { Object.assign(P.entreprise, { nom: 'Froid Essai (fictif)'
     const sE6 = devisSrv(S, E6), pcE6 = await devisDe(S, PC, E6);
     r('AE6b — témoin : suppression (PC hors ligne, devis « envoyé » chez lui) contre signature (tél) → le devis est gardé, signé, sur le serveur et sur le PC', okSig6 === true && supprime && S.conflits - c0 >= 1 && sE6.statut === 'accepte' && !!sE6.signature && pcE6.statut === 'accepte' && pcE6.signature, j({ okSig6, supprime, conflits: S.conflits - c0, srv: { statut: sE6.statut, signature: !!sE6.signature }, pcE6 }));
   } catch (err) { r('Partie 1 — essai interrompu', false, String(err && err.message || err).slice(0, 300)); }
-  r('Aucune erreur JavaScript (partie 1)', PC.errs.length + TEL.errs.length === 0, PC.errs.concat(TEL.errs).join(' | ').slice(0, 400));
+  r('Aucune erreur JavaScript (partie 1)', PC.errs.length + TEL.errs.length === 0, PC.errs.concat(TEL.errs).join(' | ')); // rec() coupe à 400 (OUTILLAGE-8 : détail entier pour le classement WebKit)
   await PC.ctx.close(); await TEL.ctx.close();
 }
 
@@ -141,7 +141,7 @@ const PARAMS = () => { Object.assign(P.entreprise, { nom: 'Froid Essai (fictif)'
     await revenir(S, TEL); await calme(S, TEL); await revenir(S, PC); await calme(S, PC);
     r('AE5 — le PC reçoit l\'état remis : O « annulé » ; état final du serveur « annulé » ; la remise en état coûte au plus 4 écritures (2 ou 3 observées ; le dossier § 4.4 disait ≤ 3), puis plus aucune au tour suivant (pas d\'aller-retour sans fin)', pcO.statut === 'annule' && devisSrv(S, O).statut === 'annule' && e2 - e1 <= 4 && S.ecritures === e2 && (await devisDe(S, PC, O)).statut === 'annule', j({ pcO, srv: devisSrv(S, O).statut, remise: e2 - e1, apres: S.ecritures - e2, depuisCoupure: S.ecritures - e0 }));
   } catch (err) { r('Partie 2 — essai interrompu', false, String(err && err.message || err).slice(0, 300)); }
-  r('Aucune erreur JavaScript (partie 2)', PC.errs.length + TEL.errs.length === 0, PC.errs.concat(TEL.errs).join(' | ').slice(0, 400));
+  r('Aucune erreur JavaScript (partie 2)', PC.errs.length + TEL.errs.length === 0, PC.errs.concat(TEL.errs).join(' | ')); // rec() coupe à 400 (OUTILLAGE-8 : détail entier pour le classement WebKit)
   await PC.ctx.close(); await TEL.ctx.close();
 }
 
@@ -175,7 +175,7 @@ const PARAMS = () => { Object.assign(P.entreprise, { nom: 'Froid Essai (fictif)'
     const msgs = await messages(S, PC);
     r('AE4 — une 3e facture (solde de A1) est refusée sur le PC (« jamais deux factures pour le même chantier »), rien n\'est émis au registre', S.docs.length === n0 && msgs.some((m) => /jamais deux factures/i.test(m)), j({ docs: S.docs.map((d) => d.num), msgs: msgs.slice(-2) }));
   } catch (err) { r('Partie 3 — essai interrompu', false, String(err && err.message || err).slice(0, 300)); }
-  r('Aucune erreur JavaScript (partie 3)', PC.errs.length + TEL.errs.length === 0, PC.errs.concat(TEL.errs).join(' | ').slice(0, 400));
+  r('Aucune erreur JavaScript (partie 3)', PC.errs.length + TEL.errs.length === 0, PC.errs.concat(TEL.errs).join(' | ')); // rec() coupe à 400 (OUTILLAGE-8 : détail entier pour le classement WebKit)
   await PC.ctx.close(); await TEL.ctx.close();
 }
 
@@ -227,7 +227,7 @@ const PARAMS = () => { Object.assign(P.entreprise, { nom: 'Froid Essai (fictif)'
     /* sur main (09/11, trois passages) : 1 à 3 écritures du téléphone, qui ne changent que figEnv ou cpnext_objsuivi (ou rien) ; borne large : 4 */
     r('AE7 — chaque écriture serveur du téléphone (attribuée par S.appel) ne change que figEnv (cp2_devis) ou cpnext_objsuivi, ou rien — aucun champ d\'état, aucune fiche, intervention ni compteur ; au plus 4 écritures du téléphone (main : 1 à 3)', !!(horsNorme.length === 0 && champsEtat.length === 0 && ecrTel.length <= 4), j({ tel: resume(ecrTel), pc: resume(ecrPC), horsNorme: resume(horsNorme), champsEtat }));
   } catch (err) { r('Partie 4 — essai interrompu', false, String(err && err.message || err).slice(0, 300)); }
-  r('Aucune erreur JavaScript (partie 4)', PC.errs.length + TEL.errs.length === 0, PC.errs.concat(TEL.errs).join(' | ').slice(0, 400));
+  r('Aucune erreur JavaScript (partie 4)', PC.errs.length + TEL.errs.length === 0, PC.errs.concat(TEL.errs).join(' | ')); // rec() coupe à 400 (OUTILLAGE-8 : détail entier pour le classement WebKit)
   await PC.ctx.close(); await TEL.ctx.close();
 }
 

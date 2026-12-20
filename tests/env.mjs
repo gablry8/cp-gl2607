@@ -32,7 +32,8 @@ export const chromium = pw.chromium || pw.default.chromium, devices = pw.devices
 export const NAVIGATEUR = process.env.CP_NAVIGATEUR || 'chromium';
 if (!['chromium', 'webkit'].includes(NAVIGATEUR)) throw new Error('CP_NAVIGATEUR inconnu : ' + NAVIGATEUR + ' (chromium ou webkit)');
 export const WEBKIT = NAVIGATEUR === 'webkit';
-const webkit = pw.webkit || pw.default.webkit;
+/* OUTILLAGE-8 (relecture du 20/12) : l'export WebKit de Playwright n'est lu qu'avec CP_NAVIGATEUR=webkit (sinon, jamais touché). */
+const webkit = WEBKIT ? (pw.webkit || pw.default.webkit) : null;
 
 /* ---------- journal d'isolation (hôte seulement : ni chemin ni paramètres, donc aucune donnée) ---------- */
 const SUITE = path.basename(process.argv[1] || 'inconnu');
@@ -103,15 +104,40 @@ async function enLigne(ctx, p) {
 /* OUTILLAGE-8 — même problème en WebKit dans l'espace réseau isolé (mesuré : navigator.onLine = false, et ctx.setOffline(false) n'y change
    rien), mais pas de protocole DevTools. On remplace donc la seule LECTURE de navigator.onLine dans les pages de test : « en ligne »,
    sauf après ctx.setOffline(true), qui garde son vrai effet (requêtes coupées par Playwright) et rend l'état « hors ligne » avec
-   l'événement offline (online au retour). Les pages ouvertes et les chargements suivants du même contexte suivent cet état. */
+   l'événement offline (online au retour).
+   Relecture du 20/12 : UN SEUL script d'init, posé une fois par contexte, qui lit l'état COURANT à chaque chargement (un cookie
+   « __cp_hors_ligne » de localhost:8765 et 127.0.0.1:8765, posé par setOffline ci-dessous) ; plus d'empilement de scripts dont l'ordre
+   n'est pas défini (documentation de Playwright). Une page ouverte qui n'a pas pu être mise à jour fait ÉCHOUER setOffline (erreur
+   relevée par le test), au lieu d'un simple message. Limite : une page hors de ces deux origines (about:blank neuve…) se lance « en
+   ligne », puis suit les setOffline suivants. Preuve : tests/webkit/autotest-en-ligne.mjs (lancé par tests/webkit/lancer.sh). */
+const COOKIE_HL = '__cp_hors_ligne', ORIGINES_HL = ['http://localhost:8765', 'http://127.0.0.1:8765'];
 async function enLigneWebKit(ctx) {
-  const lire = () => { Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get() { return !window.__cpHorsLigne; } }); };
-  await ctx.addInitScript(lire);
+  await ctx.addInitScript((nom) => {
+    let hl = false; try { hl = document.cookie.split('; ').includes(nom + '=1'); } catch (_) { /* origine sans cookie : « en ligne » */ }
+    window.__cpHorsLigne = hl;
+    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get() { return !window.__cpHorsLigne; } });
+    /* WebKit envoie lui-même un événement « offline » à chaque ctx.setOffline() dans l'espace isolé, MÊME au retour en ligne (mesuré par
+       tests/webkit/autotest-en-ligne.mjs : 2 offline à la coupure, 1 offline de plus au retour) : ses événements (isTrusted) sont
+       arrêtés avant tout écouteur de la page ; seuls passent ceux du banc ci-dessous, un par changement d'état. */
+    for (const t of ['online', 'offline']) window.addEventListener(t, (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);
+  }, COOKIE_HL);
   const so = ctx.setOffline.bind(ctx);
   ctx.setOffline = async (hl) => {
+    hl = !!hl;
+    await ctx.addCookies(ORIGINES_HL.map((url) => ({ name: COOKIE_HL, value: hl ? '1' : '0', url }))); // chargements suivants
     await so(hl);
-    await ctx.addInitScript((v) => { window.__cpHorsLigne = v; }, !!hl); // chargements suivants (le dernier script ajouté passe en dernier)
-    for (const p of ctx.pages()) await p.evaluate((v) => { const av = !!window.__cpHorsLigne; window.__cpHorsLigne = v; if (av !== v) window.dispatchEvent(new Event(v ? 'offline' : 'online')); }, !!hl).catch((e) => console.log('enLigneWebKit : page non mise à jour — ' + String(e.message).split('\n')[0]));
+    const ratees = [];
+    for (const p of ctx.pages()) { // pages ouvertes : état changé, et l'événement envoyé une seule fois, seulement s'il change
+      if (p.isClosed()) continue;
+      const maj = () => p.evaluate((v) => { const av = !!window.__cpHorsLigne; window.__cpHorsLigne = v; if (av !== v) window.dispatchEvent(new Event(v ? 'offline' : 'online')); return navigator.onLine === !v; }, hl);
+      let ok = await maj().catch((e) => e);
+      if (ok !== true && !p.isClosed()) { // navigation en cours : le nouveau document lit le cookie ; on attend puis on VÉRIFIE
+        await p.waitForLoadState('domcontentloaded').catch(() => {});
+        ok = p.isClosed() ? true : await p.evaluate((v) => navigator.onLine === !v, hl).catch((e) => e);
+      }
+      if (ok !== true && !p.isClosed()) ratees.push(p.url() + ' : ' + (ok instanceof Error ? String(ok.message).split('\n')[0] : 'état non appliqué'));
+    }
+    if (ratees.length) throw new Error('enLigneWebKit : page(s) non mise(s) à jour après setOffline(' + hl + ') — ' + ratees.join(' ; '));
   };
 }
 export async function lancerNavigateur() {
