@@ -41,7 +41,7 @@ export const CONNUS = [
   { suite: 'suiteD-memoire', nom: /^Données seulement dans la base \+ base muette → écran « rouvre », appli non lancée$/,
     detail: /^\{"mode":"idb","block":false,"app":true,"imitationPosee":true,"imitationPresente":false\} ks=\{"s":\d+,"o":\d+\}$/, cause: 'banc',
     raison: "l'imitation du test (propriété open posée sur l'objet indexedDB) est posée puis disparaît en WebKit avant que l'appli ouvre la base (détail : imitationPosee vrai, imitationPresente faux ; la vraie base répond)" },
-  { suite: 'suiteM-adresse-copie', nom: /^Copie autorisée : réussite annoncée et texte réellement copié$/, detail: /^\{"r":true,"lu":"ROUGE VOLONTAIRE"\}$/, cause: 'banc', // ROUGE WEBKIT VOLONTAIRE (preuve CI), annulé au commit suivant
+  { suite: 'suiteM-adresse-copie', nom: /^Copie autorisée : réussite annoncée et texte réellement copié$/, detail: /^\{"r":true,"lu":"\?"\}$/, cause: 'banc',
     raison: "le WebKit de Playwright refuse les permissions clipboard-read/clipboard-write : le test ne peut pas relire le presse-papiers (lu = « ? ») ; l'appli annonce bien la copie (r = true)" },
   { suite: 'suiteP-ameliorations', nom: /^Téléphone : fenêtre du relevé bancaire sans débordement, bouton de validation visible$/, cause: 'appli',
     detail: (t) => { let o; try { o = JSON.parse(t); } catch (_) { return false; } return !!o && Object.keys(o).join() === 'd,bouton' && Number.isInteger(o.d) && o.d > 1 && o.d <= 60 && o.bouton === true; },
