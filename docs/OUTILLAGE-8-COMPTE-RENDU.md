@@ -3,6 +3,7 @@
 > Rédigé le 20/12/2026 par Claude (Opus 5.5), **exécutant** de la mission. **Tests, CI et documentation seulement** : aucun fichier de l'appli, aucun golden, aucun déploiement, aucune écriture Supabase.
 > **Pas d'outil Projects dans cette session** : la copie `claude/ClimPilot-OUTILLAGE-8-compte-rendu.md` n'est pas faite ; tout le compte rendu est dans le message final.
 > Tout est **sur une branche** : `outillage/webkit-8`, demande de fusion [#32](https://github.com/gablry8/cp-gl2607/pull/32) **en brouillon**. Rien en ligne (main), rien sur TEST.
+> **Corrigé le 20/12/2026 après la relecture ChatGPT de #32** : dernière section (« Corrections après la relecture ChatGPT du 20/12 ») ; elle fait foi pour le classement, les codes de sortie, l'état « en ligne » et les nombres du passage WebKit.
 > **Rien n'a été vu sur un vrai iPhone.** Le WebKit de Playwright (26.0, build 2215, sous Linux) n'est pas le Safari d'iOS : un rouge « appli » est une alerte à vérifier sur l'appareil.
 
 ## Ce que Gab décide / fait (dans l'ordre)
@@ -258,3 +259,144 @@ Les 2 SKIP de la CI (Chromium comme WebKit) sont les contrôles « couche noyau 
 3. `tests/webkit/lancer.sh`, `tests/webkit/rapport.mjs`, `tests/webkit/classement.mjs` : isolation, codes de sortie, règle de classement (motif du détail « chaque partie »), entrées « banc ».
 4. `tests/suiteM-adresse-copie.mjs` l. 62-65 et `tests/lib.mjs` (commentaires, réexport).
 5. Ce compte rendu, surtout § 1 (inventaire), § 3 (raisons « banc ») et § 4 (défaut et diff proposé).
+
+---
+
+## Corrections après la relecture ChatGPT du 20/12
+
+> Mission **CORRECTIONS-32**, exécutée le 20/12/2026 par Claude (Opus 5.5) sur la branche existante `outillage/webkit-8` (départ `954480f`, vérifié). **Tests, CI et documentation seulement** : aucun fichier de l'appli, aucun golden, aucun déploiement, aucune écriture Supabase. Tout est **sur une branche** ; #32 reste **en brouillon**.
+> **Pas d'outil Projects dans cette session** : la copie `claude/ClimPilot-CORRECTIONS-32-compte-rendu.md` n'est pas faite ; la section est en entier dans le message final.
+> Contre-épreuves et journaux : hors dépôt (dossier temporaire de la session, éphémère) ; les résultats utiles sont recopiés ici.
+
+### Ce que Gab décide / fait (dans l'ordre)
+1. **Rien à faire sur l'appli.** « batterie complète » : travail CI inchangé (0 ligne), mêmes nombres avant / après dans la session (1 693 / 0 / 0 SKIP / 5 non bloquants, les 39 étapes identiques).
+2. **Faire relire** les seuls fichiers modifiés depuis `954480f` (liste à la fin) : ChatGPT, puis Fable 5.1 (`relecture-p10`).
+3. **Nouveau défaut du banc, trouvé par le nouvel autotest et corrigé** : en WebKit, dans l'espace réseau isolé, l'appli recevait **deux** événements « hors ligne » à chaque coupure et **un « hors ligne » de plus au retour en ligne** (B4). Les résultats WebKit d'avant sur les coupures réseau étaient donc moins sûrs qu'annoncé.
+4. **À confirmer (lecture technique, pas tranchée en douce)** : l'autotest d'isolation sort à 1 **par construction** quand il a écrit un échec ; le rapport accepte ce seul cas (1 + échec écrit) et traite tout autre code comme anomalie (B5). Sans cette lecture, le passage WebKit serait rouge à chaque fois.
+5. **Suite Q (non retenue)** : 2 essais interrompus en WebKit (« Can't find variable », même défaut du banc que AA ; 3 sur l'ancien code) : non classés exprès ; à traiter avec OUTILLAGE-8 bis, après #24.
+6. **Suite O, instabilité connue, revue une 2e fois** en CI (`6bded9c`, événement « demande de fusion », même valeur que la 1re fois) : non classée exprès, donc contrôle WebKit rouge ce jour-là ; à surveiller.
+7. **CORRECTIF-MENU** : essayer d'abord `contain:paint` sur la seule liste « Facture », puis vérifier sur iPhone lisibilité, focus et sélection (B9).
+8. **Le rouge du samedi** (suite B, itinéraire) reste classé « banc », mais **son lien avec la date n'est pas expliqué : à surveiller**.
+9. Fusion de #32 : toujours ton geste, après les relectures ; aucun conflit avec #24 ni #31 (`git merge-tree`, aucun fichier commun).
+
+### Constat (certain : code relu au départ, puis mesuré)
+La relecture avait raison sur chaque point : le classement pouvait ranger une vraie régression en « banc ». Exemples **mesurés sur l'ancien rapport** (`954480f`, rejoué sur des copies modifiées d'un vrai passage, journal « ancien-rapport ») : **12 contre-épreuves sur 13 classées à tort, code 0** (M avec `r:false`, M avec un autre texte, P bouton invisible, P à 61 px, TypeError cachée derrière la coupe à 400 caractères, avec ou sans détail entier, autotest sans CONNECT, suite absente, résultat vide, arrêt 124, journal invalide, AB à six messages). Seul le résultat illisible sortait déjà en code 1. (14e cas, `attendues.txt` absent : n'existait pas avant.)
+
+### B1. Classement par signature
+- **Changé** (`tests/webkit/classement.mjs`) : chaque entrée connue a un **nom exact** (motif ancré) ET une **signature obligatoire sur le détail** (garde `verifierConnus()` : une entrée sans signature arrête le rapport). Signatures, toutes mesurées dans le passage du 20/12 :
+  - B : `{"b":"","mode":"idb","storage":"undefined"}` (navigator.storage absent ; la suite B écrit maintenant `storage` dans le détail) ;
+  - D : `{"mode":"idb","block":false,"app":true,"imitationPosee":true,"imitationPresente":false} ks={"s":…,"o":…}` (imitation posée puis disparue ; la suite D l'écrit maintenant) ;
+  - M : `{"r":true,"lu":"?"}` seulement ;
+  - P : JSON à deux clés exactes, débordement entier de 2 à 60 px **et** bouton visible ;
+  - Q (avis) : la valeur observée exacte `{"tel":["M. \"Jojo\" Martin","Boulangerie Dupré"],"pc":["Boulangerie Dupré"],"lien":""}` (données fictives du banc) ;
+  - AB : le message **entier** « Refused to connect to data:application/octet-stream;base64,… because it does not appear in the connect-src directive of the Content Security Policy. » (WebKit raccourcit lui-même l'adresse au milieu par « ... » : format accepté, rien d'autre) ;
+  - géocodage / itinéraire : chaque partie du détail **entier** est le message de `data.geopf.fr`, aucune autre.
+- **Preuve** (rapport rejoué sur une copie du passage, une modification par cas) :
+
+| Cas | Ancien rapport | Nouveau rapport |
+|---|---|---|
+| M avec `{"r":false,"lu":"?"}` | classé banc, code 0 | **NON CLASSÉ, code 1** (« signature différente ») |
+| M avec `{"r":true,"lu":"autre texte"}` | classé, code 0 | **NON CLASSÉ, code 1** |
+| P avec `{"d":50,"bouton":false}` | classé appli, code 0 | **NON CLASSÉ, code 1** |
+| P avec `{"d":61,"bouton":true}` (en plus) | classé, code 0 | **NON CLASSÉ, code 1** |
+| AB avec six messages (liste coupée à 6 par la suite) | classé, code 0 | **NON CLASSÉ, code 1** (« d'autres ont pu être retirées ») |
+| passage tel quel (référence) | code 0 | code 0 (rouges déjà classés seulement) |
+
+### B2. Détail jamais amputé
+- **Changé** : `partiesDetail` supprimée (`tests/webkit/rapport.mjs`) : aucune partie n'est plus retirée. En WebKit, `tests/lib.mjs` écrit le détail **entier** de chaque contrôle non réussi dans `$CP_TEST_OUT/details-complets/<suite>.jsonl` (posé par `lancer.sh` ; ni dans le rapport, ni dans le contrôle CI, ni dans l'artefact) ; le rapport juge ce détail entier, et, à défaut, un détail de plus de 395 caractères n'est **pas jugé** (NON CLASSÉ). En WebKit aussi, les messages console de `page()` ne sont plus coupés à 200 caractères ; ceux de `tests/banc-appareils.mjs` (non modifiable ici, #24) le sont encore : un message console de 200 caractères exactement n'est pas jugé. La suite AE ne coupe plus elle-même à 400 avant `rec()` (qui coupe déjà à 400 : rapport identique).
+- **Mesuré** : les détails entiers de AE font 1 158 à 2 706 caractères (9 à 21 erreurs) ; l'ancien rapport n'en jugeait que les 2 ou 3 premières. Toutes sont le message de géocodage (vérifié une par une).
+- **Preuve** : géocodage connu + `TypeError` dans un détail de plus de 395 caractères → ancien : classé, code 0 ; nouveau : **NON CLASSÉ, code 1**, sans détail entier (« détail coupé … non jugé ») comme avec (« partie hors signature : PAGEERR TypeError … »).
+
+### B3. Autotest d'isolation et journaux
+- **Changé** : la requête du service worker de l'autotest part vers un hôte à elle (`sw.autotest-isolation.supabase.co`, `tests/isolation/autotest.mjs` ; en Chromium : même contrôle, refusé, mêmes nombres). Le rouge WebKit n'est « banc » que si le détail est exactement `{"ok":true,"type":"opaque","status":0}` **et** que le journal du mandataire contient le `CONNECT sw.autotest-isolation.supabase.co:443` de l'autotest (mesuré : présent ; c'est la première preuve que la requête du service worker WebKit arrive bien au mandataire). `lignes()` remplacée : journal absent, illisible ou ligne JSON invalide = **anomalie écrite dans le rapport, code 1**.
+- **Preuve** : journal sans ce CONNECT → ancien : classé, code 0 ; nouveau : **NON CLASSÉ, code 1** (« aucune ligne … dans le journal navigateur-mandataire »). Journal `node.jsonl` avec une ligne invalide → ancien : code 0 ; nouveau : **anomalie, code 1**.
+
+### B4. État « en ligne » en WebKit
+- **Changé** (`tests/env.mjs`, `enLigneWebKit`) : **un seul** script d'init par contexte, qui lit l'état **courant** à chaque chargement (cookie `__cp_hors_ligne` de localhost:8765 et 127.0.0.1:8765, posé par `setOffline`) ; plus d'empilement de scripts. Une page ouverte non mise à jour fait **échouer** `setOffline` (après une seule attente si elle était en pleine navigation, puis vérification), au lieu d'un `console.log`. Les événements `online` / `offline` envoyés **par WebKit lui-même** sont arrêtés ; seuls passent ceux du banc, un par changement d'état. Limite écrite : une page hors de ces deux origines (about:blank neuve) se lance « en ligne ».
+- **Nouvel autotest** `tests/webkit/autotest-en-ligne.mjs` (joué à chaque passage) : 3 fois hors ligne → en ligne → rechargement, sur deux pages : requêtes vraiment coupées puis rétablies, `navigator.onLine`, exactement un `offline` puis un `online`, état après rechargement ; plus une page ouverte pendant la coupure (chargement refusé, puis normal au retour) et le service worker bloqué (B6).
+- **Rouge sur l'ancien code** (`954480f`, journal gardé) : **6 échecs sur 6 tours** — à chaque coupure `{"online":0,"offline":2}`, au retour `{"online":1,"offline":3}` (deux pages). Même rouge avec mon premier essai (cookie seul) : c'est WebKit qui envoie ses propres événements. **Vert après** : 20 / 20.
+- Ce que ça change : dans l'ancien banc WebKit, l'appli voyait une coupure « en double » et une fausse coupure au retour. Les suites retenues donnent pourtant les mêmes résultats avant / après (§ passage complet ci-dessous) ; la suite Q, non retenue, montre 2 essais interrompus (point 5 en tête), qui **existaient déjà** sur l'ancien code (3 interruptions, même session : § passage complet).
+
+### B5. Codes de sortie et CI
+- **Changé** : `lancer.sh` écrit `attendues.txt` (autotests + suites demandées). Le rapport met **code 1** pour toute étape attendue non lancée, sans résultat, avec un résultat vide ou illisible, ou un code de sortie anormal (124 compris), **même si un échec connu est écrit** (l'ancienne règle « plantage » classable est supprimée). Seule exception, de construction : l'autotest d'isolation sort à 1 quand il a écrit un échec (dernière ligne de `tests/isolation/autotest.mjs`) ; 1 sans échec écrit, ou tout autre code, est une anomalie. CI : rapport absent, illisible, ou `code_sortie` ≠ 0 alors que le lanceur dit 0 → **failure** ; publication du contrôle impossible → avertissement et ligne dans le résumé du travail. Le travail « tests » (« batterie complète ») n'a **aucune ligne** changée (`git diff 954480f -- .github/workflows/tests.yml` : deux blocs, lignes 138 et 194, tous deux dans le travail `webkit`).
+- **Preuves** : suite attendue absente (résultat et code retirés) → ancien code 0, nouveau **code 1** ; résultat vide `[]` → ancien code 0 (« VERTE » !), nouveau **code 1** ; résultat illisible → code 1 (les deux) ; arrêt 124 avec résultat partiel contenant l'échec connu de M → ancien code 0, nouveau **code 1** ; `attendues.txt` absent → anomalie, code 1.
+- **CI, rouge WebKit volontaire** : commit `492f784` (signature de M faussée exprès, annulée par `31e7edc`) : sur **les deux événements**, « webkit (indicatif) » en **failure**, contrôle « rapport — webkit (indicatif) » publié en **failure** (« NOUVEAU ROUGE NON CLASSÉ (1) », M « signature différente », code 1), « batterie complète » **verte** (1 689 / 0 / 2 SKIP connus / 5), exécutions **success** (le travail WebKit ne bloque rien).
+
+### B6. Service worker et suite X
+- **Changé** (`lancer.sh`) : `CP_WEBKIT_SW` remis à **vide** pour toutes les étapes sauf l'autotest d'isolation ; `suiteX` (et toute suite non applicable ou inconnue) **refusée** avant tout lancement, code 2, avec la raison.
+- **Preuves** : `CP_WEBKIT_SW=allow` posé dans l'environnement du lanceur → l'autotest « en ligne » voit le service worker **bloqué** (« bloqué (aucun enregistrement rendu) », vert) ; le même autotest lancé sans la remise à vide → « enregistré », **rouge**. `CP_SUITES_WEBKIT="suiteB suiteX-mise-a-jour"` → « Suite(s) refusée(s) en WebKit : suiteX-mise-a-jour — mise à jour du service worker … », code 2, rien lancé.
+
+### B7. Export WebKit
+- **Changé** : `tests/env.mjs` ne lit `pw.webkit` que si `CP_NAVIGATEUR=webkit` (sinon `null`, jamais touché). Preuve : batterie Chromium identique (ci-dessous).
+
+### B8. Documentation
+- `tests/webkit/LISEZMOI.md` : non retenues **F, Q, AA** ; nouvelles règles (signature, détail entier, codes, X refusée, autotest « en ligne »).
+- Ce compte rendu, texte d'origine mis à jour : renvoi « § 10 » (point 4 en tête), CI du commit final `954480f` (§ 7 et § 8.3), notes du § 9 (CI annulée de `172d941` ; contrôle des secrets rejoué sur `954480f` : rien signalé), rouge du samedi reclassé mais lien avec la date non expliqué (§ 8.2).
+- Partout : **service worker bloqué dans les suites WebKit, autorisé seulement dans l'autotest d'isolation ; cache, mise à jour et hors ligne de la PWA : Chromium seulement** (aussi dans le rapport WebKit lui-même).
+- `docs/FILE-DES-MISSIONS.md` et `tests/LISEZMOI.md` : **non modifiés** (#24 les touche) ; lignes du § 12 toujours valables.
+
+### B9. Défaut du relevé bancaire (pour CORRECTIF-MENU)
+Rien de changé dans l'appli ici. Note pour CORRECTIF-MENU : **essayer d'abord `contain:paint` sur la seule liste « Facture »** (pas sur « Mode de règlement », contrairement au diff du § 4.1), mesurer de nouveau en WebKit, puis **vérifier sur iPhone la lisibilité de l'option choisie, le focus et la sélection** (ouverture de la liste, choix au doigt, retour). Seulement si le débordement reste, étendre à la seconde liste.
+
+### Passage complet de `lancer.sh` (même session)
+Copie propre de `6bded9c` (même code de tests que la tête finale), `unshare -n`, comparaison avec la batterie Chromium « après » (`CP_RAPPORT_CHROMIUM`) :
+
+| Passage | Horloge vue par les tests | Durée des étapes | Verdict du rapport | Réussis / échoués / SKIP / non bloquants | Code |
+|---|---|---:|---|---|---:|
+| par défaut | vraie date (21/12/2026) | 18 min | rouges déjà classés seulement (1 appli, 6 banc) | 1 358 / 10 / 0 / 5 | 0 |
+| `faketime '2026-12-19 10:00:00'` (samedi) | 19/12/2026 | 18 min | idem | 1 358 / 10 / 0 / 5 | 0 |
+| `faketime '2026-12-20 10:00:00'` (dimanche) | 20/12/2026 | 18 min | idem | 1 358 / 10 / 0 / 5 | 0 |
+| `faketime '2027-01-05 10:00:00'` | 05/01/2027 | 18 min | idem | 1 358 / 10 / 0 / 5 | 0 |
+
+- **Mêmes suites vertes qu'avant** (les 21 du § 3) **plus le nouvel autotest « en ligne »** (20 / 20) : 22 vertes dans les quatre passages ; **mêmes rouges classés** qu'avant, aux mêmes causes (autotest d'isolation, B, D, M : banc ; P : appli ; AE × 4, AB : banc), chacun **vert en Chromium**. Comparaison automatique des quatre `rapport-webkit.json` : listes des suites vertes et des échecs identiques.
+- **Seul écart avec le § 3 : + 20 réussis** (1 338 → 1 358), tous ceux du nouvel autotest. Aucun autre changement de nombre.
+- Le rouge « itinéraire » du premier samedi (§ 8.2) n'est **pas revenu** ce samedi-ci : toujours classé « banc » s'il revient (signature géocodage / itinéraire), **lien avec la date non expliqué : à surveiller**.
+- Passage de mesure avec Q en plus (suites retenues + `suiteQ-recette`, même session, avant le commit) : mêmes résultats pour les suites retenues ; Q 46 / 13 : 10 « Aucune erreur JavaScript » et l'avis classés « banc » par leur signature, **2 essais interrompus NON CLASSÉS** (« Devis ouvert pendant une mise à jour » : `Can't find variable: _curView` ; « Écritures pendant une synchro » : `Can't find variable: go`). Contre-épreuve : Q rejouée **sur l'ancien code** (`954480f`, même session) : 39 / 15, avec **3** essais interrompus (les deux mêmes, plus « Appareil resté ouvert, saisie en cours ») : ces interruptions **existaient déjà**, elles ne viennent pas des corrections (**certain** pour ces deux passages). Cause **probable** : l'appli se recharge pendant un `evaluate`, et le texte d'erreur de WebKit n'est pas reconnu par les reprises de `tests/banc-appareils.mjs` (même défaut que AA, § 5.2).
+
+### Batterie Chromium avant / après (même session)
+| | Commit | Verdict | Réussis | Échoués | SKIP | Non bloquants |
+|---|---|---|---:|---:|---:|---:|
+| Avant | `954480f` (copie à part) | COMPLET, RÉUSSI | 1 693 | 0 | 0 | 5 |
+| Après | `6bded9c` (copie à part, même code de tests que la tête finale) | COMPLET, RÉUSSI | 1 693 | 0 | 0 | 5 |
+
+Comparaison automatique des deux `rapport.json` : **39 étapes, aucune différence** (réussis / échoués / SKIP / non bloquants / autres). Les 5 non bloquants sont les « À TRANCHER » connus de Y. Les commits suivants ne changent rien au code des tests (`492f784` puis `31e7edc` : `classement.mjs` faussé puis rétabli, identique à `6bded9c`) ; le dernier ne touche que la documentation.
+
+### CI
+| Commit | Événement | « batterie complète » | « webkit (indicatif) » et contrôle « rapport — webkit (indicatif) » | Exécution |
+|---|---|---|---|---|
+| `6bded9c` (corrections) | push | succès, 1 689 / 0 / 2 SKIP connus / 5 | succès ; neutral : rouges déjà classés seulement (1 appli, 6 banc), code 0 — 1 354 / 10 / 2 / 5 | succès |
+| `6bded9c` | demande de fusion | succès, 1 689 / 0 / 2 / 5 | **failure** : suite O non classée (instabilité connue, `{"decl":"2027-11-12","envoi":"2027-11-12"}`), code 1 — le classement a fait ce qu'il doit | succès |
+| `492f784` (rouge volontaire) | push | succès, 1 689 / 0 / 2 / 5 | **failure**, contrôle publié en **failure** : M non classé, code 1 | succès |
+| `492f784` (rouge volontaire) | demande de fusion | succès, 1 689 / 0 / 2 / 5 | **failure** (même cause) | succès |
+| tête finale (`31e7edc` + ce compte rendu) | push / demande de fusion | voir le message final | voir le message final | voir le message final |
+
+Les 2 SKIP de la CI sont les contrôles « couche noyau » de l'autotest d'isolation (pas d'`unshare` sur le runner), connus. En CI, l'autotest « en ligne » est joué sans espace isolé : il vérifie alors `setOffline` de Playwright seul (vert, 20 / 20).
+
+### `git diff --stat 954480f` (tête finale)
+```
+ .github/workflows/tests.yml        |  12 ++-
+ docs/OUTILLAGE-8-COMPTE-RENDU.md   | 159 +++++++++++++++++++++++++++++++++++--
+ tests/env.mjs                      |  38 +++++++--
+ tests/isolation/autotest.mjs       |   9 ++-
+ tests/lib.mjs                      |  12 ++-
+ tests/suiteAE-p3-fusion.mjs        |   8 +-
+ tests/suiteB.mjs                   |   3 +-
+ tests/suiteD-memoire.mjs           |   5 +-
+ tests/webkit/LISEZMOI.md           |  23 ++++--
+ tests/webkit/autotest-en-ligne.mjs |  58 ++++++++++++++
+ tests/webkit/classement.mjs        |  63 +++++++++------
+ tests/webkit/lancer.sh             |  38 +++++++--
+ tests/webkit/rapport.mjs           | 117 +++++++++++++++++++++------
+ 13 files changed, 458 insertions(+), 87 deletions(-)
+```
+Aucun fichier de l’appli (`index.html`, `sw.js`, `signer.html`, `next-*.js`, `*.css`, `vendor/`, `supabase/`), aucun golden. Fichiers de #24 / #31 non touchés.
+
+Par point : B1 `tests/webkit/classement.mjs`, `tests/suiteB.mjs`, `tests/suiteD-memoire.mjs` ; B2 `tests/webkit/rapport.mjs`, `tests/lib.mjs`, `tests/suiteAE-p3-fusion.mjs`, `tests/webkit/lancer.sh` ; B3 `tests/isolation/autotest.mjs`, `tests/webkit/rapport.mjs`, `tests/webkit/classement.mjs` ; B4 `tests/env.mjs`, `tests/webkit/autotest-en-ligne.mjs` ; B5 `tests/webkit/rapport.mjs`, `tests/webkit/lancer.sh`, `.github/workflows/tests.yml` (travail `webkit` seulement) ; B6 `tests/webkit/lancer.sh`, `tests/webkit/autotest-en-ligne.mjs` ; B7 `tests/env.mjs` ; B8 `tests/webkit/LISEZMOI.md`, ce compte rendu ; B9 ce compte rendu.
+
+### Ce qui n'a pas pu être vérifié
+- Toujours **aucun vrai iPhone** ni vrai Safari.
+- Les messages console de `tests/banc-appareils.mjs` restent coupés à 200 caractères (fichier de #24) : non jugés s'ils atteignent 200 (règle prudente, jamais classés à tort).
+- Q : cause des essais interrompus probable, non prouvée (rechargement pendant un `evaluate`, texte de WebKit non reconnu par `tests/banc-appareils.mjs`, comme AA) ; ils existaient déjà avant ces corrections.
+- O : cause de l'instabilité toujours non établie (2 fois, toutes deux en CI sur l'événement « demande de fusion », même valeur).
+- Le résultat CI de la tête finale ne peut pas être écrit dans son propre commit : il est dans le message final.
+- Outil Projects absent.
