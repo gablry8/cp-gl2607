@@ -9,7 +9,7 @@
 2. **Menu ☰ sur iPhone** : corrigé. « Synchroniser » et « Déconnexion » sont visibles sans glisser (vu en simulation, pas sur un vrai iPhone).
 3. **Panne visible** : bandeau rouge ou orange dans la barre du haut, sur téléphone et PC. Un toucher explique quoi faire.
 4. **À savoir** : sur téléphone, la barre du haut défile avec la page (c'était déjà le cas). Le bandeau se voit en haut de chaque écran, pas au milieu d'une longue liste. Dis si tu veux qu'il reste collé en haut (§ 2.5).
-5. **Relevé bancaire sur Safari** : correction en place, **mesure en attente** : seule la CI peut mesurer Safari (WebKit). Ne fusionne pas avant ce résultat (§ 3).
+5. **Relevé bancaire sur Safari** : corrigé. Mesuré par la CI avec WebKit, le moteur de Safari : 1 px de débordement au plus, contre 50 avant (§ 3).
 6. **Suite O** : la cause du rouge en CI est trouvée et corrigée, dans le test seulement.
 7. **À décider** : le test de la connexion (suite AH) échoue parfois, sur `main` aussi. Ce n'est pas un défaut de l'appli. Correction d'une ligne proposée, non appliquée (§ 6).
 8. **Essai iPhone de 5 minutes** : § 7, après la fusion.
@@ -62,7 +62,8 @@ La barre du haut défile avec la page sur téléphone : comportement d'avant, no
 ## 3. Lot 3 — relevé bancaire sur Safari (commit `9a45f92`)
 - **Correction** : `contain:paint` sur la seule liste « Facture » (`next-banque.js`). La liste « Mode de règlement » n'est pas touchée.
 - WebKit est absent de la machine de travail : seule la CI mesure. Avant : débordement de 50 px.
-- **Mesure de la CI après la correction : en attente** au moment d'écrire. La tolérance « 2 à 60 px » est déjà retirée : si le débordement reste, le rapport WebKit le montrera en échec.
+- **Après (certain)** : suite P 138 / 0 en WebKit, sans tolérance, travaux WebKit réussis sur les deux événements. Le contrôle exige **0 ou 1 px**.
+- La valeur exacte (0 ou 1) n'a pas été lue : elle est dans l'artefact de la CI, que le réseau de la session bloque. La tolérance « 2 à 60 px » est retirée ; l'essai sur « Mode de règlement » n'a pas été nécessaire.
 
 ## 4. Lot 4 — suite O (commit `36c550f`, test seulement)
 Le téléphone relisait le serveur alors que son envoi précédent n'était pas fini. Le test attend maintenant la fin de cet envoi (10 s, sinon échec).
@@ -79,7 +80,7 @@ Même résultat à 400 ms avec l'appli de `main` : c'est bien le test. **À savo
 - **Batterie complète locale**, 42 étapes en quatre lots parallèles : **1 879 réussis, 1 échec, 0 non exécuté**. L'échec est AH24 (suite AH), une course du test qui existe aussi sur `main` (§ 6) ; la suite AH rejouée ensuite trois fois sur la branche : 101 / 0 à chaque fois.
 - **Golden W, Y et Z** : identiques à `main` (aucun fichier de `tests/golden` modifié). Les 5 « À TRANCHER » de la suite Y sont ceux d'avant.
 - **Dates simulées** (samedi 26/12/2026, dimanche 27/12/2026, 05/01/2027) sur les suites touchées A, AI, O et P : 28, 72, 78 et 138 réussis, 0 échec, aux trois dates.
-- **CI** : en cours au moment d'écrire (commit `36c550f`, deux événements).
+- **CI** : **verte sur les deux événements, première tentative** (commit `d113765`, runs 288 et 289). Rapport : 1 876 réussis, 0 échec, 2 non exécutés connus, 5 « À TRANCHER » connus. WebKit : 1 441 réussis, 9 échecs tous déjà classés « banc », 0 côté appli. Le commit suivant ne change que des documents.
 - `sw.js` : `const C=` 1140 → 1141, une seule fois. `VERSION` et `NX_VERSION` inchangés. CSP inchangée. Rien dans `supabase/`.
 
 ## 6. Trouvé en chemin, non corrigé (hors des quatre lots)
