@@ -95,9 +95,10 @@ const nat=`(function(){ const LS=window.localStorage; const g=Storage.prototype.
   await p.evaluate(()=>{ const big=[]; for(let i=0;i<2500;i++) big.push({id:'z'+i,v:2,lots:[],num:'DV-Z-'+i,cNom:'Z'+i,notes:'x'.repeat(2400),statut:'brouillon'}); localStorage.setItem('cp2_devis',JSON.stringify(big)); });
   await p.evaluate(()=>nxStore.flush());
   const only=await p.evaluate(()=>{ const ks=JSON.parse(window.__native.get.call(localStorage,'__nxks')||'{}'); return ks.cp2_devis; });
-  await p.addInitScript(()=>{ const o=indexedDB.open.bind(indexedDB); indexedDB.open=function(){ return {set onsuccess(f){},set onerror(f){},set onupgradeneeded(f){},set onblocked(f){}}; }; });
+  await p.addInitScript(()=>{ const o=indexedDB.open.bind(indexedDB); indexedDB.open=function(){ return {set onsuccess(f){},set onerror(f){},set onupgradeneeded(f){},set onblocked(f){}}; }; window.__cpImitD7=Object.prototype.hasOwnProperty.call(indexedDB,'open'); });
   await p.reload(); await p.waitForTimeout(9000);
-  const r=await p.evaluate(()=>({mode:window.nxStore&&nxStore.mode,block:/ne répond pas/.test(document.body.innerText),app:typeof DEVIS!=='undefined'}));
+  // OUTILLAGE-8 (relecture du 20/12) : imitation posée / encore présente dans le détail (classement WebKit : imitation disparue, exactement)
+  const r=await p.evaluate(()=>({mode:window.nxStore&&nxStore.mode,block:/ne répond pas/.test(document.body.innerText),app:typeof DEVIS!=='undefined',imitationPosee:window.__cpImitD7===true,imitationPresente:Object.prototype.hasOwnProperty.call(indexedDB,'open')}));
   rec('Secours','Données seulement dans la base + base muette → écran « rouvre », appli non lancée',r.block&&!r.app,JSON.stringify(r)+' ks='+JSON.stringify(only));
   await b.close();
 }

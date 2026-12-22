@@ -2,7 +2,7 @@
 // (recherche et filtres sur tous les documents, affichage par 200).
 import fs from 'fs';
 import {page,rec,RES,closeBrowser,REF} from './lib.mjs';
-import { ecrireResultats, RACINE } from './env.mjs';
+import { ecrireResultats, RACINE, NAVIGATEUR } from './env.mjs';
 const G='Point de départ', C='Presse-papiers', R='Registre';
 
 /* M0. Le code ne contient plus d'adresse de départ par défaut */
@@ -59,7 +59,10 @@ const POINT=()=>JSON.parse(localStorage.getItem('cpnext_home')||'null');
 
 /* M5. Presse-papiers : « Copié » seulement si la copie a réussi ; aucun refus non intercepté */
 { const {p,ctx,errs}=await page({mobile:false});
-  await ctx.grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://localhost:8765'});
+  /* OUTILLAGE-8 (20/12/2026) : le WebKit de Playwright refuse ces permissions (« Unknown permission ») ; en WebKit seulement, le refus est
+     noté et la suite continue (contrôle de copie autorisée classé « banc » dans tests/webkit/classement.mjs). En Chromium, rien ne change. */
+  try{ await ctx.grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://localhost:8765'}); }
+  catch(e){ if(NAVIGATEUR!=='webkit') throw e; console.log('WebKit : permissions du presse-papiers refusées par Playwright — '+String(e.message).split('\n')[0]); }
   const ok=await p.evaluate(async()=>{ const r=await cpCopier('texte ClimPilot'); let lu=''; try{ lu=await navigator.clipboard.readText(); }catch(e){ lu='?'; } return {r,lu}; });
   rec(C,'Copie autorisée : réussite annoncée et texte réellement copié',ok.r===true&&ok.lu==='texte ClimPilot',JSON.stringify(ok));
   const ui=await p.evaluate(async()=>{ const t=document.createElement('textarea'); t.id='nxfoBody'; t.value='demande de prix'; document.body.appendChild(t);

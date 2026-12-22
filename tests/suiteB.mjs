@@ -140,7 +140,8 @@ const clean=e=>[...new Set(e)].slice(0,6).join(' | ');
   await ctx.close();
   const g=await page({mobile:true,init:()=>{ try{ navigator.storage.estimate=()=>Promise.resolve({usage:950,quota:1000}); }catch(e){} }});
   await g.p.waitForTimeout(2500);
-  const gb=await g.p.evaluate(()=>({b:(document.getElementById('nxmStore')||{}).textContent||'',mode:nxStore.mode}));
+  // OUTILLAGE-8 (relecture du 20/12) : « storage » dans le détail, pour que le classement WebKit reconnaisse exactement navigator.storage absent
+  const gb=await g.p.evaluate(()=>({b:(document.getElementById('nxmStore')||{}).textContent||'',mode:nxStore.mode,storage:typeof navigator.storage}));
   rec('Stockage plein','Mémoire presque pleine → prévenu au démarrage',/remplie à 95/.test(gb.b),JSON.stringify(gb));
   await g.ctx.close();
 }

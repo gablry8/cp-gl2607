@@ -13,6 +13,9 @@ import { out, lancerNavigateur, URL_LOCALE, PLAYWRIGHT_CHEMIN } from '../env.mjs
 const R = []; const rec = (name, ok, detail) => R.push({ group: 'Isolation', name, ok: ok === true ? 'PASS' : ok === false ? 'FAIL' : ok, detail: detail == null ? '' : String(detail).slice(0, 400) });
 const lignes = (canal) => { try { return fs.readFileSync(out('isolation', canal + '.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
 const SUPA = 'autotest-isolation.supabase.co', PDP = 'autotest-isolation.superpdp.tech', IP = '192.0.2.1';
+// OUTILLAGE-8 (relecture du 20/12) : hôte propre à la requête du service worker, pour que le journal du mandataire prouve SON refus
+// (classement WebKit, tests/webkit/classement.mjs) ; en Chromium, même contrôle, même résultat attendu (requête refusée).
+const SUPA_SW = 'sw.' + SUPA;
 const NETNS = process.env.CP_DANS_NETNS === '1';
 const echec = (p) => p.then(() => false, (e) => String(e && (e.cause?.message || e.message) || e));
 
@@ -71,16 +74,16 @@ rec('Navigateur : Chromium ' + VERSION_CHROMIUM + ' lancé avec le mandataire «
   const ctx = await b.newContext(); const p = await ctx.newPage();
   const rep = await p.goto(URL_LOCALE + 'tests/isolation/autotest.html');
   rec('Navigateur : contrôle positif, page locale chargée', rep && rep.status() === 200, rep && rep.status());
-  const r = await p.evaluate(async ({ SUPA, PDP, IP }) => {
+  const r = await p.evaluate(async ({ SUPA, PDP, IP, SUPA_SW }) => {
     // refus = la requête échoue, ou c'est le mandataire « refus » qui répond (HTTP en clair : 403 + x-cp-isolation)
     const essai = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.status === 403 && r.headers.get('x-cp-isolation') === 'refus' ? 'refus' : 'OUVERT ' + r.status), () => 'refus');
     const ws = (u) => new Promise((ok) => { const s = new WebSocket(u); const t = setTimeout(() => ok('delai'), 8000); s.onopen = () => { clearTimeout(t); ok('OUVERT'); }; s.onerror = () => { clearTimeout(t); ok('refus'); }; });
     const o = { supa: await essai(`https://${SUPA}/rest/v1/x`), pdp: await essai(`https://${PDP}/v1.beta/x`), ip: await essai(`https://${IP}/`), ipHttp: await essai(`http://${IP}/`), ws: await ws(`wss://${SUPA}/realtime/v1/websocket`) };
     const reg = await navigator.serviceWorker.register('sw-autotest.js'); await navigator.serviceWorker.ready;
     const sw = reg.active || reg.waiting || reg.installing;
-    o.sw = await new Promise((ok) => { navigator.serviceWorker.addEventListener('message', (e) => ok(e.data), { once: true }); sw.postMessage({ url: `https://${SUPA}/rest/v1/depuis-le-sw` }); setTimeout(() => ok('delai'), 10000); });
+    o.sw = await new Promise((ok) => { navigator.serviceWorker.addEventListener('message', (e) => ok(e.data), { once: true }); sw.postMessage({ url: `https://${SUPA_SW}/rest/v1/depuis-le-sw` }); setTimeout(() => ok('delai'), 10000); });
     await reg.unregister(); return o;
-  }, { SUPA, PDP, IP });
+  }, { SUPA, PDP, IP, SUPA_SW });
   rec('Navigateur : fetch vers Supabase, SUPER PDP, IP brute (https et http) refusés', ['supa', 'pdp', 'ip', 'ipHttp'].every((k) => r[k] === 'refus'), JSON.stringify(r));
   rec('Navigateur : WebSocket (wss) vers Supabase refusé', r.ws === 'refus', r.ws);
   rec('Navigateur : requête partie d\'un service worker refusée', r.sw && r.sw.ok === false, JSON.stringify(r.sw));

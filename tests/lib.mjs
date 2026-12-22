@@ -1,5 +1,9 @@
 // Batterie de tests ClimPilot — Playwright (Chromium), serveur local :8765
-import { devices, lancerNavigateur, URL_LOCALE } from './env.mjs';
+// OUTILLAGE-8 (20/12/2026) : avec CP_NAVIGATEUR=webkit (tests/webkit/lancer.sh seulement, INDICATIF), les mêmes pages s'ouvrent dans le
+// WebKit de Playwright, avec le même profil « iPhone 13 » (page() ci-dessous) ; sans la variable, rien ne change.
+import fs from 'fs'; import path from 'path';
+import { devices, lancerNavigateur, URL_LOCALE, NAVIGATEUR } from './env.mjs';
+export { NAVIGATEUR };
 import { HORLOGE } from './golden/cas-calculs.mjs';
 export const RES=[];
 /* P0-suite (R12, 24/10/2026) — DATE DE RÉFÉRENCE FIGÉE de la batterie : la même que celle des suites golden (mardi 20/10/2026 10:00, Paris).
@@ -10,7 +14,9 @@ export const REF={horloge:HORLOGE,jour:HORLOGE.slice(0,10),an:HORLOGE.slice(0,4)
 /* 20/10/2026 : supabase-js et Chart.js sont embarqués (vendor/) et mis en cache par le service worker.
    Les routes de page ne voient pas ce que le service worker sert : on remplace donc ces fichiers au niveau du
    CONTEXTE (avec PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1, posé par run-all.sh), pour que les tests restent
-   « sans cloud » comme avant, même au 2e chargement. */
+   « sans cloud » comme avant, même au 2e chargement.
+   OUTILLAGE-8 : en WebKit, cette variable est sans effet et le service worker est bloqué (tests/env.mjs) : chaque chargement passe donc
+   par le réseau de la page, que ces routes de contexte voient ; elles restent « sans cloud » sans service worker. */
 export async function sansBibliothequesCloud(ctx){
   await ctx.route(/\/vendor\/supabase-js-/, r=>r.fulfill({status:200,contentType:'application/javascript',body:'/* supabase-js désactivé pendant les tests */'}));
   await ctx.route(/\/vendor\/chart-/, r=>r.fulfill({status:200,contentType:'application/javascript',body:'window.Chart=function(){return{destroy(){},update(){}}};'}));
@@ -25,7 +31,14 @@ export async function cspPourLesTests(ctx){
     const h=(await res.text()).replace(CSP_TESTS[0],CSP_TESTS[1]);
     return r.fulfill({response:res,body:h,headers:{...res.headers(),'content-type':'text/html; charset=utf-8'}}); });
 }
-export function rec(group,name,ok,detail){ RES.push({group,name,ok:ok===true?'PASS':ok===false?'FAIL':ok,detail:detail==null?'':String(detail).slice(0,400)}); }
+/* OUTILLAGE-8 (relecture du 20/12) : avec CP_NAVIGATEUR=webkit ET CP_DETAILS_COMPLETS (dossier posé par tests/webkit/lancer.sh), le détail
+   ENTIER de chaque contrôle non réussi est aussi écrit dans <dossier>/<suite>.jsonl (rang dans RES, nom, détail non coupé), pour que le
+   classement WebKit (tests/webkit/rapport.mjs) ne juge jamais un détail coupé à 400 caractères. Fichier à part : jamais dans un rapport.
+   Sans ces deux variables (batterie Chromium), rien ne change. */
+const DETAILS_COMPLETS=NAVIGATEUR==='webkit'&&process.env.CP_DETAILS_COMPLETS?process.env.CP_DETAILS_COMPLETS:null;
+const SUITE_REC=path.basename(process.argv[1]||'inconnu');
+export function rec(group,name,ok,detail){ RES.push({group,name,ok:ok===true?'PASS':ok===false?'FAIL':ok,detail:detail==null?'':String(detail).slice(0,400)});
+  if(DETAILS_COMPLETS&&ok!==true){ fs.mkdirSync(DETAILS_COMPLETS,{recursive:true}); fs.appendFileSync(path.join(DETAILS_COMPLETS,SUITE_REC+'.jsonl'),JSON.stringify({i:RES.length-1,group,name,detail:detail==null?'':String(detail)})+'\n'); } }
 let browser=null;
 export async function getBrowser(){ if(!browser) browser=await lancerNavigateur(); return browser; }
 export async function closeBrowser(){ if(browser) await browser.close(); browser=null; }
@@ -37,7 +50,7 @@ export async function page(opts={}){
   const p=await ctx.newPage();
   const errs=[];
   p.on('pageerror',e=>errs.push('PAGEERR '+e.message));
-  p.on('console',m=>{ if(m.type()==='error' && !/Failed to load resource|ERR_|net::|Not allowed to launch|integrity/.test(m.text())) errs.push('CONSOLE '+m.text().slice(0,200)); });
+  p.on('console',m=>{ if(m.type()==='error' && !/Failed to load resource|ERR_|net::|Not allowed to launch|integrity/.test(m.text())) errs.push('CONSOLE '+(DETAILS_COMPLETS?m.text():m.text().slice(0,200))); }); // OUTILLAGE-8 : texte entier en WebKit (détails complets) seulement
   p.on('dialog',d=>d.dismiss().catch(()=>{}));
   await p.route(/supabase/, r=>r.abort());
   await p.route(/cdn\.jsdelivr\.net\/npm\/chart|\/vendor\/chart-/, r=>r.fulfill({status:200,contentType:'application/javascript',body:'window.Chart=function(){return{destroy(){},update(){}}};'}));
