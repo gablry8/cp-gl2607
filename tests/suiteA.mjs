@@ -105,7 +105,7 @@ for(const mobile of [true,false]){
      être réécrit (remplacements > 0, plus aucun vh / lvh dans ses règles .side servies).
    - Toucher : seulement si le centre est dans l'écran ET que elementFromPoint y donne le lien ; attente de l'appel 2 s au plus, puis on vérifie qu'il
      n'y a toujours qu'un appel 500 ms plus tard. Défilement (window.scrollY, document.body.scrollTop) noté pour information. */
-const GRANDE_H=750, A6_DEFAUT_CONNU=true;
+const GRANDE_H=750, A6_DEFAUT_CONNU=false; /* CORRECTIF-PANNE (22/12/2026) : height:100dvh posé dans next-theme.css, A6 entièrement bloquant */
 const A6_VH=/(\d+(?:\.\d+)?)l?vh\b/g, A6_VH1=/\d+(?:\.\d+)?l?vh\b/, A6_SIDE=/(?:^|[{};])\s*\.side\s*\{[^}]*\}/gm;
 for(const cas of [
   {G:'Menu ☰ iPhone 14 (Safari, barres affichées)',ctx:{...devices['iPhone 14']},grandeH:GRANDE_H,defautConnu:A6_DEFAUT_CONNU},
@@ -138,7 +138,9 @@ for(const cas of [
     const side=document.querySelector('.side'), pied=side&&side.querySelector('.foot'), liens=pied?[...pied.querySelectorAll('a')]:[];
     const R=e=>{ const x=e.getBoundingClientRect(); return {haut:Math.round(x.top),bas:Math.round(x.bottom),g:Math.round(x.left),d:Math.round(x.right),cx:Math.round(x.left+x.width/2),cy:Math.round(x.top+x.height/2),l:Math.round(x.width),h:Math.round(x.height)}; };
     const vu=e=>{ if(!e) return {absent:true}; const r=R(e), sous=document.elementFromPoint(r.cx,r.cy);
-      return {...r,dedans:r.l>0&&r.h>0&&r.haut>=0&&r.g>=0&&r.bas<=innerHeight&&r.d<=innerWidth,centreDansEcran:r.cx>=0&&r.cx<innerWidth&&r.cy>=0&&r.cy<innerHeight,
+      /* CORRECTIF-PANNE (22/12/2026) : un lien invisible, transparent ou désactivé n'est jamais « visible et cliquable », ni le défaut connu */
+      const visible=e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&getComputedStyle(e).pointerEvents!=='none';
+      return {...r,visible,dedans:visible&&r.l>0&&r.h>0&&r.haut>=0&&r.g>=0&&r.bas<=innerHeight&&r.d<=innerWidth,centreDansEcran:r.cx>=0&&r.cx<innerWidth&&r.cy>=0&&r.cy<innerHeight,
         cliquable:!!sous&&(sous===e||e.contains(sous)),rien:!sous,
         sous:sous?(sous===e||e.contains(sous)?'le lien':sous.tagName+(sous.id?'#'+sous.id:'')+'.'+String(sous.className).slice(0,30)):'rien (hors de l\'écran)'}; };
     return {ecran:innerWidth+'×'+innerHeight,W:innerWidth,H:innerHeight,menu:side?R(side):null,defilementMenu:side?side.scrollTop:null,pied:pied?R(pied):null,
@@ -158,7 +160,7 @@ for(const cas of [
   }
   /* défaut connu (décision de Gab du 13/12, précisée le 20/12) : « À TRANCHER » seulement si le seul problème est d'être sous le bas de l'écran visible */
   const W=m.W, H=m.H;
-  const seulementSousLeBas=e=>!!e&&!e.absent&&e.l>0&&e.h>0&&e.haut>=0&&e.g>=0&&e.d<=W&&e.bas>H&&(e.centreDansEcran?e.cliquable===true:e.rien===true);
+  const seulementSousLeBas=e=>!!e&&!e.absent&&e.visible!==false&&e.l>0&&e.h>0&&e.haut>=0&&e.g>=0&&e.d<=W&&e.bas>H&&(e.centreDansEcran?e.cliquable===true:e.rien===true);
   const verdict=(nom,ok,connu,detail)=>{ const st=ok===true?true:cas.defautConnu&&connu===true?'À TRANCHER':false;
     rec(G,st==='À TRANCHER'?nom+' — DÉFAUT CONNU (OUTILLAGE-7) : correction proposée, pas encore appliquée':nom,st,(st===false&&cas.defautConnu?'HORS DU DÉFAUT CONNU (bloquant) : ':'')+detail); };
   const pd=m.pied;
