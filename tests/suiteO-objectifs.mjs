@@ -329,6 +329,10 @@ async function preparer(opts){
   /* 1.12 (14/10 au soir) : après une fusion, l'appli range le résultat, se recharge, et l'envoie au redémarrage (pullState
      de la connexion). Ici le rechargement est seulement compté (cpTestReload) : le redémarrage est rejoué à la main. */
   await B.p.evaluate(async c=>{ await pullState(); eval(c); },calme);
+  /* CORRECTIF-PANNE (22/12/2026) : ce pullState lance un envoi sans l'attendre ; si le téléphone relit le serveur (étape 4) avant la fin de cet envoi,
+     l'appli ignore la relecture (_cpPulling) ou repart en envoi : rouge vu 3 fois en CI. On attend donc que le téléphone ait fini (10 s, sinon échec). */
+  const fini=await B.p.waitForFunction(()=>!_cpPushing&&!_cpPulling&&!localStorage.getItem('cp2_dirty'),null,{timeout:10000}).then(()=>'',e=>String(e&&e.message||e).split('\n')[0]);
+  if(fini) rec(G,'Synchro réelle : le téléphone finit son envoi en moins de 10 s',false,fini);
   await A.p.evaluate(async c=>{ await pullState(); eval(c); },calme);
   const lire=X=>X.p.evaluate(()=>{ const o=nxobjEtat(); return {decl:o.decl['2027-T3']||'',envoi:o.envois['2027-10']||''}; });
   const a1=await lire(A), b1=await lire(B);
