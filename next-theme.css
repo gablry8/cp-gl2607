@@ -204,3 +204,9 @@ input:focus,select:focus,textarea:focus{border-color:#4d82ff!important;box-shado
 .nx-check{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid #e0e7f1;border-radius:10px;padding:9px 11px}
 .nx-check input[type=checkbox]{width:18px;height:18px;margin:0}
 @media(max-width:1100px){.nx-quote-layout{grid-template-columns:1fr}.nx-quote-assist{position:static}}
+/* CORRECTIF-PANNE (22/12/2026) : bandeau de panne dans la barre du haut, sur sa propre ligne (index.html, cpPanneAfficher) */
+.topbar>.cp-panne-ligne{grid-column:1/-1;order:9;min-width:0}
+#cpPanne{display:block;width:100%;min-height:36px;border:0;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;line-height:1.3;text-align:left;white-space:normal;color:#fff;cursor:pointer}
+#cpPanne::after{content:" ›"}#cpPanne.rouge{background:#b42318}#cpPanne.orange{background:#9a4a00}
+#mPanne p,#mPanne li{font-size:14px;line-height:1.5}#mPanne p{margin:0 0 10px}#mPanne ol{margin:0 0 12px;padding-left:20px}#mPanne li{margin-bottom:6px}#cpPanneMsg{margin-top:12px!important;font-weight:700}
+.cp-non-envoye .nxj-bye{display:none}

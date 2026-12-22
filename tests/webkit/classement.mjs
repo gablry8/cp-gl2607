@@ -22,7 +22,7 @@ export const NON_RETENUES = {
 export const RETENUES = ['suiteA', 'suiteB', 'suiteC', 'suiteD-memoire', 'suiteE-avoirs', 'suiteG-virgule', 'suiteH-superpdp', 'suiteI-emission',
   'suiteJ-particuliers', 'suiteK-fiscal', 'suiteL-documents', 'suiteM-adresse-copie', 'suiteN-passage-reel', 'suiteO-objectifs', 'suiteP-ameliorations',
   'suiteR-fiabilite', 'suiteS-planning', 'suiteT-terrain', 'suiteU-fusion', 'suiteV-numerotation', 'suiteW-enveloppes', 'suiteY-golden-docs', 'suiteZ-golden',
-  'suiteAC-articles-absents', 'suiteAD-af1-pertes', 'suiteAE-p3-fusion', 'suiteAB-securite'];
+  'suiteAC-articles-absents', 'suiteAD-af1-pertes', 'suiteAE-p3-fusion', 'suiteAB-securite', 'suiteAI-panne'];
 
 /* message de WebKit (« Fetch API cannot load https://data.geopf.fr/… due to access control checks. ») pour une requête de géocodage ou
    d'itinéraire coupée par le banc (route abort de tests/lib.mjs et tests/banc-appareils.mjs) : la promesse est rattrapée par l'appli
