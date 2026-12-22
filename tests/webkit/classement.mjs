@@ -43,9 +43,6 @@ export const CONNUS = [
     raison: "l'imitation du test (propriété open posée sur l'objet indexedDB) est posée puis disparaît en WebKit avant que l'appli ouvre la base (détail : imitationPosee vrai, imitationPresente faux ; la vraie base répond)" },
   { suite: 'suiteM-adresse-copie', nom: /^Copie autorisée : réussite annoncée et texte réellement copié$/, detail: /^\{"r":true,"lu":"\?"\}$/, cause: 'banc',
     raison: "le WebKit de Playwright refuse les permissions clipboard-read/clipboard-write : le test ne peut pas relire le presse-papiers (lu = « ? ») ; l'appli annonce bien la copie (r = true)" },
-  { suite: 'suiteP-ameliorations', nom: /^Téléphone : fenêtre du relevé bancaire sans débordement, bouton de validation visible$/, cause: 'appli',
-    detail: (t) => { let o; try { o = JSON.parse(t); } catch (_) { return false; } return !!o && Object.keys(o).join() === 'd,bouton' && Number.isInteger(o.d) && o.d > 1 && o.d <= 60 && o.bouton === true; },
-    raison: "la liste « facture à rapprocher » (option longue) fait déborder la fenêtre en WebKit (mesuré : 50 px), pas en Chromium ; classé seulement pour un débordement de 2 à 60 px AVEC le bouton de validation visible ; corrigé en sonde par contain:paint sur cette liste (diff proposé, non appliqué)" },
   { suite: 'suiteAB-securite', nom: /^Aucune erreur JavaScript pendant la lecture de plaque$/, parties: true, plafondParties: 6, cause: 'banc',
     /* message ENTIER tel que WebKit l'écrit (mesuré le 20/12 : 1 134 caractères ; WebKit raccourcit lui-même l'adresse data: au milieu par « ... ») */
     detail: /^CONSOLE Refused to connect to data:application\/octet-stream;base64,[A-Za-z0-9+/=]+(\.\.\.[A-Za-z0-9+/=]+)? because it does not appear in the connect-src directive of the Content Security Policy\.$/,
