@@ -30,9 +30,9 @@ const serveur = (o = {}) => ({ mode: 'ok', latence: 0, refus: [], ligne: { data:
 /* o : ecran, S (serveur), dernier (déjà sur l'appareil), sansSession, neuf (appareil sans aucune donnée), t (heure d'ouverture), sante, cles (autres clés locales) */
 async function ouvrir(o = {}) {
   const b = await getBrowser(), S = o.S || serveur({ dernier: o.dernier });
-  const ctx = await b.newContext({ ...(o.ecran || PC), locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block', acceptDownloads: true });
+  const ctx = await b.newContext({ ...(o.ecran || PC), locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block', acceptDownloads: true, ...(o.garde ? { storageState: o.garde } : {}) });
   await ctx.route(/\/vendor\/chart-/, (x) => x.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.Chart=function(){return{destroy(){},update(){}}};' }));
-  const A = { S, ctx, errs: [], coupe: false };
+  const A = { S, ctx, errs: o.errs || [], coupe: false };
   await ctx.route(/supabase\.co/, async (x) => {
     const u = new URL(x.request().url()), mode = A.coupe ? 'coupe' : S.mode; S.vus.push(mode + ' ' + (u.pathname + u.search).slice(0, 90));
     const json = (status, corps, h) => x.fulfill({ status, contentType: 'application/json', headers: { ...entetes, ...h }, body: JSON.stringify(corps) }).catch((e) => console.log('INFO  réponse non livrée : ' + e.message.split('\n')[0]));
@@ -62,18 +62,17 @@ async function ouvrir(o = {}) {
     const noter = () => { const c = document.getElementById('nxaCarteExport'), vu = !!(c && c.getClientRects().length), L = JSON.parse(sessionStorage.getItem('__cartes') || '[]'); if ((L[L.length - 1] || false) !== vu) { L.push(vu); sessionStorage.setItem('__cartes', JSON.stringify(L)); } };
     new MutationObserver(noter).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
   }, cles);
-  A.rouvrir = async (t) => {
-    const encore = !!A.p; if (encore) await A.p.close();
-    const p = A.p = await ctx.newPage();
-    if (encore) await p.goto(URL_LOCALE + 'manifest.json'); // WebKit : sur une page encore vide, l'horloge posée à la 1re ouverture n'existe pas toujours, et clock.install échoue
-    p.on('pageerror', (e) => A.errs.push('PAGEERR ' + e.message));
-    p.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) A.errs.push('CSP ' + m.text().slice(0, 160)); });
-    p.on('dialog', (d) => d.accept().catch((e) => A.errs.push('DIALOG ' + e.message)));
-    await p.clock.install({ time: new Date(t) });
-    await p.goto(URL_LOCALE + 'index.html');
-    await p.waitForFunction(() => window.nxStore && nxStore.ready, null, { timeout: 15000 });
-  };
-  await A.rouvrir(o.t || H);
+  const p = A.p = await ctx.newPage();
+  p.on('pageerror', (e) => A.errs.push('PAGEERR ' + e.message));
+  p.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) A.errs.push('CSP ' + m.text().slice(0, 160)); });
+  p.on('dialog', (d) => d.accept().catch((e) => A.errs.push('DIALOG ' + e.message)));
+  await p.clock.install({ time: new Date(o.t || H) });
+  await p.goto(URL_LOCALE + 'index.html');
+  await p.waitForFunction(() => window.nxStore && nxStore.ready, null, { timeout: 15000 });
+  /* appli fermée puis rouverte à une autre heure : NOUVEAU contexte qui reprend tout ce que l'appareil a gardé (localStorage et IndexedDB). Poser une 2e fois l'horloge
+     dans le même contexte n'est pas fiable sous WebKit (vu en CI le 23/12 : horloge absente de la page neuve) */
+  A.rouvrir = async (t) => { await lire(A, () => nxStore.flush()); const garde = await A.ctx.storageState({ indexedDB: true }), vieux = A.ctx;
+    const B = await ouvrir({ ...o, S, errs: A.errs, garde, t }); A.ctx = B.ctx; A.p = B.p; await vieux.close(); };
   return A;
 }
 /* l'appli peut se recharger (données reçues) : relu après le rechargement */
@@ -127,8 +126,9 @@ essai('AG2 — Plus tard', async (O) => {
   r('AG2 — « Plus tard » : la carte part, la date du jour est notée', e0.la && c === true && !e1.la && (await cle(a, 'cpnext_export_reporte')) === REF.jour, { c, e1: e1.la, cle: await cle(a, 'cpnext_export_reporte') });
   const k = await lire(a, () => ({ sync: SYNC_KEYS.includes('cpnext_export_reporte'), bk: nxBackupKeys().includes('cpnext_export_reporte'), exclue: NX_BK_SKIP.test('cpnext_export_reporte'), envoye: 'cpnext_export_reporte' in cpLocalData(), presente: localStorage.getItem('cpnext_export_reporte') != null }));
   r('AG2 — cette date reste sur l\'appareil : ni synchronisée, ni dans la sauvegarde', k.presente && !k.sync && !k.bk && k.exclue && !k.envoye, k);
-  await a.rouvrir(H + 6 * HEURE); const e2 = await sansCarte(a); r('AG2 — « Plus tard », appli rouverte le même jour : rien', c === true && !e2.la && !e2.vues.length, e2);
-  await a.rouvrir(H + JOUR); const e3 = await aLa(a); r('AG2 — « Plus tard », appli rouverte le lendemain : la carte revient', c === true && e3.la, e3); });
+  const garde = () => lire(a, () => ({ jour: todayISO(), reporte: JSON.parse(localStorage.getItem('cpnext_export_reporte')) })); // la page a bien la nouvelle heure ET ce que l'appareil avait gardé
+  await a.rouvrir(H + 6 * HEURE); const e2 = { ...(await sansCarte(a)), ...(await garde()) }; r('AG2 — « Plus tard », appli rouverte le même jour : rien', c === true && !e2.la && !e2.vues.length && e2.jour === REF.jour && e2.reporte === REF.jour, e2);
+  await a.rouvrir(H + JOUR); const e3 = { ...(await aLa(a)), ...(await garde()) }; r('AG2 — « Plus tard », appli rouverte le lendemain : la carte revient', c === true && e3.la && e3.jour > REF.jour && e3.reporte === REF.jour, e3); });
 essai('AG2 — appli laissée ouverte', async (O) => {
   const a = await O(); await aLa(a); await cliquer(a, BTN_TARD); await a.p.clock.fastForward(JOUR); await lire(a, () => { document.dispatchEvent(new Event('visibilitychange')); }); const e = await aLa(a);
   r('AG2 — « Plus tard », PC resté allumé : la carte revient le lendemain au retour sur l\'appli', e.la, e); });
