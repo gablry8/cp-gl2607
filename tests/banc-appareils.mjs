@@ -209,9 +209,14 @@ export async function appareil(S, dev, opts = {}) {
   await p.waitForTimeout(opts.attente || 2200);
   return A;
 }
+/* P11-A, lot 0 (23/12/2026) : l'écran de connexion remet le curseur dans « e-mail » 80 ms après son ouverture (showLogin) ; remplir pendant ce temps
+   envoyait parfois le mot de passe dans « e-mail ». On attend donc le curseur avant de taper
+   (« mot de passe » accepté aussi : 2e essai dans le même écran, resté ouvert après un refus). */
+export async function curseurEmail(A) { await A.p.waitForFunction(() => document.activeElement && /^log(Email|Pass)$/.test(document.activeElement.id), null, { timeout: 5000 }); }
 /* connexion par le vrai écran de connexion */
 export async function seConnecter(S, A, mdp) {
   await A.p.waitForSelector('#loginScreen', { state: 'visible', timeout: 5000 });
+  await curseurEmail(A);
   await A.p.fill('#logEmail', COMPTE.email); await A.p.fill('#logPass', mdp || COMPTE.mdp);
   await A.p.evaluate(() => doLogin());
   await A.p.waitForTimeout(300); await calme(S, A);

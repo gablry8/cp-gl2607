@@ -9,7 +9,7 @@
 // illisible), AH24 (abandon du code), AH25 (inscription annulée, nettoyage), AH26 (clé effacée de la page), AH13 et AH13 bis plus stricts (lectures et envois comptés à part).
 import { rec, RES, REF, getBrowser, closeBrowser, sansBibliothequesCloud, page } from './lib.mjs';
 import { ecrireResultats, devices, URL_LOCALE } from './env.mjs';
-import { serveurCommun, appareil, seConnecter, calme, pret, lire, couper, retablir, rouvrir, revenir, fermerNavigateur, COMPTE } from './banc-appareils.mjs';
+import { serveurCommun, appareil, seConnecter, curseurEmail, calme, pret, lire, couper, retablir, rouvrir, revenir, fermerNavigateur, COMPTE } from './banc-appareils.mjs';
 import { totp, VECTEURS_RFC, SECRET_RFC, jeton } from './faux-auth.mjs';
 const G = 'COMPTE';
 const j = (o) => JSON.stringify(o);
@@ -74,6 +74,7 @@ async function activerMfa(S, A, nom, bouton = '#acc_mfa_activer') {
 async function validerMfa(S, A, code) { await remplir(A, '#acc_mfa_code', code); await cliquer(A, '#acc_mfa_valider'); await A.p.waitForTimeout(300); await calme(S, A); return texte(A, '#acc_mfa_msg'); }
 async function seConnecterCode(S, A, mdp, code) {
   await A.p.waitForSelector('#loginScreen', { state: 'visible', timeout: 5000 });
+  await curseurEmail(A);
   await A.p.fill('#logEmail', COMPTE.email); await A.p.fill('#logPass', mdp);
   await A.p.evaluate(() => doLogin()); await A.p.waitForTimeout(400);
   if (code != null) { await remplir(A, '#logCode', code); await cliquer(A, '#logCodeBtn'); await A.p.waitForTimeout(400); }

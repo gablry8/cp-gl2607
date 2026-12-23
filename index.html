@@ -4525,7 +4525,7 @@ async function doLogin(){
     if(error){const m=String(error.message||''),st=error.status||0;
       if(/invalid login credentials/i.test(m))msg.textContent='Email ou mot de passe incorrect';
       else if(/email not confirmed/i.test(m))msg.textContent='Email non confirmé — confirme-le dans Supabase (Authentication → Users)';
-      else if(!st||/fetch|network/i.test(m))msg.textContent='Serveur cloud injoignable — projet Supabase en pause ? (supabase.com/dashboard → Restore)';
+      else if(cpErreurReseau(error)||!st||/fetch|network/i.test(m))msg.textContent='Serveur cloud injoignable — projet Supabase en pause ? (supabase.com/dashboard → Restore)';
       else msg.textContent='Erreur cloud ('+st+') : '+m;
       return;}
     document.getElementById('logPass').value='';
@@ -4579,10 +4579,13 @@ async function cloudLogout(){if(!confirm('Se déconnecter du cloud sur cet appar
   _cpDeconnexionVoulue=true;
   await cpSessionFermerIci('déconnexion de cet appareil');
   if(window.nxStoreReload)nxStoreReload();else location.reload();}
+/* P11-A, lot 0 (23/12/2026) : projet Supabase en pause = HTTP 540. La bibliothèque (2.117.3) ne range pas 540 parmi les pannes passagères : jeton expiré,
+   elle effaçait la session et l'écran de connexion recouvrait l'appli. La même réponse lui est rendue en 503 (« réessaie plus tard ») ; les autres ne sont pas touchées. */
+async function cpFetchPause(url,opts){const r=await fetch(url,opts);return r.status===540?new Response(r.body,{status:503,statusText:'Projet en pause (540)',headers:r.headers}):r;}
 async function initCloud(){
   if(!_cpPanne.minuteur){_cpPanne.minuteur=setInterval(cpPanneAfficher,10000);document.addEventListener('visibilitychange',cpPanneAfficher);}
   if(!(window.supabase&&window.supabase.createClient)){cloudLbl('⚠ cloud non chargé — mode local','err');cpSanteEchec();cpCompteAfficher();return;}
-  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
+  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:cpFetchPause}});
   /* COMPTE : la session est tenue à jour (jeton renouvelé, session fermée par un autre appareil) ; les 9 couches qui lisent SESS suivent sans changement */
   try{sb.auth.onAuthStateChange(cpAuthEvenement);}catch(e){cpAuthJournal('écoute de la session',e);}
   await cpCloudReprendre();
