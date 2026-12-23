@@ -369,3 +369,15 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
   touchable (`pointer-events`) est maintenant un échec.
 - **suiteO, « Synchro réelle »** : le test attend que le téléphone ait fini son envoi avant de continuer (cause du rouge vu en CI ; reproduit en retardant de 400 ms la
   réponse du serveur à l'envoi du téléphone).
+
+## P11-A (23/12/2026)
+- **suiteAG-p11-sante.mjs** (66 contrôles, quelques minutes ; **vraie** bibliothèque supabase-js, serveur simulé dans `route`, vraie CSP, horloge figée sur `REF`) : export complet
+  proposé sur ordinateur et bloc « Sauvegardes » (`next-assistant.js`). « Ordinateur » = pointeur fin ET fenêtre d'au moins 900 px. Écrans : PC 1440 × 900, iPhone 390 × 664, iPad avec
+  clavier (1024 px, pointeur fin), iPad au doigt. AG1 (export : carte partie, message jusqu'à « Compris », fichier relu, date au serveur ; export incomplet), AG2 (**jamais exporté** dès
+  l'ouverture, seuil de 7 jours, avant la première lecture, « Plus tard »), AG3 (téléphone et iPad), AG4 (pas connecté, serveur injoignable), AG5 (bloc des Paramètres), AG6 (alerte
+  « copie quotidienne arrêtée », sans fausse alerte après des jours sans travail). Un observateur note toute apparition de la carte, même brève.
+  Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAG.json`) et la liste WebKit. Rouge sur `main` (`36eef59`) : 25 / 41 ; vert après : 66 / 0.
+  Piège : `next-icons.js` remplace les emojis par des dessins, `innerText` ne contient donc plus « 💾 » ni « ⚠ ».
+- **suiteAI-panne.mjs** (94 contrôles) : AI13, projet en pause (HTTP 540) **et** jeton expiré : la session reste, pas d'écran de connexion, bon bandeau, tout repart seul. Rouge sur `main` : 80 / 14.
+- **banc-appareils.mjs** : `curseurEmail(A)` attend que le curseur soit dans le champ (e-mail, ou mot de passe au 2e essai) avant de taper ; utilisé par `seConnecter` et par
+  `seConnecterCode` (suite AH). C'était la cause du rouge intermittent de la suite AH : test seulement, l'appli n'a pas changé.
