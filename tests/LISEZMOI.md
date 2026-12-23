@@ -356,3 +356,16 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
   `getAuthenticatorAssuranceLevel` ; témoin sans annulation), AH25 (e) (réponse d'`enroll` tardive et retrait en échec : message visible) ; contrôles resserrés : `etatMfa` en
   erreur (AH25), vue « params » exigée (AH24), erreurs de `doLogin` / `cpLoginRecommencer` gardées et exigées absentes (AH23). Rouge sur `f25406b` : 97 / 4 ; vert après :
   101 / 0. Mutations hors dépôt des trois contrôles resserrés : 92 / 9 (anciens contrôles sous les mêmes mutations : 95 / 0).
+
+## CORRECTIF-PANNE (22/12/2026)
+- **suiteAI-panne.mjs** (72 contrôles, ≈ 60 s, 4 essais de front ; **vraie** bibliothèque supabase-js, serveur simulé dans `route`, horloge de la page figée sur `REF`
+  puis avancée) : bandeau de panne de la barre du haut (`cpPanneAfficher`, `index.html`). Modes du serveur : `ok`, `coupe` (requête coupée), `pause` (HTTP 540), `muet`
+  (aucune réponse), `lecture` (lit, refuse les envois). AI1 (orange : 23 h rien, 25 h oui), AI2 (rouge : idem), AI3 (session expirée ; projet en pause), AI4 (ouverture après
+  3 jours, serveur en marche : aucun bandeau, relevé en continu par un observateur ; retour d'arrière-plan), AI5 (serveur muet : rien avant 30 s), AI6 (retour du serveur ;
+  date de la PLUS ANCIENNE modification ; envois refusés), AI7 (une seule alerte à la fois, ordre rouge / « connexion fermée » / orange), AI8 (explication, « Réessayer »,
+  « Export complet »), AI9 (appareil jamais connecté), AI10 (« Tu peux décrocher »), AI11 (tous les écrans, iPhone 390 × 664 et PC), AI12 (`cpnext_sante` ni synchronisée ni
+  sauvegardée). Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAI.json`) et la liste WebKit (`webkit/classement.mjs`).
+- **suiteA, A6** : la correction du menu ☰ étant faite, `A6_DEFAUT_CONNU=false` (les 4 contrôles bloquent). Un lien du pied invisible (`visibility`, `opacity`) ou non
+  touchable (`pointer-events`) est maintenant un échec.
+- **suiteO, « Synchro réelle »** : le test attend que le téléphone ait fini son envoi avant de continuer (cause du rouge vu en CI ; reproduit en retardant de 400 ms la
+  réponse du serveur à l'envoi du téléphone).
