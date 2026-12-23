@@ -882,6 +882,7 @@ tbody tr:hover{background:#f7f9fd}
             <button class="btn-dark btn-sm" onclick="pinSet()">🔐 Activer / changer le code</button>
             <button class="btn-ghost btn-sm" onclick="pinRemove()">Désactiver le code</button>
           </div></div>
+        <div class="card" id="nxaSauvParams" style="border-top:3px solid #1d5fa8"><h2>💾 Sauvegardes</h2></div><!-- P11-A : rempli par next-assistant.js (renderSauvParams), lecture seule -->
         <div class="row-actions"><button class="btn-dark" onclick="saveParams()">💾 Enregistrer les paramètres</button><button class="btn-ghost" onclick="resetParams()">↺ Revenir aux valeurs Notion</button></div>
       </section>
 
@@ -2852,7 +2853,7 @@ function exportCSV(){
 /* SAUVEGARDE COMPLÈTE (30/09/2026) : TOUTES les données de ClimPilot (devis, clients, interventions, locations,
    parc d'équipements, contrats, fiches fluides Cerfa, stock, réglages, modèles, références machines…).
    L'ancienne sauvegarde oubliait le parc, les contrats et les fiches fluides. Anciennes sauvegardes toujours lisibles. */
-const NX_BK_SKIP=/^(cp2_pin|cp2_lastbackup|cpnext_history|cpnext_avant_import|cpnext_nav_section|cpnext_notified|cpnext_sante)$|_corrompu_/;
+const NX_BK_SKIP=/^(cp2_pin|cp2_lastbackup|cpnext_history|cpnext_avant_import|cpnext_nav_section|cpnext_notified|cpnext_sante|cpnext_export_reporte)$|_corrompu_/;
 function nxBackupKeys(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^(cp2_|cpnext_)/.test(k)&&!NX_BK_SKIP.test(k))out.push(k);}return out.sort();}
 /* contenu de la sauvegarde de l'appareil (aussi repris tel quel par l'« Export complet », next-assistant.js) */
 function nxExportObjet(){
