@@ -63,8 +63,9 @@ async function ouvrir(o = {}) {
     new MutationObserver(noter).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
   }, cles);
   A.rouvrir = async (t) => {
-    if (A.p) await A.p.close();
+    const encore = !!A.p; if (encore) await A.p.close();
     const p = A.p = await ctx.newPage();
+    if (encore) await p.goto(URL_LOCALE + 'manifest.json'); // WebKit : sur une page encore vide, l'horloge posée à la 1re ouverture n'existe pas toujours, et clock.install échoue
     p.on('pageerror', (e) => A.errs.push('PAGEERR ' + e.message));
     p.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) A.errs.push('CSP ' + m.text().slice(0, 160)); });
     p.on('dialog', (d) => d.accept().catch((e) => A.errs.push('DIALOG ' + e.message)));
