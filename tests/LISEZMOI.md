@@ -383,3 +383,13 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
 - **suiteAI-panne.mjs** (94 contrôles) : AI13, projet en pause (HTTP 540) **et** jeton expiré : la session reste, pas d'écran de connexion, bon bandeau, tout repart seul. Rouge sur `main` : 80 / 14.
 - **banc-appareils.mjs** : `curseurEmail(A)` attend que le curseur soit dans le champ (e-mail, ou mot de passe au 2e essai) avant de taper ; utilisé par `seConnecter` et par
   `seConnecterCode` (suite AH). C'était la cause du rouge intermittent de la suite AH : test seulement, l'appli n'a pas changé.
+
+## CORRECTIF-FLUIDES (24/12/2026)
+- **suiteAJ-fluides.mjs** (116 contrôles, ≈ 60 s ; serveur coupé, horloge figée sur `REF`, données fictives) : fiche d'intervention fluides. Chaque contrôle est joué dans les **deux
+  modes** (guidé, et « Tout afficher » = clé `cpnext_flu_guide` à `false`), avec le vrai bouton « Enregistrer » s'il est visible.
+  TÉMOIN (empreinte du HTML de `printFicheFlu` pour trois fiches fixes, prise sur l'ancien code : à ne **pas** régénérer sans l'accord de Gab), AJ1 (détecteur retrouvé par n° + modèle),
+  AJ2 (réponse au contrôle obligatoire, seuil calculé, PRP de l'ancien fluide vidé sur les 4 chemins), AJ3 (fluide vierge à PRP élevé), AJ4 (recharge sur fuite non réparée),
+  AJ5 (code UN, quantités cachées, fluide hors liste). Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAJ.json`) et la liste WebKit. Rouge sur `main` (`b4d1279`) : 30 / 86 ; vert après : 116 / 0.
+  Un contrôle de la fiche = `nxcControles()` (`next-cerfa.js`), lue par le récapitulatif guidé et par l'enregistrement : y ajouter une règle suffit pour les deux modes.
+- **suiteAD-af1-pertes.mjs**, T10 : une ligne ajoutée à deux enregistrements (la réponse au contrôle d'étanchéité est devenue obligatoire) ; aucun attendu changé.
+- Chrome plus récent que le 141 (vu avec le 159) : les suites I et N plantent, l'appli se croit hors ligne sous `unshare -n`. Même passage avec Chrome for Testing 141 : vertes. Mettre son chemin dans `CHROMIUM_PATH`.
