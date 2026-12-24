@@ -76,7 +76,7 @@ async function ouvrir(o = {}) {
   return A;
 }
 /* l'appli peut se recharger (données reçues) : relu après le rechargement */
-const lire = async (A, f, a) => { for (let i = 0; ; i++) { try { return await A.p.evaluate(f, a); } catch (e) { if (i > 20 || !/context was destroyed|navigation|is not defined|null/.test(String(e.message))) throw e; await A.p.waitForTimeout(150); } } };
+const lire = async (A, f, a) => { for (let i = 0; ; i++) { try { return await A.p.evaluate(f, a); } catch (e) { if (i > 20 || !/context was destroyed|navigation|is not defined|Can't find variable|undefined is not an object|null/.test(String(e.message))) throw e; await A.p.waitForTimeout(150); } } };
 const carte = (A) => lire(A, () => { const c = document.getElementById('nxaCarteExport'), vis = (e) => !!e && e.getClientRects().length > 0, vue = document.querySelector('.view.active'), b = c && c.getBoundingClientRect(), l = document.getElementById('bkbanner');
   return { la: vis(c), txt: c ? c.innerText.replace(/\s+/g, ' ').trim() : '', boutons: c ? [...c.querySelectorAll('button')].filter(vis).map((x) => x.innerText.trim()) : [], vue: vue && vue.id,
     enTete: !!b && !!vue && b.top <= ([...vue.children].filter((e) => e !== c && vis(e))[0] || { getBoundingClientRect: () => ({ top: 1e9 }) }).getBoundingClientRect().top, haut: b && Math.round(b.top), bas: b && Math.round(b.bottom), h: innerHeight,

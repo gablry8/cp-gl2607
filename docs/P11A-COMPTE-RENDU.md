@@ -1,6 +1,6 @@
 # ClimPilot — Mission P11-A : compte rendu
 
-> Rédigé le 23/12/2026 par Claude, **exécutant**. Accords écrits de Gab : lot 0 du 23/12/2026, le reste du 11/11/2026.
+> Rédigé les 23 et 24/12/2026 par Claude, **exécutant**. Accords écrits de Gab : lot 0 du 23/12/2026, le reste du 11/11/2026.
 > **Pas d'outil Projects dans cette session** : la copie dans le Project n'est pas faite. La mission n'en dépendait pas.
 > Tout est **sur une branche** : `correctif/p11a-export`, demande de fusion [#34](https://github.com/gablry8/cp-gl2607/pull/34) en brouillon. Rien en ligne (main), rien sur TEST, aucune base lue ni écrite.
 
@@ -22,11 +22,12 @@
 - **Preuve** : suite AI, contrôle AI13, iPhone et PC, avec et sans modification à envoyer. Ancien code : **80 réussis, 14 échoués**. Nouveau : **94 / 0**. Quand le serveur revient, tout repart seul.
 - **Test de connexion instable (suite AH)** : les tests attendent que le curseur soit dans le champ avant de taper. Deux passages d'affilée, puis un troisième avec les autres suites : **101 / 0** à chaque fois.
 
-## 2. Export complet chaque semaine, sur ordinateur (commit `6a5c51d`)
+## 2. Export complet chaque semaine, sur ordinateur (commits `6a5c51d` et `cd5f7f6`)
 - **Quand** : ordinateur (pointeur fin et fenêtre d'au moins 900 px, donc un iPad avec trackpad), connecté, serveur lu depuis l'ouverture, dernier export de **plus de 7 jours** ou inexistant. Un export fait sur n'importe quel appareil compte.
 - **« Plus tard »** : plus de carte aujourd'hui, sur cet appareil. Clé `cpnext_export_reporte`, ni synchronisée ni sauvegardée.
 - **Fin d'export** : message avec le nom du fichier et où le ranger. Il reste jusqu'à « Compris », même si l'appli se recharge. Un export incomplet donne un message orange et la carte reste.
 - **Attente voulue** : la carte n'apparaît qu'après la première lecture du serveur. Sinon elle proposerait un export déjà fait ailleurs, ou un export incomplet.
+- **Défaut de ma première version, trouvé par la CI et corrigé** (`cd5f7f6`) : si l'heure de l'ordinateur reculait un peu pendant l'ouverture, la carte pouvait manquer. Le passage Safari (WebKit) était rouge par moments ; reproduit ensuite sous Chromium. Un repère en mémoire remplace la comparaison d'heures. Test : 67 / 1 avant, 68 / 0 après. Que ce soit bien la cause sous WebKit est **probable** (même relevé, horloge jamais mesurée là-bas).
 - **Pas d'enveloppe nouvelle** : branchement dans celle de `checkBackup` (`next-fiabilite.js`) et dans `next-assistant.js`.
 
 ## 3. Bloc « Sauvegardes » (Paramètres, tous les appareils)
@@ -55,35 +56,35 @@ Essais sur le code en ligne, profil iPhone simulé. **Certain** pour les essais 
 ## 6. Preuves
 | Contrôle | Résultat |
 |---|---|
-| Suite AG, code de `main` (`36eef59`) | **25 réussis, 41 échoués** (les 25 sont des témoins : « pas de carte », « aucune erreur ») |
-| Suite AG, nouveau code | **66 / 0** |
+| Suite AG, code de `main` (`36eef59`) | **26 réussis, 42 échoués** (les 26 sont des témoins : « pas de carte », « aucune erreur ») |
+| Suite AG, nouveau code | **68 / 0** |
 | Suites A, Q, R, U, W, X, Y, Z, AB, AH, AI | 0 échec ; golden W, Y, Z identiques, suite U inchangée |
-| Contre-épreuves | 7 défauts mis exprès dans l'appli (hors dépôt), tous attrapés : pointeur 65 / 1, seuil 65 / 1, première lecture 64 / 2, « Plus tard » sauvegardé 64 / 2, message de fin 62 / 4, fausse alerte 65 / 1, réponse 540 (suite AI) 80 / 14 |
-| Batterie complète | en session sur `718c77d` : **1 968 / 0, 0 SKIP**, 5 « À TRANCHER » connus. Seule la suite AG a changé ensuite (réouverture de page) : rejouée, 66 / 0 |
-| `faketime` sur AG : samedi 26/12, dimanche 27/12, 05/01/2027 | 66 / 0 aux trois dates (suite AI aussi : 94 / 0) |
+| Contre-épreuves | 7 défauts mis exprès dans l'appli (hors dépôt, suite AG alors à 66 contrôles), tous attrapés : pointeur 65 / 1, seuil 65 / 1, première lecture 64 / 2, « Plus tard » sauvegardé 64 / 2, message de fin 62 / 4, fausse alerte 65 / 1, réponse 540 (suite AI) 80 / 14 |
+| Batterie complète | en session sur `cd5f7f6` : **1 970 / 0, 0 SKIP**, 5 « À TRANCHER » connus. Ensuite, une seule ligne de test a changé : suite AG rejouée, 68 / 0 |
+| `faketime` sur AG : samedi 26/12, dimanche 27/12, 05/01/2027 | 68 / 0 aux trois dates (suite AI : 94 / 0) |
 | Copie d'essai, automatisée (adresse fictive, serveur simulé) | **12 / 12** : carte, export téléchargé, relu et réimporté, bloc Sauvegardes, 33 écrans sur PC et sur iPhone, 0 erreur JavaScript, 0 refus de la CSP. Captures regardées. |
 | Reprise sur une base vide simulée | données remontées à l'identique, avec import et sans import ; numéro de la dernière facture retrouvé |
 | Contrôle des secrets | rien signalé, aucune dérogation |
-| CI | « batterie complète » **verte sur les deux événements**, première tentative, sur `0b25db1` : 1 964 / 0 / 2 SKIP connus (runs 51471658689 et 51471677636). WebKit (indicatif) : vert aussi, voir § 8 |
+| CI | « batterie complète » **verte sur les deux événements**, première tentative, sur `cd5f7f6` : 1 966 / 0 / 2 SKIP connus (runs 51485511558 et 51485521258). WebKit (indicatif, non bloquant) : un passage vert, un rouge dû au test seul (relecture pendant un rechargement), corrigé ensuite. Tête finale : contrôles de la demande #34 |
 
 `git diff --stat origin/main` :
 ```
  docs/FILE-DES-MISSIONS.md   |   7 +-
- docs/P11A-COMPTE-RENDU.md   | 102 +++++++++++++++++++++++++++++
- docs/PROCEDURE-REPRISE.md   |  82 ++++++++++++++++++++++++
- index.html                  |  10 ++-
- next-assistant.js           |  90 ++++++++++++++++++++++++--
+ docs/P11A-COMPTE-RENDU.md   | 103 +++++++++++++++++++++++++++++
+ docs/PROCEDURE-REPRISE.md   |  82 +++++++++++++++++++++++
+ index.html                  |  14 ++--
+ next-assistant.js           |  91 ++++++++++++++++++++++++--
  next-fiabilite.js           |   1 +
  sw.js                       |   2 +-
  tests/LISEZMOI.md           |  14 ++++
  tests/banc-appareils.mjs    |   5 ++
  tests/isolation/rapport.mjs |   2 +-
  tests/run-all.sh            |   3 +-
- tests/suiteAG-p11-sante.mjs | 222 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/suiteAG-p11-sante.mjs | 227 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  tests/suiteAH-compte.mjs    |   3 +-
  tests/suiteAI-panne.mjs     |  19 ++++++
  tests/webkit/classement.mjs |   2 +-
- 15 files changed, 550 insertions(+), 14 deletions(-)
+ 15 files changed, 559 insertions(+), 16 deletions(-)
 ```
 `VERSION` et `NX_VERSION` inchangés, cache 1141 → 1142. Rien dans `supabase/`, rien de nouveau dans `SYNC_KEYS`. Retour arrière : annuler la fusion ; aucune donnée à remettre en état.
 
@@ -99,5 +100,4 @@ Essais sur le code en ligne, profil iPhone simulé. **Certain** pour les essais 
 - Un vrai projet Supabase en pause : la réponse 540 est imitée.
 - Un vrai iPhone et un vrai iPad avec trackpad (iPad simulé : 1024 px, pointeur fin). En portrait sous 900 px, l'iPad n'aura pas la carte.
 - La procédure « base perdue » sur un vrai projet : jamais jouée en entier.
-- **Un rouge WebKit intermittent, non expliqué.** Contrôle « appli rouverte le lendemain : la carte revient », dans la CI avec le moteur de Safari (passage indicatif, non bloquant). Rouge 2 fois sur 2 sur `240f9ed`, 1 fois sur 2 sur `a7a0177`, vert 2 fois sur 2 sur `0b25db1`, sans changement de l'appli entre les trois. Pas reproduit sous Chromium, même très chargé (20 sur 20, carte en moins de 3 s). Au pire (probable), la carte manquerait à une ouverture dans Safari sur Mac ou iPad ; elle revient au changement d'écran. S'il revient, le test affiche maintenant ce qu'il faut pour trancher.
 - La base réelle : ni lue ni écrite. Le constat « jamais exporté » vient de ton message.
