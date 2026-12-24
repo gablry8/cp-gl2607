@@ -2,7 +2,7 @@
 //  TÉMOIN : empreinte du HTML imprimé (printFicheFlu) de trois fiches fixes, prise sur l'ancien code (b4d1279) : la correction ne change pas le document.
 //  AJ1 : la fiche garde SON détecteur (retrouvé par n° + modèle, jamais par sa position) ; « aucun » l'enlève ; détecteur par défaut proposé seulement si un contrôle est fait.
 //  AJ2 : réponse au contrôle d'étanchéité obligatoire, alerte au-dessus du seuil calculé (leak() de next-mod-entretien.js), PRP de l'ancien fluide vidé (4 chemins).
-//  AJ3 : fluide vierge à PRP élevé hors mise en service et assemblage → alerte à confirmer (dictée comprise).
+//  AJ3 : fluide vierge à PRP élevé hors mise en service et assemblage → alerte à confirmer (dictée comprise).  AJ4 : recharge avec fuite non réparée → refus sans observations, puis confirmation.
 //  Chaque contrôle est joué dans les DEUX modes : guidé, et « Tout afficher » (clé cpnext_flu_guide = false).
 // Horloge figée sur REF, données fictives, serveur coupé (lib.mjs). « Enregistrer » = le vrai bouton de la fiche, s'il est visible.
 import crypto from 'crypto';
@@ -202,6 +202,22 @@ for (const [nom, o] of [['2 kg de R404A RÉGÉNÉRÉ en dépannage', { fl_fluide
   ['R404A vierge à la mise en service', { fl_fluide: 'R404A', fl_charge: '5', fl_prg: '3922', fl_nature: 'mes', fl_qv: '5' }], ['R404A vierge à l\'assemblage', { fl_fluide: 'R404A', fl_charge: '5', fl_prg: '3922', fl_nature: 'assemblage', fl_qv: '5' }]])
   await deuxModes(`AJ3 — ${nom} : aucune alerte sur le fluide vierge, enregistrée`, refusPuisOui, (x) => x.non.fait && x.non.dlg.length === 0 && !VIERGE.test(x.recap), o);
 
+/* ================= AJ4 — lot 4 : recharge avec fuite non réparée ================= */
+const FUITE = { fl_fluide: 'R32', fl_charge: '1', fl_prg: '675', fl_nature: 'depannage', fl_ctrl: 'fuite_nonrep', fl_fuiteloc: 'raccord flare' };
+for (const [q, nom] of [['fl_qv', 'vierge'], ['fl_qrec', 'recyclé'], ['fl_qreg', 'régénéré']])
+  await deuxModes(`AJ4 — fuite NON réparée + 0,5 kg ${nom}, observations vides : REFUSÉ ; avec une observation : à confirmer, puis enregistrée`, async (o) => {
+    AJ.mat({}); await AJ.nouvelle(o); await AJ.mettre({ fl_obs: '   ' }); const vide = await AJ.enregistrer(); await AJ.mettre({ fl_obs: 'Client prévenu, réparation prévue' }); __oui = false; const non = await AJ.enregistrer(); __oui = true; __dlg.length = 0; const oui = await AJ.enregistrer(); return { vide, non, oui }; },
+  (x) => x.vide.refus && x.vide.dlg.length === 0 && /observations/i.test(x.vide.messages) && x.non.refus && x.non.dlg.length === 1 && /fuite/i.test(x.non.dlg[0]) && x.oui.fait && x.oui.dlg.length === 1 && x.oui.fiche.ctrl === 'fuite_nonrep', { ...FUITE, [q]: '0.5' });
+await deuxModes('AJ4 — fuite RÉPARÉE + charge, observations vides : ni refus ni question', refusPuisOui, (x) => x.non.fait && x.non.dlg.length === 0, { ...FUITE, fl_ctrl: 'fuite_rep', fl_qv: '0.5' });
+await deuxModes('AJ4 — fuite NON réparée sans recharge : ni refus ni question', refusPuisOui, (x) => x.non.fait && x.non.dlg.length === 0, FUITE);
+await deuxModes('AJ4 — ancienne fiche non signée dans ce cas : elle s\'ouvre sans rien réécrire, le refus vient au réenregistrement', async () => {
+  AJ.mat({}); const id = AJ.fiche({ ctrl: 'fuite_nonrep', qv: 0.5, obs: '' }), s = AJ.stock(); await AJ.ouvrir(id); const ouverte = document.getElementById('mFlu').classList.contains('on'), intacte = AJ.stock() === s, e = await AJ.enregistrer(); closeModal('mFlu'); return { ouverte, intacte, e }; },
+(x) => x.ouverte && x.intacte && x.e.refus && /observations/i.test(x.e.messages));
+await deuxModes('AJ4 — deux points à confirmer (vierge à PRP élevé ET fuite non réparée) : une seule question qui les cite tous les deux', refusPuisOui,
+(x) => x.non.dlg.length === 1 && VIERGE.test(x.non.dlg[0]) && /fuite/i.test(x.non.dlg[0]) && x.non.refus && x.oui.fait, { ...FUITE, fl_fluide: 'R404A', fl_prg: '3922', fl_qv: '0.5', fl_obs: 'Client prévenu' });
+await deuxModes('AJ4 — client vide : on demande d\'abord le client, pas la confirmation', async (o) => {
+  AJ.mat({}); await AJ.nouvelle(o); await AJ.mettre({ fl_client: '' }); const e = await AJ.enregistrer(); closeModal('mFlu'); return e; },
+(x) => x.refus && x.dlg.length === 0, { ...FUITE, fl_fluide: 'R404A', fl_prg: '3922', fl_qv: '0.5', fl_obs: 'Client prévenu' });
 
 r('Aucune erreur JavaScript pendant la suite', errs.length === 0, errs.slice(0, 4).join(' | '));
 await ctx.close(); await closeBrowser();

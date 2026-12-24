@@ -170,7 +170,6 @@
     if(isFluo()&&!(num(g('fl_prg'))>0)) p.push('PRP du fluide absent (sur la plaque) : le tonnage éq. CO₂ ne peut pas être calculé');
     if(ctrlDone()&&g('fl_det')==='') p.push('Contrôle d\'étanchéité fait sans détecteur indiqué');
     if(fuite()&&!g('fl_fuiteloc').trim()) p.push('Fuite constatée : localisation non indiquée');
-    if(g('fl_ctrl')==='fuite_nonrep'&&num(g('fl_qv'))+num(g('fl_qrec'))+num(g('fl_qreg'))>0) p.push('Fuite NON réparée avec du fluide chargé : à justifier dans les observations');
     if(chargeYes()&&!(num(g('fl_qv'))+num(g('fl_qrec'))+num(g('fl_qreg'))>0)) p.push('Tu as répondu « chargé » mais aucune quantité n\'est saisie');
     if(recupYes()&&!(num(g('fl_qrt'))+num(g('fl_qru'))>0)) p.push('Tu as répondu « récupéré » mais aucune quantité n\'est saisie');
     if(recupYes()&&num(g('fl_qrt'))>0&&!g('fl_dest').trim()) p.push('Fluide remis pour traitement : installation de destination à indiquer');

@@ -151,6 +151,11 @@
     var fl=fluNorm(g('fl_fluide')), prg=num(g('fl_prg'));
     if(num(g('fl_qv'))>0 && nat!=='mes' && nat!=='assemblage' && (prg>=PRP_VIERGE||(!(prg>0)&&fl==='R404A')))
       o.confirm.push('Fluide VIERGE à PRP élevé ('+g('fl_fluide')+(prg>0?', PRP '+prg:'')+') chargé hors mise en service : usage réglementé, vérifie avant de charger');
+    /* lot 4 : recharge avec une fuite non réparée → observations obligatoires, puis confirmation */
+    if(c==='fuite_nonrep' && num(g('fl_qv'))+num(g('fl_qrec'))+num(g('fl_qreg'))>0){
+      if(!g('fl_obs').trim()) o.bad.push('Fuite NON réparée avec du fluide chargé : explique pourquoi dans les observations (elles sont vides)');
+      else o.confirm.push('Fuite NON réparée avec du fluide chargé : usage réglementé, vérifie avant de charger (ta justification est dans les observations)');
+    }
     return o;
   };
   /* AVIS = remarques de la dictée ; REFUS = un enregistrement vient d'être refusé (le message reste tant que la cause est là) */
