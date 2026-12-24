@@ -86,11 +86,11 @@ Refais les étapes 3, 4, 7 et 8 après avoir touché « Tout afficher » : même
 | Document imprimé (fiche complète, signée, ancienne annulée) | empreintes **identiques** avant et après |
 | Contre-épreuves | 9 défauts remis un par un, tous attrapés : détecteur par position 8 échecs, réponse par défaut 5, PRP non vidé 8, seuil débranché 6, vierge 6, fuite 10, code UN 4, quantité cachée 2, fluide hors liste 4 |
 | Batterie complète, code de `main`, cette machine | 1 970 / 0, 0 SKIP, 5 « À TRANCHER » connus |
-| Batterie complète, branche | **en cours** le 24/12 au soir sur `1da793f`, résultat à venir ici |
-| `faketime` : samedi 26/12, dimanche 27/12, 05/01/2027 | **en cours** ; déjà passées le samedi et le dimanche : AJ 116 / 0, C 17 / 0, AD 148 / 0 |
+| Batterie complète, branche (`1da793f`) | **2 086 / 0, 0 SKIP**, les mêmes 5 « À TRANCHER » ; l'écart avec `main` = les 116 contrôles de la suite AJ |
+| `faketime` : samedi 26/12, dimanche 27/12, 05/01/2027 | suites AJ, C, AD, G, P, U, V, W, Y, Z : **0 échec** aux trois dates |
 | Golden | `git diff --stat origin/main -- tests/golden` : **vide** |
 | Contrôle des secrets | rien signalé, aucune dérogation |
-| CI | **en cours** sur la tête de la branche (même code que `1da793f`, documents en plus), résultat à venir ici |
+| CI | « batterie complète » **verte sur les deux événements**, première tentative, sur `4be261f` : 2 082 / 0 / 2 SKIP connus (runs 51633824632 et 51633830786). WebKit (indicatif) : vert, dont AJ 116 / 0. Ensuite, seuls des documents ont changé |
 
 `git diff --stat origin/main` (hors `docs/`) :
 ```
