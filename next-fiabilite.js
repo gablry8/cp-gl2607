@@ -52,6 +52,7 @@
   if(typeof window.checkBackup==='function'){
     var _cb=window.checkBackup;
     window.checkBackup=function(){
+      if(typeof window.nxaCarteExport==='function') window.nxaCarteExport(); /* P11-A : carte « export complet » sur ordinateur (next-assistant.js), posée ou retirée */
       if(cloudOn()){ var b=document.getElementById('bkbanner'); if(b){ var t=''; try{ t=typeof window.nxaRappelExport==='function'?window.nxaRappelExport():''; }catch(e){ t=''; } b.className='syncbanner'; b.innerHTML=t; } return; }
       return _cb.apply(this,arguments);
     };

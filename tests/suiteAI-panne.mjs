@@ -100,6 +100,25 @@ essai('AI3', async (O) => {
   r('AI3 — session expirée, modification en attente depuis 3 jours : bandeau rouge « 3 jours »', f.rouge && /depuis 3 jours :/.test(f.txt), f);
   const c = await O({ mode: 'pause', sante: { derniereSynchroOk: H - 8 * JOUR } }); const g = await attendre(c, (x) => x.txt);
   r('AI3 — projet Supabase en pause (réponse HTTP 540) : bandeau orange avec la date du dernier échange', g.orange && g.txt.includes(jjmm(H - 8 * JOUR)), g); });
+/* ---------- AI13 (P11-A, lot 0, 23/12/2026) : projet en pause (HTTP 540) ET jeton de connexion expiré : la session est gardée, pas d'écran de connexion ---------- */
+const jetonGarde = (A) => A.p.evaluate((k) => { try { return (JSON.parse(localStorage.getItem(k)) || {}).refresh_token || ''; } catch (e) { return 'illisible'; } }, CLE);
+const loginVisible = (A) => A.p.evaluate(() => getComputedStyle(document.getElementById('loginScreen')).display !== 'none');
+for (const tel of [true, false]) for (const sale of [false, true]) { const ou = (tel ? 'iPhone 390 × 664' : 'PC 1440 × 900') + (sale ? ', modification à envoyer' : ', rien à envoyer');
+  essai('AI13 — ' + ou, async (O) => {
+    const a = await O({ tel, mode: 'pause', expire: true, sale, sante: { derniereSynchroOk: H - 8 * JOUR, ...(sale ? { nonEnvoyeDepuis: H - 3 * JOUR } : {}) } });
+    await a.p.waitForTimeout(1500); await a.p.clock.fastForward(31000); const e = await attendre(a, (x) => x.txt, 20000);
+    const jt = await jetonGarde(a), lv = await loginVisible(a), vusRefresh = a.S.vus.filter((x) => /auth\/v1\/token/.test(x)).length;
+    r(`AI13 — ${ou} : projet en pause et jeton expiré : la session est toujours sur l'appareil`, jt === 'ancien' && vusRefresh >= 1, { jeton: jt, essais: vusRefresh });
+    r(`AI13 — ${ou} : l'écran de connexion ne recouvre pas l'appli`, !lv, { login: lv });
+    r(`AI13 — ${ou} : bandeau ${sale ? 'ROUGE « Non envoyé depuis 3 jours »' : 'ORANGE avec la date du dernier échange'}, pas « connexion fermée »`, !e.session && (sale ? e.rouge && /depuis 3 jours :/.test(e.txt) : e.orange && e.txt.includes(jjmm(H - 8 * JOUR))), e);
+    a.S.mode = 'ok'; for (let i = 0; i < 4; i++) { await a.p.clock.runFor(31000); await a.p.waitForTimeout(400); }
+    const f = await attendre(a, (x) => !x.txt && /✓ synchronisé/.test(x.lbl) && !x.sale, 15000), jt2 = await jetonGarde(a);
+    r(`AI13 — ${ou} : projet relancé : reconnexion toute seule, bandeau parti${sale ? ', modification envoyée' : ''}`, !f.txt && !f.session && /✓ synchronisé/.test(f.lbl) && !f.sale && jt2 === 'neuf' && !(await loginVisible(a)) && (!sale || a.S.envois >= 1), { f, jeton: jt2, envois: a.S.envois }); }); }
+essai('AI13 — connexion pendant la pause', async (O) => {
+  const a = await O({ mode: 'pause', sansSession: true }); await a.p.waitForSelector('#loginScreen', { state: 'visible', timeout: 5000 }); await a.p.waitForTimeout(300);
+  await a.p.fill('#logEmail', U.email); await a.p.fill('#logPass', 'mot-de-passe-essai'); await a.p.evaluate(() => { doLogin(); });
+  const m = await a.p.waitForFunction(() => { const t = document.getElementById('logMsg').textContent; return t && t !== 'Connexion…' ? t : ''; }, null, { timeout: 15000 }).then((h) => h.jsonValue()).catch(() => '');
+  r('AI13 — se connecter pendant la pause : le message parle de la pause, pas d\'un mot de passe faux', /pause/i.test(m) && !/incorrect/i.test(m), m); });
 /* ---------- AI4 : pas de fausse alerte à l'ouverture, serveur en marche mais lent ---------- */
 for (const [nom, o] of [['rien à envoyer', {}], ['modification en attente', { sale: true, tel: true }], ['session expirée, modification en attente', { sale: true, expire: true, tel: true }]])
   essai('AI4 — ' + nom, async (O) => {

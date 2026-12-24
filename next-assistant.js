@@ -674,17 +674,64 @@
         lisezmoi:'Copie de secours ClimPilot : état de l\'appareil (etat, relisible par « Importer ») et tables du serveur (serveur). Données personnelles de clients : à ranger en lieu sûr, hors de Supabase.',
         etat:etat,serveur:serveur};
       var txt=JSON.stringify(o), octets=new Blob([txt]).size;
-      telecharger(txt,'ClimPilot_export_complet_'+dISO(new Date())+'.json');
+      var nom=nomExport(); telecharger(txt,nom);
       var info=exportInfo()||{};
       if(complet){ info={at:maintenant,octets:octets,comptes:o.comptes}; try{ save(LS.lastbk,Date.now()); }catch(e){} }
       else info.incomplet={at:maintenant,erreurs:erreurs.length};
       try{ if(typeof save==='function') save(EXP_KEY,info); else lsSet(EXP_KEY,info); }catch(e){ lsSet(EXP_KEY,info); }
-      toastX(complet?'⤓ Export complet téléchargé ('+Math.max(1,Math.round(octets/1024))+' Ko) : range-le hors de Supabase (ordinateur, clé USB, Drive)'
+      if(ordinateur()) finExport(complet?{ok:true,texte:'⤓ Export complet téléchargé ('+Math.max(1,Math.round(octets/1024))+' Ko). '+ouRanger(nom)}
+        :{ok:false,texte:'⚠ Export INCOMPLET ('+erreurs.join(' ; ')+'). Le fichier contient le reste, mais il ne compte pas comme copie complète : refais l\'export quand le réseau répond.'});
+      else toastX(complet?'⤓ Export complet téléchargé ('+Math.max(1,Math.round(octets/1024))+' Ko) : range-le hors de Supabase (ordinateur, clé USB, Drive)'
         :'⚠ Export INCOMPLET ('+erreurs.join(' ; ')+') : le fichier contient le reste, refais l\'export quand le réseau répond', complet?'ok':'warn');
       try{ renderBackups(); }catch(e){} try{ if(typeof window.checkBackup==='function') window.checkBackup(); }catch(e){}
       fin(); return {complet:complet,octets:octets,erreurs:erreurs};
     },function(e){ fin(); toastX('⚠ Export impossible : '+(e&&e.message||e),'warn'); return null; });
   };
+  /* ---------- P11-A (23/12/2026) : export complet proposé chaque semaine sur ordinateur (docs/MISSION-P11.md § 3.1) ----------
+     Une CARTE (pas une fenêtre) en tête du tableau de bord et de « Ma journée » (l'écran d'ouverture), si : ordinateur (pointeur fin ET fenêtre d'au moins
+     900 px, donc aussi un iPad avec trackpad), cloud connecté, serveur lu depuis l'ouverture (sinon l'export serait incomplet), et dernier export complet
+     (cpnext_dernier_export, synchronisée : n'importe quel appareil) de plus de 7 jours ou inexistant. « Plus tard » : cpnext_export_reporte = date du jour,
+     sur cet appareil seulement (NX_BK_SKIP). Appelée par l'enveloppe de checkBackup (next-fiabilite.js), go() et le retour sur l'appli. */
+  var REPORT_KEY='cpnext_export_reporte', EXP_ATTENTE=null, FIN_KEY='__nxaFinExport';
+  function nomExport(){ return 'ClimPilot_export_complet_'+dISO(new Date())+'.json'; }
+  function ouRanger(nom){ return 'Range le fichier '+nom+' sur une clé USB ou un disque à part, pas seulement dans Téléchargements.'; }
+  function ordinateur(){ return window.innerWidth>=900&&!!window.matchMedia&&window.matchMedia('(pointer: fine)').matches; }
+  function elt(t,parent,props){ var e=document.createElement(t); Object.keys(props||{}).forEach(function(k){ e[k]=props[k]; }); if(parent) parent.appendChild(e); return e; }
+  /* un échange réussi depuis l'ouverture (repère en mémoire, pas une comparaison d'heures : l'ordinateur peut recaler la sienne entre-temps), et rien en cours :
+     ni lecture, ni envoi, ni mise à jour reçue pas encore appliquée */
+  function serveurLu(){ return _cpPanne.lu&&!_cpPanne.essai&&!_cpPanne.echec&&!_cpPulling&&!_cpPushing&&!_cpPendingReload; }
+  /* null = rien à proposer ; sinon {jours: n, ou null si jamais exporté} */
+  function exportDu(){ var i=exportInfo(), t=Date.parse((i&&i.at)||''); if(isNaN(t)) return {jours:null}; return Date.now()-t>7*86400000?{jours:joursDepuis(i.at)}:null; }
+  window.nxaCarteExport=function(){
+    try{
+      var c=document.getElementById('nxaCarteExport'), v=window._curView||'dash', du=exportDu();
+      var voulu=!!du&&(v==='dash'||v==='nx_journee'||v==='nx_cockpit')&&ordinateur()&&cloudOk()&&!window.__cpLectureSeule&&!window.__cpGel&&lsGet(REPORT_KEY,'')!==dISO(new Date());
+      if(voulu&&!serveurLu()){ voulu=!!c; /* carte déjà affichée : une synchro en cours ne la fait pas clignoter */
+        if(!EXP_ATTENTE) EXP_ATTENTE=setTimeout(function(){ EXP_ATTENTE=null; window.nxaCarteExport(); },1000); }
+      if(!voulu){ if(c) c.remove(); return; }
+      var titre='💾 Ta dernière copie hors Supabase'+(du.jours==null?' : aucune.':' date de '+du.jours+' jours.'), ou=ouRanger(nomExport());
+      if(!c){
+        var repere=document.getElementById('bkbanner'); if(!repere) return;
+        c=elt('div',null,{id:'nxaCarteExport',className:'card'});
+        elt('b',c,{className:'nxa-exp-titre'}); elt('div',c,{className:'nxa-exp-ou'});
+        var a=elt('div',c,{className:'nxa-act'});
+        var b1=elt('button',a,{type:'button',className:'btn-pri',textContent:'⤓ Télécharger l\'export complet'}); b1.dataset.action='exporter'; b1.addEventListener('click',function(){ window.nxaExportComplet(); });
+        var b2=elt('button',a,{type:'button',className:'btn-ghost',textContent:'Plus tard'}); b2.dataset.action='reporter'; b2.addEventListener('click',function(){ lsSet(REPORT_KEY,dISO(new Date())); window.nxaCarteExport(); });
+        repere.parentNode.insertBefore(c,repere.nextSibling);
+      }
+      c.querySelector('.nxa-exp-titre').textContent=titre; c.querySelector('.nxa-exp-ou').textContent=ou;
+    }catch(e){ console.warn('ClimPilot (P11) carte de l\'export :',e); }
+  };
+  /* ordinateur : le message de fin reste jusqu'à « Compris », même si l'appli se recharge entre-temps (gardé pour l'onglet) ; téléphone : message court, comme avant */
+  function finExport(m){
+    try{
+      if(m) sessionStorage.setItem(FIN_KEY,JSON.stringify(m)); else m=JSON.parse(sessionStorage.getItem(FIN_KEY)||'null');
+      var x=document.getElementById('nxaFinExport'); if(x) x.remove(); if(!m) return;
+      x=elt('div',document.body,{id:'nxaFinExport',className:m.ok?'':'warn'}); x.setAttribute('role','status');
+      elt('div',x,{textContent:String(m.texte||'')});
+      elt('button',x,{type:'button',textContent:'Compris'}).addEventListener('click',function(){ sessionStorage.removeItem(FIN_KEY); x.remove(); });
+    }catch(e){ console.warn('ClimPilot (P11) message de fin d\'export :',e); }
+  }
   /* rappel discret (bandeau du tableau de bord) : plus de 7 jours sans export complet */
   window.nxaRappelExport=function(){
     var i=exportInfo(), j=i&&i.at?joursDepuis(i.at):null;
@@ -718,6 +765,35 @@
     });
   }
   window.nxaRenderBackups = renderBackups;
+  /* ---------- P11-A : bloc « Sauvegardes » des Paramètres, en lecture seule (docs/MISSION-P11.md § 3.2). « Restaurer » reste dans Sécurité & corbeille. */
+  var SAUV_N=0;
+  function renderSauvParams(){
+    var host=document.getElementById('nxaSauvParams'); if(!host) return;
+    try{
+      var n=++SAUV_N, i=exportInfo(), j=i&&i.at?joursDepuis(i.at):null;
+      host.textContent=''; elt('h2',host,{textContent:'💾 Sauvegardes'});
+      var ligne=function(nom,titre,texte){ var d=elt('div',host,{className:'nxa-sauv'}); d.dataset.ligne=nom; elt('b',d,{textContent:titre}); return elt('div',d,{textContent:texte}); };
+      ligne('supabase','Supabase (l\'hébergeur)','Plan gratuit : Supabase ne fait aucune sauvegarde de ta base. Avec le plan Pro (prévu en juin 2027) : sauvegardes quotidiennes des 7 derniers jours, visibles dans le tableau de bord Supabase (Database › Backups).');
+      var copies=ligne('copies','Copies ClimPilot dans Supabase','Lecture…');
+      var e=ligne('export','Copie hors Supabase',(j==null?'Dernier export complet : aucun.':'Dernier export complet : le '+quand(i.at)+' ('+(j<=0?'moins d\'un jour':j+' jour'+(j>1?'s':''))+').')+
+        (i&&i.incomplet&&(!i.at||String(i.incomplet.at)>String(i.at))?' Dernier essai INCOMPLET le '+quand(i.incomplet.at)+'.':''));
+      elt('button',e.parentNode,{type:'button',className:'btn-ghost btn-sm',textContent:'Aller à l\'export complet'}).addEventListener('click',function(){ go('nx_tools'); });
+      var indispo=function(raison){ if(n===SAUV_N) copies.textContent='Indisponible : '+raison+'.'; };
+      if(!cloudOk()) return indispo('pas connecté au cloud');
+      if(navigator.onLine===false) return indispo('pas de réseau');
+      var ecrit=Date.parse((lsGet('cp2_sync',{})||{}).lastRemote||''), echange=cpSanteLire().derniereSynchroOk||0; /* lus AVANT la demande : un envoi fini entre-temps ne donne pas de fausse alerte */
+      sb.from('climpilot_backups').select('created_at,raison').order('created_at',{ascending:false}).limit(1000).then(function(r){
+        if(n!==SAUV_N) return;
+        if(!r||r.error){ console.warn('ClimPilot (P11) lecture des copies :',r&&r.error&&(r.error.code||r.error.message)); return indispo('le serveur ne répond pas'); }
+        var rows=r.data||[], q=rows.filter(function(b){ return b.raison==='quotidienne'; })[0], t=q?Date.parse(q.created_at):NaN;
+        copies.textContent=(q?'Dernière copie quotidienne : le '+quand(q.created_at):'Aucune copie quotidienne pour l\'instant')+(rows.length?' ; '+rows.length+' copie'+(rows.length>1?'s':'')+' en tout':'')+'. Elles sont dans la même base : elles ne protègent ni d\'une suppression du projet, ni le registre des factures.';
+        /* le serveur copie l'état au premier changement reçu, au plus toutes les 20 h. Alerte si la dernière copie a plus de 48 h, que cet appareil a parlé au serveur
+           depuis moins de 24 h, ET que des données ont été écrites plus de 24 h après cette copie : sans ce dernier point, quelques jours sans travailler donnaient une fausse alerte. */
+        if(q&&Date.now()-t>48*3600000&&Date.now()-echange<86400000&&ecrit-t>86400000){
+          var al=elt('div',copies.parentNode,{className:'nxa-state warn',textContent:'⚠ Des données ont été envoyées depuis, mais aucune nouvelle copie quotidienne n\'a été faite : à vérifier avec Claude. En attendant, fais un export complet.'}); al.dataset.alerte='1'; }
+      }).then(null,function(x){ console.warn('ClimPilot (P11) lecture des copies :',x); indispo('le serveur ne répond pas'); });
+    }catch(x){ console.warn('ClimPilot (P11) bloc Sauvegardes :',x); }
+  }
   window.nxaBackupNow = function(){ snapBackup('manuelle').then(function(r){ if(r&&r.error) toastX('⚠ Sauvegarde impossible : '+r.error.message,'warn'); else toastX('☁️ Sauvegarde enregistrée','ok'); renderBackups(); }); };
   window.nxaRestore = function(id){
     if(!cloudOk()) return;
@@ -763,7 +839,11 @@
   '.nxa-it{margin-top:6px;font-size:13px}.nxa-typing span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:#7d93ad;animation:nxaB 1s infinite}'+
   '.nxa-typing span:nth-child(2){animation-delay:.15s}.nxa-typing span:nth-child(3){animation-delay:.3s}@keyframes nxaB{50%{transform:translateY(-4px);opacity:.5}}'+
   '#nxaSendBtn[disabled]{opacity:.6}'+
-  '@media print{.nxa-fab{display:none!important}}';
+  '#nxaCarteExport{border-left:4px solid #1d5fa8;margin-bottom:14px}.nxa-exp-titre{font-size:15px}.nxa-exp-ou{font-size:13px;margin-top:4px;line-height:1.45;overflow-wrap:anywhere}'+
+  '#nxaFinExport{position:fixed;right:18px;bottom:78px;z-index:12000;width:min(380px,calc(100vw - 36px));box-sizing:border-box;background:#0f5132;color:#fff;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 18px 45px -20px #000}'+
+  '#nxaFinExport.warn{background:#8b4e05}#nxaFinExport button{margin-top:10px;border:0;border-radius:8px;padding:9px 16px;background:#fff;color:#121417;font:inherit;font-weight:700;cursor:pointer}'+
+  '.nxa-sauv{font-size:13px;line-height:1.5;padding:10px 0;border-top:1px solid var(--line,#e3e8ef);overflow-wrap:anywhere}.nxa-sauv button{margin-top:8px}'+
+  '@media print{.nxa-fab,#nxaCarteExport,#nxaFinExport{display:none!important}}';
 
   /* ---------- 8. Démarrage ---------- */
   function boot(tries){
@@ -797,6 +877,8 @@
             document.querySelectorAll('.nx-nav-section').forEach(function(s){ var open=s.dataset.section==='home'; s.classList.toggle('open',open); var t=s.querySelector(':scope > .nx-nav-toggle'); if(t) t.setAttribute('aria-expanded',open?'true':'false'); });
           }
           if(v==='nx_tools'){ var vt=document.getElementById('v-nx_tools'); if(vt&&!document.getElementById('nxaBackups')){ var bx=document.createElement('div'); bx.id='nxaBackups'; vt.insertBefore(bx,vt.firstChild); } renderBackups(); }
+          if(v==='params') renderSauvParams();
+          window.nxaCarteExport(); /* P11-A : la carte suit l'écran (tableau de bord et « Ma journée » seulement) */
           var fab=document.getElementById('nxaFab'); if(fab) fab.style.display=(v==='nx_assist'||v==='wizard'||v==='depform')?'none':'';
         }catch(e){}
         return r;
@@ -807,7 +889,8 @@
       /* attend la session cloud puis relève la boîte ; ensuite toutes les 2 min + au retour sur l'appli */
       var w=0, iv=setInterval(function(){ w++; if(cloudOk()||w>30){ clearInterval(iv); fetchInbox(); publishCatalog(); } },1000);
       setInterval(function(){ if(document.visibilityState==='visible') fetchInbox(); }, 120000);
-      document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') fetchInbox(); });
+      document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible'){ fetchInbox(); window.nxaCarteExport(); } });
+      finExport(); /* message de fin d'export pas encore lu avant un rechargement */
     }catch(e){ try{ console.error('ClimPilot next-assistant', e); }catch(_){} }
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(boot,0); });

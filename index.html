@@ -882,6 +882,7 @@ tbody tr:hover{background:#f7f9fd}
             <button class="btn-dark btn-sm" onclick="pinSet()">🔐 Activer / changer le code</button>
             <button class="btn-ghost btn-sm" onclick="pinRemove()">Désactiver le code</button>
           </div></div>
+        <div class="card" id="nxaSauvParams" style="border-top:3px solid #1d5fa8"><h2>💾 Sauvegardes</h2></div><!-- P11-A : rempli par next-assistant.js (renderSauvParams), lecture seule -->
         <div class="row-actions"><button class="btn-dark" onclick="saveParams()">💾 Enregistrer les paramètres</button><button class="btn-ghost" onclick="resetParams()">↺ Revenir aux valeurs Notion</button></div>
       </section>
 
@@ -2852,7 +2853,7 @@ function exportCSV(){
 /* SAUVEGARDE COMPLÈTE (30/09/2026) : TOUTES les données de ClimPilot (devis, clients, interventions, locations,
    parc d'équipements, contrats, fiches fluides Cerfa, stock, réglages, modèles, références machines…).
    L'ancienne sauvegarde oubliait le parc, les contrats et les fiches fluides. Anciennes sauvegardes toujours lisibles. */
-const NX_BK_SKIP=/^(cp2_pin|cp2_lastbackup|cpnext_history|cpnext_avant_import|cpnext_nav_section|cpnext_notified|cpnext_sante)$|_corrompu_/;
+const NX_BK_SKIP=/^(cp2_pin|cp2_lastbackup|cpnext_history|cpnext_avant_import|cpnext_nav_section|cpnext_notified|cpnext_sante|cpnext_export_reporte)$|_corrompu_/;
 function nxBackupKeys(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^(cp2_|cpnext_)/.test(k)&&!NX_BK_SKIP.test(k))out.push(k);}return out.sort();}
 /* contenu de la sauvegarde de l'appareil (aussi repris tel quel par l'« Export complet », next-assistant.js) */
 function nxExportObjet(){
@@ -4108,7 +4109,7 @@ function markDirty(){if(window.__cpGel)return;_cpEcritures=(_cpEcritures||0)+1;t
    ni synchronisées, ni dans la sauvegarde (NX_BK_SKIP) ; rien n'est noté sur un appareil jamais connecté au cloud.
    Pas de fausse alerte : rien ne s'affiche tant qu'un essai de CETTE ouverture n'a pas échoué, ou n'est pas resté 30 s sans réponse. « Ouverture » =
    lancement, ou retour après plus de 2 minutes sans être à l'écran (appli en arrière-plan, ordinateur en veille) : les échecs d'avant sont oubliés. */
-var _cpPanne={vu:0,essai:0,echec:false,envoiKo:false,session:false,minuteur:null},CP_JOUR=86400000;
+var _cpPanne={vu:0,essai:0,echec:false,envoiKo:false,session:false,lu:false,minuteur:null},CP_JOUR=86400000;
 function cpSanteLire(){let s=null;try{s=JSON.parse(localStorage.getItem('cpnext_sante')||'null');}catch(e){console.warn('ClimPilot (panne) cpnext_sante illisible, repartie de zéro :',e);}
   const o={},n=Date.now();['derniereSynchroOk','nonEnvoyeDepuis'].forEach(k=>{const v=s&&s[k];if(typeof v==='number'&&v>0)o[k]=Math.min(v,n);});return o;} /* horloge reculée : jamais de date dans le futur */
 /* met les deux dates en accord avec « à envoyer » (cp2_dirty) ; fait : 'echange' = le serveur a répondu, 'envoi' = tout ce qui attendait est parti */
@@ -4128,7 +4129,7 @@ function cpSanteEchec(envoi){cpPanneOuverture();const P=_cpPanne;
   if(navigator.onLine===false){if(!P.essai)P.essai=Date.now();}else{P.essai=0;P.echec=true;if(envoi)P.envoiKo=true;}
   cpPanneAfficher();}
 function cpSanteOk(fait){cpPanneOuverture();const P=_cpPanne,panne=P.echec||P.envoiKo||!!P.essai&&Date.now()-P.essai>=30000;
-  P.essai=0;P.echec=false;if(fait==='envoi')P.envoiKo=false;cpSanteMaj(fait);cpPanneAfficher();return panne;}
+  P.essai=0;P.echec=false;P.lu=true;if(fait==='envoi')P.envoiKo=false;cpSanteMaj(fait);cpPanneAfficher();return panne;}
 function cpPanneHorsCo(){return ['login','code','ferme','local'].indexOf(_cpCloud)>=0;} /* pas de connexion : rien ne partira, et le serveur n'est pas en cause */
 function cpPanneEtat(){const P=_cpPanne;if(window.__cpLectureSeule)return {type:P.session?'session':''};
   cpPanneOuverture();const n=Date.now(),s=cpSanteMaj(),hors=cpPanneHorsCo();
@@ -4525,7 +4526,7 @@ async function doLogin(){
     if(error){const m=String(error.message||''),st=error.status||0;
       if(/invalid login credentials/i.test(m))msg.textContent='Email ou mot de passe incorrect';
       else if(/email not confirmed/i.test(m))msg.textContent='Email non confirmé — confirme-le dans Supabase (Authentication → Users)';
-      else if(!st||/fetch|network/i.test(m))msg.textContent='Serveur cloud injoignable — projet Supabase en pause ? (supabase.com/dashboard → Restore)';
+      else if(cpErreurReseau(error)||!st||/fetch|network/i.test(m))msg.textContent='Serveur cloud injoignable — projet Supabase en pause ? (supabase.com/dashboard → Restore)';
       else msg.textContent='Erreur cloud ('+st+') : '+m;
       return;}
     document.getElementById('logPass').value='';
@@ -4579,10 +4580,13 @@ async function cloudLogout(){if(!confirm('Se déconnecter du cloud sur cet appar
   _cpDeconnexionVoulue=true;
   await cpSessionFermerIci('déconnexion de cet appareil');
   if(window.nxStoreReload)nxStoreReload();else location.reload();}
+/* P11-A, lot 0 (23/12/2026) : projet Supabase en pause = HTTP 540. La bibliothèque (2.117.3) ne range pas 540 parmi les pannes passagères : jeton expiré,
+   elle effaçait la session et l'écran de connexion recouvrait l'appli. La même réponse lui est rendue en 503 (« réessaie plus tard ») ; les autres ne sont pas touchées. */
+async function cpFetchPause(url,opts){const r=await fetch(url,opts);return r.status===540?new Response(r.body,{status:503,statusText:'Projet en pause (540)',headers:r.headers}):r;}
 async function initCloud(){
   if(!_cpPanne.minuteur){_cpPanne.minuteur=setInterval(cpPanneAfficher,10000);document.addEventListener('visibilitychange',cpPanneAfficher);}
   if(!(window.supabase&&window.supabase.createClient)){cloudLbl('⚠ cloud non chargé — mode local','err');cpSanteEchec();cpCompteAfficher();return;}
-  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
+  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:cpFetchPause}});
   /* COMPTE : la session est tenue à jour (jeton renouvelé, session fermée par un autre appareil) ; les 9 couches qui lisent SESS suivent sans changement */
   try{sb.auth.onAuthStateChange(cpAuthEvenement);}catch(e){cpAuthJournal('écoute de la session',e);}
   await cpCloudReprendre();
