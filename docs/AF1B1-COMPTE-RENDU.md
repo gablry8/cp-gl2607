@@ -35,14 +35,14 @@
 ## 4. Lot 3 — PDF et XML jamais oubliés (C-N2, option (b))
 ### 4.1 Constat, rouge, vert
 - **Constat (certain, exécuté)** : un dépôt sans réponse ne laissait aucune marque, le PDF n'était jamais renvoyé. Un appareil connecté plus de 2,5 s après l'ouverture n'était jamais rapproché du registre.
-- **Rouge** sur `main` : 32 échecs sur 56. **Vert** : 57 / 57.
+- **Rouge** sur `main` : 33 échecs sur 57. **Vert** : 58 / 58.
 ### 4.2 Correction
 - La copie porte la marque « à déposer » **avant** l'appel. Elle part après un dépôt réussi.
 - Reprises : à chaque connexion, au retour du réseau, après un envoi accepté, et toutes les 2 minutes tant qu'un fichier attend. Un seul rapprochement par connexion.
 - Anciennes copies sans marque : déposées si le serveur n'a rien. Copies venues du serveur : marquées, jamais renvoyées.
 - Refus du serveur : un essai par ouverture, le bandeau dit « refusé ». « Réessayer » le retente.
 - Bandeau (B5) : après un échec ou 30 s ; ordre rouge, « connexion fermée », PDF, orange. Un appel sans réponse est abandonné à 25 s (délai existant), le bandeau peut donc venir à 25 s.
-- Registre des documents : « PDF pas encore sur le serveur (émise sur un autre appareil) ». Rien de nouveau dans les données synchronisées.
+- Registre des documents : « PDF pas encore sur le serveur (émise sur un autre appareil) ». Rien de nouveau dans les données synchronisées. Un premier jet n'affichait pas la ligne si l'écran était déjà ouvert : vu par le passage WebKit de la CI, corrigé (`85289e7`), avec son test.
 - Réponse perdue (B6) : PDF et XML refabriqués seulement si le contenu du serveur est celui que l'appareil avait envoyé **et** si le PDF ressort pareil. Vérifié pour les quatre sortes de factures : **identiques au caractère près** à une émission normale.
 ### 4.3 Deux défauts trouvés en route, corrigés
 - **Facture identique prise pour « modifiée » (certain)** : PostgreSQL range les clés du contenu dans un autre ordre (vérifié sur la version 16 locale), et l'appli comparait texte à texte. Après une réponse perdue, le même clic affichait à tort « modifié depuis » et ne faisait pas de PDF. Comparaison refaite sans tenir compte de l'ordre.
@@ -53,6 +53,10 @@
 - Enregistrer un **devis ouvert pendant cette même fenêtre** passe par l'ancien formulaire.
 - L'étiquette du menu « facture(s) en attente d'émission » compte aussi un avoir en attente : le mot est faux dans ce cas.
 - Une facture émise ici dont la copie a été effacée de l'appareil s'affiche « émise sur un autre appareil » : l'appli ne peut pas faire la différence.
+- **Suite AG, essai « heure corrigée en arrière »** : rouge sous WebKit 2 fois sur 3 sur cette branche, vert 8 fois sur 8 juste avant.
+  - **Certain** : l'essai est fragile, sur `main` aussi. À chaque ouverture, l'appli enregistre son suivi mensuel vers 2 s, puis l'envoie 4 s après. L'essai n'attend que 6 s avant de refermer. En réduisant cette attente à 4,9 ou 5,2 s (Chromium), `main` et la branche donnent la même trace que le rouge : 2 envois, un rechargement, puis la carte.
+  - **Probable** : même cause sous WebKit, sur une machine lente. Pas rejoué sous WebKit, absent de cette session.
+  - **À faire** (outillage) : attendre la fin de l'envoi au lieu de 6 s fixes.
 
 ## 6. Pas vérifié
 - Le vrai serveur : tout est joué sur un serveur simulé. Ton essai (§ 7) est le premier passage sur la base TEST.
@@ -72,11 +76,15 @@
 ## 8. Preuves
 | Contrôle | Résultat |
 |---|---|
-| Suite AK, nouvelle | **130 / 0** ; rouge sur `main` : 25 échecs sur 35 (lot 1), 26 sur 40 (lot 2), 32 sur 56 (lot 3) |
+| Suite AK, nouvelle | **131 / 0** ; rouge sur `main` : 25 échecs sur 35 (lot 1), 26 sur 40 (lot 2), 33 sur 57 (lot 3) |
 | Contre-épreuves | 10 corrections retirées une par une, toutes attrapées (2 à 23 échecs). Pour le SIRET, il faut retirer les deux arrêts : l'un couvre l'autre |
 | Suites voisines (toutes sauf Q), code du lot 3 | aucun échec dû au code. La suite D (vitesse) a échoué une fois, machine surchargée ; rejouée au calme : 18 / 0 |
-| Essai automatisé de la copie d'essai (adresse fictive, serveur simulé) | 13 / 13 sur PC et au format iPhone ; 32 écrans, 0 erreur JavaScript, 0 ligne « Content Security Policy » |
-| Suite Q cinq fois, batterie complète, `faketime` (26/12, 27/12, 05/01/2027), CI | **en cours**, résultats à écrire ici |
+| Essai automatisé de la copie d'essai (adresse fictive, serveur simulé) | avant la dernière correction (`85289e7`) : 13 / 13 sur PC et au format iPhone ; 32 écrans, 0 erreur JavaScript, 0 ligne « Content Security Policy » |
+| Suite Q, cinq fois | **64 / 64** à chaque passage (sur `0d0d888`) |
+| `faketime` : samedi 26/12, dimanche 27/12, 05/01/2027 | suites AK, C, AD, E, G, H, I, N, P, U, V, W, Y, Z : **0 échec** aux trois dates ; AK rejouée après la dernière correction : 131 / 0 trois fois |
+| Batterie complète, cette machine | `13d278f` : **2 216 / 0, 0 SKIP**, les 5 « À TRANCHER » connus. `85289e7` : **2 217 / 0, 0 SKIP**, les mêmes 5 (un contrôle de plus) |
+| CI, « batterie complète » | `13d278f` : **verte sur les deux événements**, 2 212 / 0 / 2 SKIP connus. `85289e7` : **verte sur les deux événements**, 2 213 / 0 / 2 SKIP connus. Seuls des documents ont changé après `85289e7` |
+| CI, WebKit (indicatif, le moteur de l'iPhone) | `13d278f` : rouge, 7 échecs non classés : 5 sont le bruit connu du géocodage coupé par le banc (maintenant classé), 1 était le défaut du registre ci-dessus, 1 est dans la suite AG, non modifiée. `85289e7` : **vert** sur le push ; **rouge** sur la demande de fusion pour un seul contrôle, celui de la suite AG (§ 5). Ce travail ne bloque rien |
 | Golden | `git diff --stat origin/main -- tests/golden` : **vide** |
 | Contrôle des secrets | rien signalé, aucune dérogation |
 
@@ -86,17 +94,17 @@
  next-addons.js              |   7 +-
  next-avoir.js               |   1 +
  next-devis2.js              |   2 +-
- next-emission.js            | 204 +++++++++++++++++++++----
+ next-emission.js            | 206 +++++++++++++++++++++----
  next-theme.css              |   2 +-
  sw.js                       |   2 +-
  tests/LISEZMOI.md           |  12 ++
  tests/banc-appareils.mjs    |  25 ++-
  tests/isolation/rapport.mjs |   2 +-
  tests/run-all.sh            |   3 +-
- tests/suiteAK-factures.mjs  | 364 ++++++++++++++++++++++++++++++++++++++++++++
+ tests/suiteAK-factures.mjs  | 367 ++++++++++++++++++++++++++++++++++++++++++++
  tests/suiteH-superpdp.mjs   |   9 +-
- tests/webkit/classement.mjs |   2 +-
- 14 files changed, 620 insertions(+), 60 deletions(-)
+ tests/webkit/classement.mjs |   3 +-
+ 14 files changed, 625 insertions(+), 61 deletions(-)
 ```
 `VERSION` et `NX_VERSION` inchangés, cache 1143 → 1144. Aucune enveloppe ajoutée, aucun `catch` vide ajouté, aucune clé dans `SYNC_KEYS`, rien dans `supabase/`. Aucun montant, arrondi ni mention changé.
 **Banc de test** : `calme()` attend que l'émission soit branchée (suite Q, partie 7), et le serveur simulé rend les contenus comme PostgreSQL. Détail dans `tests/LISEZMOI.md`.
