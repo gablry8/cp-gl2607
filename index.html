@@ -2369,13 +2369,14 @@ function devisFromDim(type,kit){
 }
 
 /* ============ DEPANNAGES ============ */
-function nextFacNum(){
-  const y=new Date().getFullYear();
-  let sq=load(LS.facseq,{year:y,seq:0});
-  if(sq.year!==y)sq={year:y,seq:0};
-  sq.seq++;save(LS.facseq,sq);
-  return 'F-'+y+'-'+String(sq.seq).padStart(3,'0');
-}
+/* AF1-B1a (Q7, 24/12/2026) — « Facturer » cliqué PENDANT le démarrage : tant que next-emission.js n'a pas branché l'émission (window.cpEmissionBranchee, posé
+   à la fin de son envelopper()), les fonctions ci-dessous numérotaient sur l'appareil (F-AAAA-001 jamais arrivé au registre) et, sans next-devis2.js, à un mauvais
+   montant. cpFactureAttend() est appelée en PREMIÈRE ligne des quatre fonctions de facturation (et par next-devis2.js avant son enregistrement) : elle rend le
+   message (affiché) tant que ce n'est pas branché, sinon ''. L'essai à blanc de next-emission.js rejoue ces fonctions APRÈS le branchement : elle le laisse passer. */
+const CP_DEMARRE_MSG='ClimPilot finit de démarrer : aucune facture n\'a été émise. Réessaie dans quelques secondes. Si ce message revient, ferme complètement l\'appli et rouvre-la.';
+function cpFactureAttend(muet){if(window.cpEmissionBranchee===true)return '';if(!muet)alert(CP_DEMARRE_MSG);return CP_DEMARRE_MSG;}
+/* dernière défense : le cœur ne donne plus jamais de numéro de facture (next-emission.js le fait : série TEST sur l'appareil, série F par le serveur) */
+function nextFacNum(){throw new Error('Numéro de facture non attribué : l\'émission n\'est pas branchée (AF1-B1a).');}
 function depRate(d){return d.rateChoice==='custom'?(Number(d.rateCustom)||0):(Number(d.rateChoice)||P.dep.taux);}
 /* minimum facturé quand on se déplace (client absent, dépannage impossible) : réglage, sinon ½ h au taux dépannage */
 function depMin(){const v=Number(P.dep&&P.dep.minDepart);return v>0?v:Math.round((Number(P.dep&&P.dep.taux)||0)*0.5*100)/100;}
@@ -2544,7 +2545,7 @@ function saveDep(){formToDep();
   const i=DEP.findIndex(x=>x.id===curDep.id);if(i>=0)DEP[i]=curDep;else DEP.push(curDep);
   save(LS.dep,DEP);updateBadges();toast('💾 Intervention enregistrée');
 }
-function factureDep(){formToDep();
+function factureDep(){if(cpFactureAttend())return;formToDep();
   if(!curDep.cNom){alert('Renseigne le client avant de facturer.');return;}
   if(!curDep.facNum){curDep.facNum=nextFacNum();curDep.facDate=todayISO();}
   if(curDep.statut==='brouillon')curDep.statut='facturee';
@@ -2633,7 +2634,7 @@ const IC_HAND='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" strok
 const IC_CUBE='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>';
 function printFacture(){
   formToDep();
-  if(!curDep.facNum){if(confirm('Pas encore de n° de facture. En attribuer un maintenant ? (numérotation continue F-'+new Date().getFullYear()+'-XXX)')){factureDep();}else{return;}}
+  if(!curDep.facNum){if(confirm('Pas encore de n° de facture. En attribuer un maintenant ? (numérotation continue F-'+new Date().getFullYear()+'-XXX)')){factureDep();if(!curDep.facNum)return;}else{return;}} /* AF1-B1a : aucun numéro = rien d'imprimé */
   const d=curDep,c=computeDep(d),E=P.entreprise||{};
   const OR='#121417';
   const today=new Date().toLocaleDateString('fr-FR');
@@ -3277,7 +3278,7 @@ function askMode(){const r=prompt('Mode de règlement ?\nVirement / Chèque / Es
 const NX_ENC_ANNULE='Encaissement non enregistré (annulé)';
 /* trace d'un encaissement annulé : on garde la date, le mode et le moment de l'annulation (rien ne disparaît sans trace) */
 function nxTraceEncaissement(o,payeLe,mode){(o.encaissementsAnnules=o.encaissementsAnnules||[]).push({payeLe:payeLe||null,mode:mode||'',annuleLe:new Date().toISOString()});}
-function facturerDevis(id,which){
+function facturerDevis(id,which){if(cpFactureAttend())return;
   const d=DEVIS.find(x=>x.id===id);if(!d)return;
   const refus=cpRefusFacture(d);if(refus){toast(refus);return;} /* AF1-bis / AF1-ter : remplacé, annulé, ou une autre facture vivante dans la famille */
   const c=compute(d);const today=todayISO();
@@ -3340,7 +3341,7 @@ function annulerEncaissement(kind,id,which){
   updateBadges();if(window._curView==='dash')renderDash();if(window._curView==='recettes')renderRecettes();
   toast('↺ Encaissement annulé : la facture repasse « en attente » (trace gardée). S\'il a déjà été déclaré, vois la correction avec ta comptable.');
 }
-function facturerLoc(id){const l=LOC.find(x=>x.id===id);if(!l)return;
+function facturerLoc(id){if(cpFactureAttend())return;const l=LOC.find(x=>x.id===id);if(!l)return;
   if(l.fac){toast('Déjà facturée ('+l.fac.num+')');return;}
   const c=computeLoc(l);
   if(!(c.totalHT>0.005)){toast('Rien à facturer : montant nul (complète la location)');return;}
@@ -3621,7 +3622,7 @@ function ctrPeriod(c,todayS){
   const y=Number(t.slice(0,4));return {key:y,du:y+'-01-01',au:y+'-12-31',anniv:false};
 }
 function ctrPeriodLbl(f){return f&&f.du&&f.au?'période du '+new Date(f.du+'T00:00:00').toLocaleDateString('fr-FR')+' au '+new Date(f.au+'T00:00:00').toLocaleDateString('fr-FR'):'année '+(f?f.annee:'');}
-function facturerContrat(id){const c=CTR.find(x=>x.id===id);if(!c)return;
+function facturerContrat(id){if(cpFactureAttend())return;const c=CTR.find(x=>x.id===id);if(!c)return;
   const p=ctrPeriod(c),y=p.key;
   c.facs=c.facs||[];
   if(c.facs.some(f=>f.annee===y)){toast((p.anniv?'Période':'Année')+' '+y+' déjà facturée ('+c.facs.find(f=>f.annee===y).num+')');return;}

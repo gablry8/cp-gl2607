@@ -515,6 +515,7 @@
   /* ---------- avoirs ---------- */
   window.nxAvoirEmit=function(o){
     if(window.__cpLectureSeule) return Promise.resolve({err:'Onglet en lecture seule'});
+    var attend=cpFactureAttend(true); if(attend) return Promise.resolve({err:attend});   /* AF1-B1a : appli pas finie de démarrer */
     if(typeof window.nxAvoirBuild!=='function') return Promise.resolve(window.nxCreateAvoir(o));
     var b=window.nxAvoirBuild(o,'PROVISOIRE-AV'); if(b.err) return Promise.resolve(b);
     var model=null; try{ var AVL=nxAvoirs(); AVL.push(b.av); try{ model=window.nxEinvModelLive('PROVISOIRE-AV'); } finally{ AVL.splice(AVL.indexOf(b.av),1); } }catch(e){}
@@ -820,6 +821,10 @@
     var mg=window.cpMerge; if(typeof mg==='function'&&!mg._nxem){ var wm=function(B,L,R){ var out=mg.apply(this,arguments); try{ return protegerFusion(B||{},L||{},R||{},out); }catch(e){ console.warn('ClimPilot (fusion) protection des factures :',e); return out; } }; wm._nxem=true; window.cpMerge=wm; }
     /* onglet en lecture seule : pas de synchro */
     ['pushState','pullState','markDirty'].forEach(function(f){ var o=window[f]; if(typeof o!=='function'||o._nxro) return; var w=function(){ if(window.__cpLectureSeule) return; return o.apply(this,arguments); }; w._nxro=true; window[f]=w; });
+    /* AF1-B1a (Q7) : repère « branché », lu par cpFactureAttend() (index.html) — posé en DERNIER, seulement si tout ce qui donne un numéro passe par ici ;
+       sinon « Facturer » et « Avoir » restent refusés avec un message (jamais un numéro fabriqué par le cœur) */
+    var manque=Object.keys(SORTES).map(function(k){ return SORTES[k].fn; }).concat(['nextFacNum','nxCreateAvoir']).filter(function(f){ return !(typeof window[f]==='function'&&window[f]._nxem); });
+    window.cpEmissionBranchee=!manque.length; if(manque.length) console.warn('ClimPilot (AF1-B1a) émission non branchée : '+manque.join(', '));
   }
   function numDe(kind,id,which){
     if(kind==='devis'){ var d=(DEVIS||[]).find(function(x){ return x.id===id; }); var f=d&&(which==='acompte'?d.facAcompte:d.facSolde); return f&&f.num; }
