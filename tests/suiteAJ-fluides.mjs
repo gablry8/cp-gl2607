@@ -2,6 +2,7 @@
 //  TÉMOIN : empreinte du HTML imprimé (printFicheFlu) de trois fiches fixes, prise sur l'ancien code (b4d1279) : la correction ne change pas le document.
 //  AJ1 : la fiche garde SON détecteur (retrouvé par n° + modèle, jamais par sa position) ; « aucun » l'enlève ; détecteur par défaut proposé seulement si un contrôle est fait.
 //  AJ2 : réponse au contrôle d'étanchéité obligatoire, alerte au-dessus du seuil calculé (leak() de next-mod-entretien.js), PRP de l'ancien fluide vidé (4 chemins).
+//  AJ3 : fluide vierge à PRP élevé hors mise en service et assemblage → alerte à confirmer (dictée comprise).
 //  Chaque contrôle est joué dans les DEUX modes : guidé, et « Tout afficher » (clé cpnext_flu_guide = false).
 // Horloge figée sur REF, données fictives, serveur coupé (lib.mjs). « Enregistrer » = le vrai bouton de la fiche, s'il est visible.
 import crypto from 'crypto';
@@ -184,6 +185,23 @@ await deuxModes('AJ2e — PRP effacé (ou charge effacée) : t éq. CO₂ vides'
   const x = await jouer(true, async () => { await AJ.ouvrir(); nxfgGo(1); nxfgNext(); await AJ.dodo(30); const a = nxfgTest.ST.step, m = document.getElementById('nxfgMsg').textContent; await AJ.mettre({ fl_ctrl: 'ok' }); nxfgNext(); await AJ.dodo(30); const b = nxfgTest.ST.step; closeModal('mFlu'); return { a, m, b }; });
   r('AJ2 — mode guidé, étape Intervention : « Suivant » demande la réponse au contrôle, puis laisse passer', x.a === 1 && /étanchéité/.test(x.m) && x.b === 2, x);
 }
+
+/* ================= AJ3 — lot 3 : fluide vierge à PRP élevé hors mise en service ================= */
+const VIERGE = /vierge/i;
+const refusPuisOui = async (o) => { AJ.mat({}); await AJ.nouvelle(Object.assign({ fl_ctrl: 'ok' }, o)); const recap = await AJ.recap(); __oui = false; const non = await AJ.enregistrer(); __oui = true; __dlg.length = 0; const oui = await AJ.enregistrer(); return { recap, non, oui, rouvrable: oui.fait }; };
+await deuxModes('AJ3 — R404A, 5 kg, PRP 3922, dépannage, 2 kg vierge : alerte à confirmer ; Annuler = retour à la fiche, rien d\'enregistré ; OK = enregistrée', refusPuisOui,
+(x, g) => x.non.dlg.length === 1 && VIERGE.test(x.non.dlg[0]) && /3922/.test(x.non.dlg[0]) && x.non.refus && x.oui.fait && x.oui.fiche.qv === 2 && (!g || VIERGE.test(x.recap)), { fl_fluide: 'R404A', fl_charge: '5', fl_prg: '3922', fl_nature: 'depannage', fl_qv: '2' });
+await deuxModes('AJ3 — même cas en maintenance, PRP absent : alerte sur le nom R404A', refusPuisOui,
+(x) => x.non.dlg.length === 1 && VIERGE.test(x.non.dlg[0]) && x.non.refus && x.oui.fait, { fl_fluide: 'R404A', fl_charge: '5', fl_nature: 'entretien', fl_qv: '2' });
+await deuxModes('AJ3 — PRP 2500 tout juste (le seuil est compris) : alerte à confirmer', refusPuisOui,
+(x) => x.non.dlg.length === 1 && x.non.refus && x.oui.fait, { fl_fluide: 'Autre', fl_charge: '5', fl_prg: '2500', fl_nature: 'depannage', fl_qv: '1' });
+await deuxModes('AJ3 — dépannage dicté (R404A écrit « R-404A », 2 kg, sans PRP) : tout passe en vierge → alerte à confirmer', async () => {
+  const L = {}; for (const nom of ['R404A', 'r-404a']) { AJ.mat({}); await AJ.ouvrir(); closeModal('mFlu'); __dlg.length = 0; nxcFromIntervention({ client: 'Boulangerie Dupré', date: __REF.jour, itype: 'dep' }, { nom, charge: 2 }); await AJ.dodo(140); await AJ.mettre({ fl_desc: 'Groupe fictif', fl_charge: '5', fl_ctrl: 'ok' }); __oui = false; const e = await AJ.enregistrer(); __oui = true; closeModal('mFlu'); L[nom] = { fl: document.getElementById('fl_fluide').value, qv: document.getElementById('fl_qv').value, refus: e.refus, dlg: e.dlg }; } return L; },
+(x) => ['R404A', 'r-404a'].every((k) => x[k] && x[k].fl === 'R404A' && x[k].qv === '2' && x[k].refus && x[k].dlg.length === 1 && VIERGE.test(x[k].dlg[0])));
+for (const [nom, o] of [['2 kg de R404A RÉGÉNÉRÉ en dépannage', { fl_fluide: 'R404A', fl_charge: '5', fl_prg: '3922', fl_nature: 'depannage', fl_qreg: '2' }], ['R32 vierge en dépannage', { fl_fluide: 'R32', fl_charge: '1', fl_prg: '675', fl_nature: 'depannage', fl_qv: '0.5' }],
+  ['R404A vierge à la mise en service', { fl_fluide: 'R404A', fl_charge: '5', fl_prg: '3922', fl_nature: 'mes', fl_qv: '5' }], ['R404A vierge à l\'assemblage', { fl_fluide: 'R404A', fl_charge: '5', fl_prg: '3922', fl_nature: 'assemblage', fl_qv: '5' }]])
+  await deuxModes(`AJ3 — ${nom} : aucune alerte sur le fluide vierge, enregistrée`, refusPuisOui, (x) => x.non.fait && x.non.dlg.length === 0 && !VIERGE.test(x.recap), o);
+
 
 r('Aucune erreur JavaScript pendant la suite', errs.length === 0, errs.slice(0, 4).join(' | '));
 await ctx.close(); await closeBrowser();

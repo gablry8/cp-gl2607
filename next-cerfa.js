@@ -35,7 +35,8 @@
     demantelement:'Démantèlement',autre:'Autre'};
   var HFC=/^R(32|125|134A|143A|404A|407[A-H]?|410A|413A|417A|422[A-D]?|427A|437A|438A|442A|448A|449[A-C]?|450A|452[A-C]?|453A|454[A-C]?|455A|507A?|508[AB]?|513A|515B|23|227EA|236FA|245FA)$/i;
   var HFO=/^R(1234YF|1234ZE|1233ZD|1336MZZ)/i;
-  function famille(fl){ fl=String(fl||'').toUpperCase().replace(/[\s-]/g,''); if(HFC.test(fl)) return 'HFC'; if(HFO.test(fl)) return 'HFO'; if(/^R(22|123|124|142B|401|402|408|409)/.test(fl)) return 'HCFC'; if(/^R(290|600A?|1270|744|717)$/.test(fl)) return 'naturel'; return ''; }
+  function fluNorm(fl){ return String(fl||'').toUpperCase().replace(/[\s-]/g,''); }   /* « r-404a », « R 404A » → R404A */
+  function famille(fl){ fl=fluNorm(fl); if(HFC.test(fl)) return 'HFC'; if(HFO.test(fl)) return 'HFO'; if(/^R(22|123|124|142B|401|402|408|409)/.test(fl)) return 'HCFC'; if(/^R(290|600A?|1270|744|717)$/.test(fl)) return 'naturel'; return ''; }
   window.nxcFamille = famille;
 
   /* ---------- 1. champs complémentaires dans la fiche ---------- */
@@ -132,6 +133,7 @@
   /* CORRECTIF-FLUIDES : UNE seule fonction de contrôle, lue par le récapitulatif guidé (problems(), next-flu-guide.js), par les alertes en direct
      et par l'enregistrement, dans les deux modes. bad = enregistrement refusé ; confirm = alerte à confirmer ; warn = simple alerte.
      ctrl = ce qui manque à la réponse « contrôle d'étanchéité ». Fiche signée ou annulée (lecture seule) : rien à dire. */
+  var PRP_VIERGE=2500;   /* seuil relu le 24/12/2026 (sources : docs/CORRECTIF-FLUIDES-COMPTE-RENDU.md) */
   window.nxcControles=function(){
     var o={bad:[],confirm:[],warn:[],ctrl:''}, id=g('fl_id');
     if(id && cpFluVerrou((FLU||[]).find(function(x){ return x.id===id; }))) return o;
@@ -145,6 +147,10 @@
       else if(lk.m>0) o.warn.push('Contrôle d\'étanchéité non réalisé, alors que cet équipement y est soumis d\'après le calcul : '+lk.txt+'. Équipement hermétique : seuil différent, à vérifier sur la plaque');
     }
     if(o.ctrl) o.bad.push(o.ctrl);
+    /* lot 3 : fluide vierge à PRP élevé hors mise en service et assemblage. PRP lu sur la fiche ; absent, seul le nom R404A alerte (pas de table de PRP ici). */
+    var fl=fluNorm(g('fl_fluide')), prg=num(g('fl_prg'));
+    if(num(g('fl_qv'))>0 && nat!=='mes' && nat!=='assemblage' && (prg>=PRP_VIERGE||(!(prg>0)&&fl==='R404A')))
+      o.confirm.push('Fluide VIERGE à PRP élevé ('+g('fl_fluide')+(prg>0?', PRP '+prg:'')+') chargé hors mise en service : usage réglementé, vérifie avant de charger');
     return o;
   };
   /* AVIS = remarques de la dictée ; REFUS = un enregistrement vient d'être refusé (le message reste tant que la cause est là) */
@@ -227,7 +233,7 @@
   function openFluFromIntervention(meta,fx){
     var warn=['Vérifie le type de fluide chargé (vierge / recyclé / régénéré)'];
     window.openFlu(null,{client:meta.client,date:meta.date,nature:meta.itype==='mes'?'mes':'depannage',warn:warn,detAdr:meta.detAdr||'',detVille:meta.detVille||'',detSiret:meta.detSiret||''});
-    var fl=String(fx.nom||'').toUpperCase().replace(/\s/g,'');
+    var fl=fluNorm(fx.nom);
     var sel=document.getElementById('fl_fluide');
     if(sel && fl){ var opt=[].find.call(sel.options,function(o){ return o.value.toUpperCase()===fl; }); if(opt) sel.value=opt.value; else { sel.value='Autre'; warn.push('Fluide « '+fx.nom+' » à préciser en observations'); } nxcFluide(); }
     if(fx.charge) s('fl_qv', num(fx.charge));
@@ -358,7 +364,7 @@
           if(document.getElementById('fl_prg')){
             if(v.serie && !g('fl_ident')) s('fl_ident','SN '+v.serie);
             var sel=document.getElementById('fl_fluide');
-            if(sel && v.fluide){ var fl=v.fluide.toUpperCase().replace(/\s/g,''); var opt=[].find.call(sel.options,function(o){ return o.value.toUpperCase()===fl; }); sel.value=opt?opt.value:'Autre'; }
+            if(sel && v.fluide){ var fl=fluNorm(v.fluide); var opt=[].find.call(sel.options,function(o){ return o.value.toUpperCase()===fl; }); sel.value=opt?opt.value:'Autre'; }
             nxcFluide(); /* fluide d'abord : le PRP et le tonnage lus AVEC lui restent */
             if(v.prg) s('fl_prg', num(v.prg)); if(v.teq) s('fl_teq', num(v.teq));
             if(v.charge) s('fl_charge', num(v.charge));
