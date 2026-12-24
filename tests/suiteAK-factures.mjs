@@ -2,12 +2,14 @@
 //  AK1 (lot 1, Q7) : « Facturer » et « Avoir » cliqués PENDANT le démarrage de l'appli, avant que next-emission.js soit branché.
 //  AK2 (lot 2, C-N3) : facturation réelle commencée, mais appareil pas connecté, SIRET manquant ou décision introuvable ; avoir d'un document d'essai (B3) ;
 //      confirmation avant un document TEST (Q4). Lignes N8 à N13 du dossier.
+//  AK3 (lot 3, C-N2, option (b)) : PDF et XML d'une facture émise jamais oubliés — marque avant l'envoi, reprises, refus, anciennes copies, bandeau (B5),
+//      registre des documents d'un autre appareil, réponse perdue (B6). Lignes N5, N6, N7 et B2 du dossier.
 // Banc : tests/banc-appareils.mjs (vrai démarrage de l'appli, serveur commun simulé). Clics par l'ÉCRAN, couches retenues par une route.
 // Horloge de la page : REF.horloge (tests/lib.mjs). Compte, entreprise et clients fictifs. Aucun réseau.
 import { rec, RES, REF, SEED } from './lib.mjs';
 import { ecrireResultats } from './env.mjs';
 import fs from 'node:fs';
-import { serveurCommun, appareil, calme, lire, jsonb, rouvrir, seConnecter, fermerNavigateur } from './banc-appareils.mjs';
+import { serveurCommun, appareil, calme, lire, jsonb, rouvrir, seConnecter, couper, retablir, fermerNavigateur } from './banc-appareils.mjs';
 import { out } from './env.mjs';
 const G = 'Factures sûres (AF1-B1a)', j = (o) => JSON.stringify(o), AN = REF.an;
 const r = (nom, ok, detail) => rec(G, nom, !!ok, typeof detail === 'string' ? detail : j(detail));
@@ -218,6 +220,142 @@ essai(2, 'AK2f', async (O) => {
 essai(2, 'AK2g', async (O) => {
   const A = await O('pc', { cles: { cp2_facturation: { debut: (REF.annee + 1) + '-01-01', decideLe: REF.horloge, anciens: {}, renommes: {}, v: 1 } } }); await calme(A.S, A); A.dialogues.length = 0; const e = await facturerContratEcran(A); await fermerPdf(A); const b = await etat(A), m = await modeDe(A);
   r('AK2g (N11) — témoin, date de début à venir, connecté : document TEST sans question, comme aujourd\'hui', !e && b.ctr === T1 && b.srv === '' && A.dialogues.length === 0 && m.mode === 'demo', { e, b, m, dlg: messages(A) });
+});
+
+/* ================= AK3 — PDF et XML jamais oubliés (C-N2, option (b)) ================= */
+const FIC = (A) => lire(A.S, A, () => { const o = JSON.parse(localStorage.getItem('cpnext_docs_fichiers') || '{}'), r = {}; Object.keys(o).forEach((n) => { r[n] = { html: (o[n].html || '').length, xml: (o[n].xml || '').length, aDeposer: o[n].aDeposer || null, depose: o[n].depose === true }; }); return r; });
+const auServeur = (S, num) => { const d = S.docs.find((x) => x.num === num); return !!(d && d.fichiers_hash && d.html && /CrossIndustryInvoice/.test(d.xml || '')); };
+const depots = (S, dev) => S.depots.filter((x) => !dev || x.dev === dev).length;
+/* bandeau : texte, et rectangle entier dans l'écran (pas dans le menu replié, pas coupé) */
+const bandeau = (A) => lire(A.S, A, () => { cpPanneAfficher(); const b = document.getElementById('cpPanne'); if (!b) return { t: '' }; const q = b.getBoundingClientRect(), m = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+  return { t: b.innerText.trim(), type: b.className, visible: q.width > 50 && q.height > 20 && q.left >= 0 && q.right <= innerWidth + 0.5 && q.top >= 0 && q.bottom <= innerHeight && !!(m && (m === b || b.contains(m))) }; });
+const TXT_PDF = (n) => n + ' : PDF pas encore sauvegardé sur le serveur', contratRapide = async (A) => { const e = await facturerContratEcran(A); await fermerPdf(A); return e; };
+const avancer = async (A, ms) => { await A.p.clock.fastForward(ms); await A.p.waitForTimeout(400); await calme(A.S, A); };
+const vueDocs = async (A) => { await menu(A, 'dash'); await menu(A, 'nx_docs'); await A.p.waitForTimeout(500); return lire(A.S, A, (n) => { const l = [...document.querySelectorAll('#nxDocs tbody tr')].find((x) => x.innerText.includes(n)); return l ? l.innerText.replace(/\s+/g, ' ').trim() : ''; }, F1); };
+
+/* le rapprochement fait 2,5 s après l'ouverture est passé : sinon, sur une machine chargée, il tombe au milieu de l'essai (et répare la facture avant l'heure) */
+const pose = async (A) => { for (let i = 0; i < 60 && !appels(A, 'climpilot_documents'); i++) await A.p.waitForTimeout(150); await calme(A.S, A); };
+/* a) N5 : la marque « à déposer » est posée AVANT l'appel ; réponse jamais arrivée, appli rouverte : déposé */
+for (const quoi of ['facture', 'avoir']) essai(3, 'AK3a — ' + quoi, async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; if (quoi === 'avoir') await contratRapide(A);
+  const num = quoi === 'avoir' ? 'AV-' + AN + '-001' : F1; S.fichiers.pc = 'pendu'; if (quoi === 'avoir') await avoirEcran(A, F1); else await contratRapide(A); await fermerPdf(A); const a = (await FIC(A))[num] || {};
+  r(`AK3a (N5) — ${quoi}, dépôt sans réponse : la copie de l'appareil porte déjà la marque « à déposer »`, a.html > 100 && a.xml > 100 && !!a.aDeposer && !a.depose && !auServeur(S, num), a);
+  S.fichiers.pc = null; await rouvrir(S, A); await A.p.waitForTimeout(1500); await calme(S, A); const b = (await FIC(A))[num] || {};
+  r(`AK3a (N5) — ${quoi} : appli rouverte → PDF et XML déposés, marque retirée`, auServeur(S, num) && b.depose && !b.aDeposer, { b, serveur: auServeur(S, num), depots: S.depots });
+});
+/* N6 et g) : échec réseau du dépôt → bandeau à l'écran ; reprise toutes les 2 minutes ; le bandeau part */
+for (const tel of [true, false]) essai(3, 'AK3b — ' + (tel ? 'téléphone 390 × 664' : 'PC'), async (O) => {
+  const A = await O(tel ? 'tel' : 'pc', { tel }); await pose(A); const S = A.S; S.fichiers[A.dev] = 'reseau'; await contratRapide(A); const a = await bandeau(A), n0 = depots(S);
+  r(`AK3b (N6) — ${tel ? 'téléphone 390 × 664' : 'PC'} : dépôt en échec → bandeau visible à l'écran avec le numéro`, a.t === TXT_PDF(F1) && a.visible && a.type === 'pdf', a);
+  await clic(A, '#cpPanne'); const m = plat(await A.p.locator('#mPanne .bd').innerText().catch(() => '')); r(`AK3b (B5) — ${tel ? 'téléphone' : 'PC'}, toucher le bandeau : l'explication dit que la facture est enregistrée et que le PDF n'est que sur cet appareil`, m.includes(F1) && /bien enregistrée/.test(m) && /que sur cet appareil/.test(m), m.slice(0, 400));
+  await A.p.evaluate(() => { const x = document.getElementById('mPanne'); if (x) closeModal('mPanne'); }); S.fichiers[A.dev] = null; const w = S.ecritures; await avancer(A, 121000); const b = await bandeau(A), f = (await FIC(A))[F1] || {};
+  r(`AK3b — ${tel ? 'téléphone' : 'PC'} : reprise au bout de 2 minutes, sans rien toucher → déposé, bandeau parti`, auServeur(S, F1) && f.depose && !f.aDeposer && !/PDF/.test(b.t) && depots(S) === n0 + 1, { b, f, depots: S.depots, n0, ecritures: S.ecritures - w });
+  await avancer(A, 121000); r(`AK3b — ${tel ? 'téléphone' : 'PC'} : une fois déposé, plus aucun appel`, depots(S) === n0 + 1, S.depots);
+});
+/* g) sans réponse : rien avant 30 s, bandeau après ; plusieurs factures : un nombre */
+essai(3, 'AK3c', async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; S.fichiers.pc = 'pendu'; await contratRapide(A); const a = await bandeau(A); await A.p.clock.fastForward(20000); await A.p.waitForTimeout(200);
+  /* l'appel est abandonné par l'appli au bout de 25 s (délai existant) : le bandeau ne doit pas attendre plus de 30 s */
+  const a2 = await bandeau(A); await A.p.clock.fastForward(12000); await A.p.waitForTimeout(300); const b = await bandeau(A);
+  r('AK3c (B5) — dépôt sans réponse : pas de bandeau tout de suite, bandeau au plus tard au bout de 30 s', a.t === '' && a2.t === '' && b.t === TXT_PDF(F1), { a, a2, b });
+  S.fichiers.pc = 'reseau'; await LES4[2][1](A); await A.p.waitForTimeout(900); await calme(S, A); await fermerPdf(A); const c = await bandeau(A);
+  r('AK3c (B5) — deux factures en attente : un nombre', c.t === '2 factures : PDF pas encore sauvegardés sur le serveur' && c.visible, c);
+  const o = await lire(S, A, () => { const P0 = _cpPanne, sante = localStorage.getItem('cpnext_sante'), J = 86400000, n = Date.now(), t = {};
+    localStorage.setItem('cpnext_sante', JSON.stringify({ derniereSynchroOk: n - 3 * J })); P0.echec = true; t.pdfAvantOrange = cpPanneEtat().type;
+    P0.session = true; t.session = cpPanneEtat().type; localStorage.setItem('cp2_dirty', '1'); localStorage.setItem('cpnext_sante', JSON.stringify({ derniereSynchroOk: n - 3 * J, nonEnvoyeDepuis: n - 3 * J })); t.rouge = cpPanneEtat().type;
+    localStorage.removeItem('cp2_dirty'); P0.session = false; P0.echec = false; if (sante) localStorage.setItem('cpnext_sante', sante); return t; });
+  r('AK3c (B5) — ordre du bandeau : rouge, « connexion fermée », PDF, orange', j(o) === j({ pdfAvantOrange: 'pdf', session: 'session', rouge: 'rouge' }), o);
+  const mel = await lire(S, A, () => { const f0 = window.nxEmisPdfEnAttente; window.nxEmisPdfEnAttente = () => ({ nums: ['F-A', 'F-B', 'F-C'], refus: ['F-B'], ecart: ['F-C'] }); cpPanneExpliquer(); const t = document.getElementById('cpPanneFait').textContent; closeModal('mPanne'); window.nxEmisPdfEnAttente = f0; return t; });
+  r('AK3c (B5) — trois causes en même temps : chaque facture a son explication', /^F-A : .*repart tout seul.*F-B : .*refusé son PDF.*F-C : .*ont changé depuis/.test(mel) && mel.split(' : bien enregistrée').length === 4, mel);
+});
+/* b) reprises : première connexion de l'ouverture (tardive), retour du réseau, envoi d'état accepté */
+essai(3, 'AK3d', async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; S.fichiers.pc = 'reseau'; await contratRapide(A);
+  await A.p.evaluate(() => localStorage.removeItem('__essai_session')); await rouvrir(S, A); await sansConnexion(A); S.fichiers.pc = null; await A.p.waitForTimeout(3500); const n0 = depots(S), l0 = appels(A, 'climpilot_documents');
+  const avant = auServeur(S, F1); await lire(S, A, () => showLogin()); await seConnecter(S, A); await A.p.waitForTimeout(3200); await calme(S, A); const l1 = appels(A, 'climpilot_documents') - l0;
+  r('AK3d — connexion faite bien après l\'ouverture : le PDF en attente part, et UN rapprochement avec le registre a lieu', !avant && auServeur(S, F1) && depots(S) === n0 + 1 && l1 === 1, { avant, apres: auServeur(S, F1), depots: depots(S) - n0, lectures: l1 });
+  const e0 = S.ecritures, c0 = A.chargements; await avancer(A, 121000); await avancer(A, 121000);
+  r('AK3d — ensuite, plus rien : pas de nouveau rapprochement, pas d\'envoi, pas de rechargement', appels(A, 'climpilot_documents') - l0 === l1 && S.ecritures === e0 && A.chargements === c0, { lectures: appels(A, 'climpilot_documents') - l0, ecritures: S.ecritures - e0, chargements: A.chargements - c0 });
+});
+essai(3, 'AK3e', async (O) => {
+  const A = await O('tel', { tel: true }); await pose(A); const S = A.S; S.fichiers.tel = 'reseau'; await contratRapide(A); await couper(S, A); S.fichiers.tel = null; await A.p.waitForTimeout(400); const a = auServeur(S, F1); await retablir(S, A); await A.p.waitForTimeout(500); await calme(S, A);
+  r('AK3e — retour du réseau : le PDF en attente part', !a && auServeur(S, F1), { a, depots: S.depots });
+  S.fichiers.tel = 'reseau'; await LES4[2][1](A); await A.p.waitForTimeout(900); await calme(S, A); await fermerPdf(A); const b = auServeur(S, F2); S.fichiers.tel = null; const n = depots(S);
+  await lire(S, A, () => { CLIENTS[0].tel = '0344000001'; save(LS.clients, CLIENTS); }); await calme(S, A);
+  r('AK3e — un envoi de l\'état accepté par le serveur fait partir le PDF en attente', !b && auServeur(S, F2) && depots(S) === n + 1, { b, depots: S.depots.slice(n) });
+});
+/* c) copies faites par l'ancienne version, sans marque, alors que le serveur n'a pas les fichiers ; e) nxEmisDeposer ne dit plus « fait » à tort */
+const oublier = (S, num) => { const d = S.docs.find((x) => x.num === num); d.html = null; d.xml = null; d.fichiers_hash = null; };
+const sansMarque = (A, num) => A.p.evaluate((n) => { const o = JSON.parse(localStorage.getItem('cpnext_docs_fichiers')); delete o[n].aDeposer; delete o[n].depose; localStorage.setItem('cpnext_docs_fichiers', JSON.stringify(o)); }, num);
+essai(3, 'AK3f', async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; await contratRapide(A); oublier(S, F1); await sansMarque(A, F1); await rouvrir(S, A); await A.p.waitForTimeout(1500); await calme(S, A); const f = (await FIC(A))[F1] || {};
+  r('AK3f — ancienne copie sans marque, serveur sans fichiers : déposée à l\'ouverture', auServeur(S, F1) && f.depose, f);
+  const dep = () => A.p.evaluate((n) => nxEmisDeposer(n), F1); await sansMarque(A, F1); const n0 = depots(S), dejaLa = await dep(), n1 = depots(S);
+  oublier(S, F1); await sansMarque(A, F1); S.fichiers.pc = 'reseau'; const enPanne = await dep(); await sansMarque(A, F1); S.fichiers.pc = null; const fait = await dep(), la = auServeur(S, F1); const sansCopie = await A.p.evaluate(() => nxEmisDeposer('F-2020-999'));
+  r('AK3f — avant l\'envoi à la plateforme : « fait » seulement si le serveur a les fichiers (déjà là : oui, sans rien renvoyer ; dépôt impossible : non ; déposé : oui ; pas de copie ici : comme aujourd\'hui)', dejaLa === true && n1 === n0 && enPanne === false && fait === true && la && sansCopie === true, { dejaLa, n0, n1, enPanne, fait, la, sansCopie });
+});
+/* f) refus du serveur : pas rejoué toutes les 2 minutes, le bandeau le dit, un nouvel essai à la prochaine ouverture */
+essai(3, 'AK3g', async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; S.fichiers.pc = 'refus'; await contratRapide(A); const n0 = depots(S), a = await bandeau(A); await avancer(A, 121000); await avancer(A, 121000); await lire(S, A, () => { CLIENTS[0].tel = '0344000002'; save(LS.clients, CLIENTS); }); await calme(S, A); const n1 = depots(S);
+  r('AK3g — PDF refusé par le serveur : un seul essai pendant cette ouverture, le bandeau dit « refusé »', n0 === 1 && n1 === 1 && a.t === F1 + ' : PDF refusé par le serveur' && a.visible, { n0, n1, a });
+  await rouvrir(S, A); await A.p.waitForTimeout(1500); await calme(S, A); const n2 = depots(S), b = await bandeau(A); r('AK3g — appli rouverte : un nouvel essai, un seul, et le bandeau revient', n2 === 2 && b.t === F1 + ' : PDF refusé par le serveur', { n2, b });
+});
+/* h) N7 et B2 : deux appareils ; d) la copie reprise du serveur est marquée « déposée » */
+essai(3, 'AK3h', async (O) => {
+  const S = serveurCommun(REF.horloge); S.etat = { data: jsonb(K.avec), updated_at: V1 }; const T = await O('tel', { S, tel: true }); await pose(T); S.fichiers.tel = 'reseau'; await contratRapide(T); await calme(S, T); await couper(S, T);
+  const A = await O('pc', { S }); await A.p.waitForTimeout(1800); await calme(S, A); const a = await vueDocs(A), cles = await lire(S, A, () => Object.keys((JSON.parse(localStorage.getItem('cp2_docs')) || [])[0] || {}).sort().join());
+  r('AK3h (N7, B2) — autre appareil : le registre des documents dit « PDF pas encore sur le serveur (émise sur un autre appareil) »', a.includes('PDF pas encore sur le serveur (émise sur un autre appareil)'), a);
+  r('AK3h — aucun champ nouveau dans le registre synchronisé, aucun bandeau sur cet appareil', cles === 'at,date,fac,id,mode,model,num,origine,ph,serie,sid,src,type' && (await bandeau(A)).t === '', cles);
+  S.fichiers.tel = null; await retablir(S, T); await T.p.waitForTimeout(400); await calme(S, T); const t = await vueDocs(T); await A.p.clock.fastForward(30000); const b = await vueDocs(A), c = await vueDocs(A);
+  r('AK3h (B2) — le téléphone retrouve le réseau : PDF déposé, la ligne disparaît des deux côtés', auServeur(S, F1) && t.includes(F1) && c.includes(F1) && !/PDF pas encore/.test(t) && !/PDF pas encore/.test(c), { t, b, c });
+  const n = depots(S, 'pc'); await A.p.evaluate((x) => { const y = CTR.find((z) => z.id === 'ctr-ak'); printFactureCtr(y, y.facs.find((f) => f.num === x)); }, F1); await A.p.waitForTimeout(700); await calme(S, A); await fermerPdf(A); const f1 = (await FIC(A))[F1] || {};
+  await A.p.evaluate((x) => nxEmisAssurerFichiers(x), F1); const f2 = (await FIC(A))[F1] || {}; await rouvrir(S, A); await A.p.waitForTimeout(1500); await calme(S, A);
+  r('AK3h — copie reprise DU serveur (réimpression, puis XML) : marquée « déposée », jamais renvoyée', f1.html > 100 && f1.depose && f2.xml > 100 && f2.depose && depots(S, 'pc') === n, { f1, f2, renvois: depots(S, 'pc') - n });
+});
+/* i) B6 : réponse perdue, appli rouverte : PDF et XML refabriqués, IDENTIQUES à ceux d'une émission normale ; au moindre écart, rien */
+const REFERENCE = {};
+const quatre = async (A) => { const e = []; for (const [, geste] of LES4) { e.push(await geste(A)); await A.p.waitForTimeout(800); await calme(A.S, A); await fermerPdf(A); } return e.filter(Boolean).join(' ; '); };
+essai(3, 'AK3i — référence', async (O) => { const A = await O('pc', {}); await pose(A); const e = await quatre(A); A.S.docs.forEach((d) => { REFERENCE[d.num] = { html: d.html, xml: d.xml, src: d.payload.src.k }; }); r('AK3i — référence : les quatre sortes émises normalement, avec leurs fichiers', !e && A.S.docs.length === 4 && A.S.docs.every((d) => auServeur(A.S, d.num)), { e, n: A.S.docs.map((d) => d.num + ' ' + d.payload.src.k) }); });
+essai(3, 'AK3i', async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; S.perdreEmission.pc = true; A.dialogues.length = 0; const e = await quatre(A), m = messages(A), a = await etat(A); S.perdreEmission.pc = false;
+  await rouvrir(S, A); await A.p.waitForTimeout(1800); await calme(S, A); const b = await etat(A), F = await FIC(A); A.pourIdentite = S.docs.map((d) => ({ num: d.num, k: d.payload.src.k, html: d.html, xml: d.xml }));
+  r('AK3i (B6) — quatre réponses perdues : « Résultat INCONNU », rien sur l\'appareil ; appli rouverte : les quatre chantiers portent leur facture', !e && m.filter((x) => /^Résultat INCONNU/.test(x)).length === 4 && !a.devis && !a.dep && !a.loc && !a.ctr && S.docs.length === 4 && !!b.devis && !!b.dep && !!b.loc && !!b.ctr, { e, m: m.map((x) => x.slice(0, 40)), b });
+  r('AK3i (B6) — appli rouverte : PDF et XML refabriqués ici et déposés, pour les quatre sortes', S.docs.every((d) => auServeur(S, d.num) && F[d.num] && F[d.num].depose), { serveur: S.docs.map((d) => d.num + ' ' + d.payload.src.k + ' ' + auServeur(S, d.num)), F });
+  for (let i = 0; i < 40 && Object.keys(REFERENCE).length < 4; i++) await A.p.waitForTimeout(500);
+  const ecarts = A.pourIdentite.filter((d) => !REFERENCE[d.num] || REFERENCE[d.num].src !== d.k || REFERENCE[d.num].html !== d.html || REFERENCE[d.num].xml !== d.xml).map((d) => d.num + ' ' + d.k);
+  r('AK3i (B6) — ces PDF et XML sont identiques, au caractère près, à ceux d\'une émission normale', A.pourIdentite.length === 4 && ecarts.length === 0, { ecarts });
+});
+essai(3, 'AK3j', async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; S.perdreEmission.pc = true; await contratRapide(A); S.perdreEmission.pc = false;
+  await lire(S, A, () => { CTR.find((x) => x.id === 'ctr-ak').notes = 'Note ajoutée après l\'émission'; save('cp2_contrats', CTR); }); await calme(S, A); await rouvrir(S, A); await A.p.waitForTimeout(1800); await calme(S, A); const b = await etat(A), f = await FIC(A), t = await bandeau(A), v = await vueDocs(A);
+  r('AK3j (B6) — chantier modifié depuis (une note imprimée, même montant) : la facture est remise, AUCUN PDF n\'est fabriqué, l\'alerte reste', b.ctr === F1 && !(f[F1] || {}).html && !(f[F1] || {}).xml && !auServeur(S, F1) && depots(S) === 0 && t.t === TXT_PDF(F1) && v.includes('PDF pas encore sur le serveur (contenu modifié depuis l\'émission)'), { b, f, t, v });
+  await rouvrir(S, A); await A.p.waitForTimeout(1800); await calme(S, A); const t2 = await bandeau(A); await clic(A, '#cpPanne'); const m = plat(await A.p.locator('#mPanne .bd').innerText().catch(() => '')); await A.p.evaluate(() => closeModal('mPanne'));
+  r('AK3j (B6) — appli rouverte encore une fois : l\'alerte est toujours là, et son explication dit que le contenu a changé et que la facture enregistrée fait foi', t2.t === TXT_PDF(F1) && t2.visible && /ont changé depuis/.test(m) && /fait foi/.test(m), { t2, m: m.slice(0, 400) });
+  const e = await avoirEcran(A, F1); await fermerPdf(A); const t3 = await bandeau(A); await rouvrir(S, A); await A.p.waitForTimeout(1800); await calme(S, A); const t4 = await bandeau(A), c = await etat(A);
+  r('AK3j (B6) — facture annulée par un avoir total : l\'alerte s\'éteint et ne revient pas', c.avoirs === 'AV-' + AN + '-001' && t3.t === '' && t4.t === '', { e, t3, t4, c });
+});
+/* même clic après une réponse perdue : le serveur rend le contenu avec ses clés rangées autrement ; ce n'est pas une « modification » */
+essai(3, 'AK3k', async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; S.perdreEmission.pc = true; await contratRapide(A); S.perdreEmission.pc = false; A.dialogues.length = 0; const e = await contratRapide(A), b = await etat(A), f = (await FIC(A))[F1] || {};
+  r('AK3k (B6) — réponse perdue puis même clic : la même facture est reprise AVEC son PDF, sans le message « modifié depuis »', !e && b.ctr === F1 && b.srv === F1 && auServeur(S, F1) && f.depose && !messages(A).length, { e, b, f, m: messages(A) });
+});
+/* même clic, mais contenu modifié entre-temps : la facture enregistrée fait foi (message existant), et l'absence de PDF se voit */
+essai(3, 'AK3m', async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; S.perdreEmission.pc = true; await contratRapide(A); S.perdreEmission.pc = false; A.dialogues.length = 0;
+  await lire(S, A, () => { CTR.find((x) => x.id === 'ctr-ak').prix = 180; save('cp2_contrats', CTR); }); await calme(S, A); await contratRapide(A); const b = await etat(A), t = await bandeau(A);
+  r('AK3m (B6) — réponse perdue, prix changé, même clic : la facture enregistrée est reprise (message « modifié depuis »), et le bandeau dit que son PDF manque', b.ctr === F1 && b.srv === F1 && messages(A).some((x) => /Le document a été modifié depuis/.test(x)) && !auServeur(S, F1) && t.t === TXT_PDF(F1), { b, t, m: messages(A) });
+});
+/* « Réessayer » du bandeau : un PDF refusé est retenté tout de suite */
+essai(3, 'AK3n', async (O) => {
+  const A = await O('tel', { tel: true }); await pose(A); const S = A.S; S.fichiers.tel = 'refus'; await contratRapide(A); await bandeau(A); await clic(A, '#cpPanne'); await clic(A, '#cpPanneReessayer'); await A.p.waitForTimeout(500); await calme(S, A);
+  const dire = () => A.p.evaluate(() => (document.getElementById('cpPanneMsg') || {}).textContent || ''), m1 = await dire(), n1 = depots(S); S.fichiers.tel = null; await clic(A, '#cpPanneReessayer'); await A.p.waitForTimeout(500); await calme(S, A); const m2 = await dire(), t = await bandeau(A);
+  r('AK3n (B5) — « Réessayer » : le PDF refusé est retenté ; encore refusé : c\'est dit ; accepté : déposé, alerte partie', n1 === 2 && /toujours pas sur le serveur/.test(m1) && auServeur(S, F1) && t.t === '' && /✓/.test(m2), { n1, m1, m2, t });
+});
+/* avoir : réponse perdue, appli rouverte, même formulaire → toujours un seul avoir au serveur, avec son PDF */
+essai(3, 'AK3l', async (O) => {
+  const A = await O('pc', {}); await pose(A); const S = A.S; await contratRapide(A); S.perdreEmission.pc = true; const a1 = await avoirEcran(A, F1); S.perdreEmission.pc = false; await A.p.evaluate(() => closeModal('mAvoir')); await rouvrir(S, A); await A.p.waitForTimeout(1800); await calme(S, A);
+  const a2 = await avoirEcran(A, F1); await fermerPdf(A); const b = await etat(A), av = 'AV-' + AN + '-001';
+  r('AK3l — avoir, réponse perdue puis appli rouverte : le même formulaire reprend le même avoir (un seul au serveur), avec son PDF', /Résultat inconnu/.test(a1.txt) && b.srv === F1 + ',' + av && b.avoirs === av && auServeur(S, av) && !b.ctr, { a1, a2, b, pdf: auServeur(S, av) });
 });
 
 await jouerTout();
