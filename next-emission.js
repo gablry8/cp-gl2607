@@ -81,7 +81,13 @@
       return INFO;
     },function(e){ INFO={t:Date.now(),ok:false,raison:'serveur',detail:String(e&&e.message||e)}; return INFO; });
   }
-  var RAISON={cloud:'connecte le cloud (Paramètres)',horsligne:'pas de réseau',migration:'le serveur n\'a pas encore la mise à jour 1.10 (migration à appliquer)',serveur:'serveur injoignable'};
+  /* AF1-B1a (24/12/2026, C-N3) : raisons qui arrêtent la facturation AVANT tout appel au serveur (voir raisonBlocage) : [début, ce qui manque, quoi faire] */
+  var ARRET={
+    cloud:['cet appareil n\'est pas connecté au cloud. La facturation réelle a démarré sur ce compte : ',' ne peut pas sortir d\'un appareil déconnecté. Connecte-toi au cloud, puis refais '],
+    siret:['le SIRET de l\'entreprise manque sur cet appareil. La facturation réelle a démarré sur ce compte : ',' ne peut pas sortir sans SIRET. Saisis-le dans Paramètres › Entreprise (14 chiffres), puis refais '],
+    decision:['une vraie facture existe déjà sur ce compte, mais la décision de démarrage est introuvable sur cet appareil (ou sa date n\'est pas arrivée : vérifie la date de l\'appareil). Sans elle, ',' ne peut pas sortir d\'ici. Synchronise l\'appareil ; si ce message revient, regarde Paramètres › Facturation réelle avant de refaire ']};
+  function texteArret(raison,avoir){ var t=ARRET[raison]; return (avoir?'Avoir':'Facture')+' NON '+(avoir?'émis':'émise')+' : '+t[0]+(avoir?'un avoir':'une facture')+t[1]+(avoir?'l\'avoir. Rien n\'a été créé.':'« Facturer ». Rien n\'a été facturé.'); }
+  var RAISON={cloud:'pas connecté',siret:'SIRET manquant',decision:'décision de démarrage introuvable',horsligne:'pas de réseau',migration:'le serveur n\'a pas encore la mise à jour 1.10 (migration à appliquer)',serveur:'serveur injoignable'};
   /* ---------- décision « facturation réelle » (synchronisée) ----------
      {debut:'AAAA-MM-JJ', decideLe, anciens:{num:'essai'|'importer'}, renommes:{ancien:nouveau}} */
   function decision(){ var o=rd(FR,null); return o&&typeof o==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(o.debut||'')?o:null; }
@@ -90,9 +96,14 @@
   /* numéro d'essai : ESSAI-… toujours ; TEST-… une fois la facturation réelle démarrée (période de démonstration) */
   function numEssai(n){ n=String(n||''); return /^ESSAI-/.test(n)||(/^TEST-/.test(n)&&reelDemarre()); }
   window.nxNumEssai=numEssai; window.nxEmisDecision=decision;
+  /* AF1-B1a (24/12/2026, C-N3) : la facturation réelle a commencé sur ce compte si sa date de début est atteinte OU si une vraie facture est au registre
+     (les deux arrivent avec la synchro et avec une sauvegarde restaurée). Elle ne repasse alors plus jamais en démonstration : s'il manque la connexion,
+     le SIRET ou la décision, cette fonction donne la raison, et RIEN n'est émis (avant : un document TEST, et un chantier marqué « facturé »). */
+  function reelCommence(){ return reelDemarre()||reg().some(function(e){ return !!e&&e.mode==='reel'; }); }
+  function raisonBlocage(){ if(!reelCommence()) return ''; if(!cloud()) return 'cloud'; if(!siretOk()) return 'siret'; return reelDemarre()?'':'decision'; }
   /* mode d'après le dernier sondage (synchrone) : jamais réel sans démarrage explicite, même avec un SIRET */
-  function mode(){ if(!siretOk()||!cloud()||!reelDemarre()) return 'demo'; if(INFO.ok===true) return 'reel'; return 'bloque'; }
-  window.nxEmisMode=function(){ var o=decision(); return {mode:mode(),raison:INFO.raison,detail:INFO.detail,demarre:reelDemarre(),debut:o?o.debut:null}; };
+  function mode(){ if(raisonBlocage()) return 'bloque'; if(!reelCommence()) return 'demo'; return INFO.ok===true?'reel':'bloque'; }
+  window.nxEmisMode=function(){ var o=decision(); return {mode:mode(),raison:raisonBlocage()||INFO.raison,detail:INFO.detail,demarre:reelDemarre(),debut:o?o.debut:null}; };
   window.nxEmisSonde=sonde;
 
   /* ---------- registre local des documents émis (synchronisé) + fichiers figés (appareil) ---------- */
@@ -263,6 +274,9 @@
       var refus=(typeof window.cpRefusFacture==='function')?window.cpRefusFacture(dv0)
         :(dv0&&(dv0.statut==='remplace'||dv0.statut==='annule')?'⛔ Devis '+(dv0.num||'')+' '+(dv0.statut==='annule'?'annulé':'remplacé par l\'avenant n° '+(dv0.remplacePar&&dv0.remplacePar.num||''))+' : il ne se facture plus.':null);
       if(refus){ say(refus); return Promise.resolve(null); } }catch(e){ console.warn('ClimPilot (AF1-ter) garde de facturation :',e); } }
+    /* AF1-B1a (C-N3) : pas connecté, SIRET manquant ou décision introuvable → arrêt AVANT toute question, tout enregistrement et tout appel au serveur
+       (changer mode() ne suffit pas : avec un SIRET vide et une connexion, la demande partait et le serveur donnait un vrai numéro) */
+    var arret=raisonBlocage(); if(arret&&!dejaFacture(sorte,args)){ bloque({raison:arret}); relire(sorte); return Promise.resolve(null); }
     /* contrôles propres aux particuliers (next-particuliers.js) : arrêt, date d'exigibilité, trace */
     var av={}; try{ if(typeof window.nxAvantEmission==='function') av=window.nxAvantEmission(sorte,args)||{}; }catch(e){ av={}; }
     if(av.stop){ relire(sorte); return Promise.resolve(null); }
@@ -289,8 +303,10 @@
       d.fac.exigibleLe=av.echeance;
       if(d.model){ if(!d.model.echeance||String(d.model.echeance)<av.echeance){ d.model.echeance=av.echeance; d.model.echeanceTexte=av.echeanceTexte||''; } }
     }
+    arret=raisonBlocage(); if(arret){ bloque({raison:arret}); relire(sorte); return Promise.resolve(null); } /* session fermée pendant les questions */
     var mo=mode();
     if(mo==='demo'){
+      if(!testConfirme()){ relire(sorte); return Promise.resolve(null); }
       /* C1 (M3, 21/10/2026) — même règle en démonstration (décision de Gabriel) : en démo il n'y a pas de registre serveur
          (les numéros TEST- sont locaux), la seule trace « déjà facturé ailleurs » est l'état synchronisé. Appareil jamais
          relié au cloud : comme avant. Sinon : hors ligne → rien ; cloud muet → rien ; état plus récent sur le serveur pas
@@ -323,6 +339,19 @@
           return finir(S,d,r.doc.num,'reel',r.doc); });
       });
     }).catch(function(e){ fin(); BUSY=false; bloque({raison:'serveur',detail:String(e&&e.message||e)}); relire(sorte); return null; });
+  }
+  /* déjà facturé ? la fonction d'origine répond elle-même (« déjà facturé »), même sans connexion */
+  function dejaFacture(sorte,args){
+    try{
+      if(sorte==='dep') return !!(curDep&&curDep.facNum);
+      if(sorte==='ctr'){ var c=(CTR||[]).find(function(x){ return x.id===args[0]; }); return !!numDe('ctr',args[0],c?ctrPeriod(c).key:''); }
+      return !!numDe(sorte,args[0],args[1]);
+    }catch(e){ console.warn('ClimPilot (AF1-B1a) déjà facturé ?',e); return false; }
+  }
+  /* AF1-B1a (Q4) : pas connecté, avec un SIRET, facturation réelle pas commencée ICI — peut-être une vieille sauvegarde sur un appareil neuf : on demande */
+  function testConfirme(){
+    if(cloud()||!siretOk()) return true;
+    return confirm('Cet appareil n\'est pas connecté au cloud : ce sera un document de TEST (numéro TEST-…, sans valeur).\n\nSi tu factures déjà pour de vrai sur un autre appareil, touche « Annuler » et connecte-toi d\'abord au cloud.\n\nFaire quand même un document de TEST ?');
   }
   /* indicateur pendant une vérification longue (registre lent) : un mot au bout de 4 s, un autre à 12 s ; rendu par la fonction retournée */
   function attenteVisible(){
@@ -440,7 +469,7 @@
   }
   function relire(sorte){ try{ if(sorte==='dep') loadDepForm(); if(sorte==='devis') renderFBloc(); }catch(e){} }
   function bloque(info){
-    var t='Facture NON émise : '+(RAISON[info.raison]||'serveur indisponible')+(info.detail?' ('+info.detail+')':'')+'.\n\nRien n\'a été facturé : réessaie quand le serveur répond (le même clic reprendra la même demande, sans créer de doublon).';
+    var t=ARRET[info.raison]?texteArret(info.raison,false):'Facture NON émise : '+(RAISON[info.raison]||'serveur indisponible')+(info.detail?' ('+info.detail+')':'')+'.\n\nRien n\'a été facturé : réessaie quand le serveur répond (le même clic reprendra la même demande, sans créer de doublon).';
     try{ alert(t); }catch(e){ say(t); }
   }
   function payloadDe(d){
@@ -516,6 +545,7 @@
   window.nxAvoirEmit=function(o){
     if(window.__cpLectureSeule) return Promise.resolve({err:'Onglet en lecture seule'});
     var attend=cpFactureAttend(true); if(attend) return Promise.resolve({err:attend});   /* AF1-B1a : appli pas finie de démarrer */
+    var arret=raisonBlocage(); if(arret) return Promise.resolve({err:texteArret(arret,true)});   /* AF1-B1a (C-N3) : avant tout appel au serveur */
     if(typeof window.nxAvoirBuild!=='function') return Promise.resolve(window.nxCreateAvoir(o));
     var b=window.nxAvoirBuild(o,'PROVISOIRE-AV'); if(b.err) return Promise.resolve(b);
     var model=null; try{ var AVL=nxAvoirs(); AVL.push(b.av); try{ model=window.nxEinvModelLive('PROVISOIRE-AV'); } finally{ AVL.splice(AVL.indexOf(b.av),1); } }catch(e){}
@@ -530,12 +560,14 @@
       if(doc) deposerFichiers(doc.id,num,html,xml);
       montrer(html,r.av.date); r.imprime=true; return r;
     };
-    var mo=mode();
+    /* AF1-B1a (B3) : l'avoir d'un document d'essai (TEST-…, ESSAI-…) est un essai aussi — avant, il prenait un vrai numéro AV- au serveur */
+    var mo=numEssai(b.av.facNum)?'demo':mode();
+    if(mo==='demo'&&!testConfirme()) return Promise.resolve({err:'Aucun avoir créé.'});
     if(mo==='demo') return Promise.resolve(fin(numTest('AV',b.av.date),'demo',null));
     if(BUSY) return Promise.resolve({err:'Émission en cours'});
     BUSY=true;
     return sonde(true).then(function(info){
-      if(!info.ok){ BUSY=false; return {err:'Avoir NON émis : '+(RAISON[info.raison]||'serveur indisponible')+'. Rien n\'a été créé.'}; }
+      if(!info.ok){ BUSY=false; return {err:ARRET[info.raison]?texteArret(info.raison,true):'Avoir NON émis : '+(RAISON[info.raison]||'serveur indisponible')+'. Rien n\'a été créé.'}; }
       /* la clé de demande d'un avoir : facture + montant + motif (le même formulaire rejoué = même demande) */
       d.src={k:'avoir',id:'',w:b.av.facNum+'|'+b.av.montant+'|'+b.av.motif};
       return demanderServeur(d,'AV','avoir').then(function(r){ BUSY=false; if(r&&r.inconnu) return {err:'Résultat inconnu pour cet avoir : réessaie depuis CET appareil avec le même formulaire (même demande, sans doublon).'};
@@ -794,6 +826,7 @@
     /* API directe (tests, assistant) : synchrone en démonstration ; en mode réel, l'avoir passe par l'écran Avoirs (serveur) */
     var ca=window.nxCreateAvoir; if(typeof ca==='function'&&!ca._nxem){ var wc=function(o){
         if(typeof window.nxAvoirBuild!=='function') return ca.apply(this,arguments);
+        if(raisonBlocage()) return {err:texteArret(raisonBlocage(),true)};
         if(mode()!=='demo') return {err:'Avoir à émettre depuis l\'écran Avoirs (numéro attribué par le serveur).'};
         var b=window.nxAvoirBuild(o,'PROVISOIRE-AV'); if(b.err) return b;
         var model=null; try{ var AVL=nxAvoirs(); AVL.push(b.av); try{ model=window.nxEinvModelLive('PROVISOIRE-AV'); } finally{ AVL.splice(AVL.indexOf(b.av),1); } }catch(e){}
@@ -849,7 +882,7 @@
     var foot=document.querySelector('.side .foot'); if(!foot) return;
     var b=document.getElementById('nxEmisBadge'); if(!b){ b=document.createElement('div'); b.id='nxEmisBadge'; b.style.cssText='margin-top:6px;font-size:11px;line-height:1.4'; foot.insertBefore(b,foot.firstChild); }
     var m=mode(), n=Object.keys(attentes()).length, dbl=Object.keys(doublons());
-    b.innerHTML=(m==='reel'?'<span style="color:#7de3a0">● Facturation réelle (numéros du serveur)</span>':m==='bloque'?'<span style="color:#ff9d9d">● Facturation bloquée : '+esc(RAISON[INFO.raison]||'serveur')+'</span>':'<span style="color:#ffd58a">● Mode démonstration : numéros TEST'+(siretOk()?(decision()?' — facturation réelle à partir du '+esc(fr(decision().debut)):' — facturation réelle à démarrer (Paramètres)'):'')+'</span>')+
+    b.innerHTML=(m==='reel'?'<span style="color:#7de3a0">● Facturation réelle (numéros du serveur)</span>':m==='bloque'?'<span style="color:#ff9d9d">● Facturation bloquée : '+esc(RAISON[raisonBlocage()||INFO.raison]||'serveur')+'</span>':'<span style="color:#ffd58a">● Mode démonstration : numéros TEST'+(siretOk()?(decision()?' — facturation réelle à partir du '+esc(fr(decision().debut)):' — facturation réelle à démarrer (Paramètres)'):'')+'</span>')+
       (n?'<br><span style="color:#ffd58a">'+n+' facture(s) en attente d\'émission</span>':'')+(dbl.length?'<br><span style="color:#ff9d9d">Numéros en double : '+esc(dbl.join(', '))+'</span>':'');
   }
   window.nxEmisBadge=badge;
