@@ -135,6 +135,11 @@ essai('AG2 — Plus tard', async (O) => {
   const garde = () => lire(a, () => ({ jour: todayISO(), reporte: JSON.parse(localStorage.getItem('cpnext_export_reporte')) })); // la page a bien la nouvelle heure ET ce que l'appareil avait gardé
   await a.rouvrir(H + 6 * HEURE); const e2 = { ...(await sansCarte(a)), ...(await garde()) }; r('AG2 — « Plus tard », appli rouverte le même jour : rien', c === true && !e2.la && !e2.vues.length && e2.jour === REF.jour && e2.reporte === REF.jour, e2);
   await a.rouvrir(H + JOUR); const e3 = { ...(await releve(a)), ...(await garde()) }; r('AG2 — « Plus tard », appli rouverte le lendemain : la carte revient', c === true && e3.la && e3.s < 10 && e3.jour > REF.jour && e3.reporte === REF.jour, e3); });
+essai('AG2 — heure corrigée en arrière', async (O) => {
+  /* l'ordinateur recale son heure de 5 s pendant la première lecture ; appli ROUVERTE, sans rien à envoyer : un seul échange, donc aucun rattrapage par l'envoi suivant */
+  const S = serveur(), a = await O({ S }); await aLa(a); await a.rouvrir(H + HEURE); await attendre(a, carte, (x) => /✓/.test(x.lbl)); await a.p.waitForTimeout(6000); const n = S.envois.length; S.latence = 1500;
+  await a.rouvrir(H + 2 * HEURE); await a.p.clock.setSystemTime(new Date(H + 2 * HEURE - 5000)); const e = await releve(a);
+  r('AG2 — heure de l\'ordinateur corrigée en arrière pendant la première lecture : la carte vient quand même', e.la && e.s < 10 && S.envois.length === n, { ...e, envois: S.envois.length - n }); });
 essai('AG2 — appli laissée ouverte', async (O) => {
   const a = await O(); await aLa(a); await cliquer(a, BTN_TARD); await a.p.clock.fastForward(JOUR); await lire(a, () => { document.dispatchEvent(new Event('visibilitychange')); }); const e = await aLa(a);
   r('AG2 — « Plus tard », PC resté allumé : la carte revient le lendemain au retour sur l\'appli', e.la, e); });

@@ -4109,7 +4109,7 @@ function markDirty(){if(window.__cpGel)return;_cpEcritures=(_cpEcritures||0)+1;t
    ni synchronisées, ni dans la sauvegarde (NX_BK_SKIP) ; rien n'est noté sur un appareil jamais connecté au cloud.
    Pas de fausse alerte : rien ne s'affiche tant qu'un essai de CETTE ouverture n'a pas échoué, ou n'est pas resté 30 s sans réponse. « Ouverture » =
    lancement, ou retour après plus de 2 minutes sans être à l'écran (appli en arrière-plan, ordinateur en veille) : les échecs d'avant sont oubliés. */
-var _cpPanne={vu:0,essai:0,echec:false,envoiKo:false,session:false,minuteur:null},CP_JOUR=86400000;
+var _cpPanne={vu:0,essai:0,echec:false,envoiKo:false,session:false,lu:false,minuteur:null},CP_JOUR=86400000;
 function cpSanteLire(){let s=null;try{s=JSON.parse(localStorage.getItem('cpnext_sante')||'null');}catch(e){console.warn('ClimPilot (panne) cpnext_sante illisible, repartie de zéro :',e);}
   const o={},n=Date.now();['derniereSynchroOk','nonEnvoyeDepuis'].forEach(k=>{const v=s&&s[k];if(typeof v==='number'&&v>0)o[k]=Math.min(v,n);});return o;} /* horloge reculée : jamais de date dans le futur */
 /* met les deux dates en accord avec « à envoyer » (cp2_dirty) ; fait : 'echange' = le serveur a répondu, 'envoi' = tout ce qui attendait est parti */
@@ -4129,7 +4129,7 @@ function cpSanteEchec(envoi){cpPanneOuverture();const P=_cpPanne;
   if(navigator.onLine===false){if(!P.essai)P.essai=Date.now();}else{P.essai=0;P.echec=true;if(envoi)P.envoiKo=true;}
   cpPanneAfficher();}
 function cpSanteOk(fait){cpPanneOuverture();const P=_cpPanne,panne=P.echec||P.envoiKo||!!P.essai&&Date.now()-P.essai>=30000;
-  P.essai=0;P.echec=false;if(fait==='envoi')P.envoiKo=false;cpSanteMaj(fait);cpPanneAfficher();return panne;}
+  P.essai=0;P.echec=false;P.lu=true;if(fait==='envoi')P.envoiKo=false;cpSanteMaj(fait);cpPanneAfficher();return panne;}
 function cpPanneHorsCo(){return ['login','code','ferme','local'].indexOf(_cpCloud)>=0;} /* pas de connexion : rien ne partira, et le serveur n'est pas en cause */
 function cpPanneEtat(){const P=_cpPanne;if(window.__cpLectureSeule)return {type:P.session?'session':''};
   cpPanneOuverture();const n=Date.now(),s=cpSanteMaj(),hors=cpPanneHorsCo();

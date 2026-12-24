@@ -692,13 +692,14 @@
      900 px, donc aussi un iPad avec trackpad), cloud connecté, serveur lu depuis l'ouverture (sinon l'export serait incomplet), et dernier export complet
      (cpnext_dernier_export, synchronisée : n'importe quel appareil) de plus de 7 jours ou inexistant. « Plus tard » : cpnext_export_reporte = date du jour,
      sur cet appareil seulement (NX_BK_SKIP). Appelée par l'enveloppe de checkBackup (next-fiabilite.js), go() et le retour sur l'appli. */
-  var REPORT_KEY='cpnext_export_reporte', EXP_OUVERTURE=Date.now(), EXP_ATTENTE=null, FIN_KEY='__nxaFinExport';
+  var REPORT_KEY='cpnext_export_reporte', EXP_ATTENTE=null, FIN_KEY='__nxaFinExport';
   function nomExport(){ return 'ClimPilot_export_complet_'+dISO(new Date())+'.json'; }
   function ouRanger(nom){ return 'Range le fichier '+nom+' sur une clé USB ou un disque à part, pas seulement dans Téléchargements.'; }
   function ordinateur(){ return window.innerWidth>=900&&!!window.matchMedia&&window.matchMedia('(pointer: fine)').matches; }
   function elt(t,parent,props){ var e=document.createElement(t); Object.keys(props||{}).forEach(function(k){ e[k]=props[k]; }); if(parent) parent.appendChild(e); return e; }
-  /* un échange réussi depuis l'ouverture (dates de CORRECTIF-PANNE), et rien en cours : ni lecture, ni envoi, ni mise à jour reçue pas encore appliquée */
-  function serveurLu(){ return !_cpPanne.essai&&!_cpPanne.echec&&!_cpPulling&&!_cpPushing&&!_cpPendingReload&&(cpSanteLire().derniereSynchroOk||0)>=EXP_OUVERTURE; }
+  /* un échange réussi depuis l'ouverture (repère en mémoire, pas une comparaison d'heures : l'ordinateur peut recaler la sienne entre-temps), et rien en cours :
+     ni lecture, ni envoi, ni mise à jour reçue pas encore appliquée */
+  function serveurLu(){ return _cpPanne.lu&&!_cpPanne.essai&&!_cpPanne.echec&&!_cpPulling&&!_cpPushing&&!_cpPendingReload; }
   /* null = rien à proposer ; sinon {jours: n, ou null si jamais exporté} */
   function exportDu(){ var i=exportInfo(), t=Date.parse((i&&i.at)||''); if(isNaN(t)) return {jours:null}; return Date.now()-t>7*86400000?{jours:joursDepuis(i.at)}:null; }
   window.nxaCarteExport=function(){
