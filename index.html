@@ -992,7 +992,7 @@ tbody tr:hover{background:#f7f9fd}
       <label class="full">Description équipement (type, marque, modèle, n° série)<input id="fl_desc" placeholder="Ex : Monosplit Samsung WindFree — SN 123456"></label>
       <label>Fluide<select id="fl_fluide"><option>R32</option><option>R410A</option><option>R134a</option><option>R290</option><option>R404A</option><option>R448A</option><option>Autre</option></select></label>
       <label>Charge nominale (kg)<input type="number" id="fl_charge" step="0.01" min="0" value="0"></label>
-      <label>Contrôle d'étanchéité<select id="fl_ctrl"><option value="na">Non requis (charge &lt; seuil)</option><option value="ok">Réalisé — pas de fuite</option><option value="fuite_rep">Fuite détectée et réparée</option><option value="fuite_nonrep">Fuite détectée NON réparée</option></select></label>
+      <label>Contrôle d'étanchéité<select id="fl_ctrl"><option value="">— à renseigner —</option><option value="na">Non réalisé lors de cette intervention</option><option value="ok">Réalisé — pas de fuite</option><option value="fuite_rep">Fuite détectée et réparée</option><option value="fuite_nonrep">Fuite détectée NON réparée</option></select></label>
     </div>
     <h3 style="font-size:13px;color:var(--blue);margin:12px 0 6px">Quantités chargées (kg)</h3>
     <div class="frm">
@@ -3704,17 +3704,22 @@ function renderContrats(){
 function nextFluNum(){const y=new Date().getFullYear();let sq=load('cp2_fluseq',{year:y,seq:0});
   if(sq.year!==y)sq={year:y,seq:0};sq.seq++;save('cp2_fluseq',sq);return 'FF-'+y+'-'+String(sq.seq).padStart(3,'0');}
 const FLU_NAT={mes:'Mise en service',entretien:'Entretien / maintenance',depannage:'Dépannage / réparation',etancheite:'Contrôle d\'étanchéité périodique',demantelement:'Démantèlement / récupération finale'};
-const FLU_CTRL={na:'Non requis',ok:'Réalisé — pas de fuite détectée',fuite_rep:'Fuite détectée et réparée',fuite_nonrep:'⚠ Fuite détectée NON réparée'};
+const FLU_CTRL={na:'Non réalisé lors de cette intervention',ok:'Réalisé — pas de fuite détectée',fuite_rep:'Fuite détectée et réparée',fuite_nonrep:'⚠ Fuite détectée NON réparée'};
 function fluEquipList(){
   const nom=(document.getElementById('fl_client').value||'').trim().toLowerCase();
   const sel=document.getElementById('fl_equip');
   sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>(e.client||'').toLowerCase()===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
 }
+/* CORRECTIF-FLUIDES lot 5 : un fluide absent de la liste (fiche ou équipement plus ancien, plaque) y est ajouté — sinon la case se vidait et l'enregistrement effaçait le fluide */
+function cpFluOption(v){const s=document.getElementById('fl_fluide');
+  if(v&&s&&![...s.options].some(o=>o.value===v)){const o=document.createElement('option');o.textContent=o.value=v;s.insertBefore(o,s.lastElementChild);}
+  return v;}
 function fluEquipPick(){
   const id=document.getElementById('fl_equip').value;const e=EQUIP.find(x=>x.id===id);if(!e)return;
   document.getElementById('fl_desc').value=[e.type,e.marque,e.modele,e.serie?'SN '+e.serie:''].filter(Boolean).join(' — ');
-  if(e.fluide&&e.fluide!=='Sans')document.getElementById('fl_fluide').value=e.fluide;
+  if(e.fluide&&e.fluide!=='Sans')document.getElementById('fl_fluide').value=cpFluOption(e.fluide);
   document.getElementById('fl_charge').value=e.charge||0;
+  if(window.nxcFluide)nxcFluide(); /* le PRP de l'ancien fluide ne reste pas */
 }
 /* AF1 D5 (03/11/2026) : coordonnées du détenteur = celles de l'intervention ou du devis OUVERT (même pas encore enregistré),
    sinon celles de la fiche client. Elles sont COPIÉES sur la fiche (detAdr, detVille, detSiret), visibles et modifiables. */
@@ -3760,8 +3765,8 @@ function openFlu(id,pre){
   eqSet('fl_client',f?f.client:(pre&&pre.client)||'');
   fluEquipList();
   eqSet('fl_equip',f?f.equipId||'':(pre&&pre.equipId)||'');
-  eqSet('fl_desc',f?f.desc:'');eqSet('fl_fluide',f?f.fluide:'R32');eqSet('fl_charge',f?f.charge:0);
-  eqSet('fl_ctrl',f?f.ctrl:'na');
+  eqSet('fl_desc',f?f.desc:'');eqSet('fl_fluide',f?cpFluOption(f.fluide):'R32');eqSet('fl_charge',f?f.charge:0);
+  eqSet('fl_ctrl',f?f.ctrl:''); /* CORRECTIF-FLUIDES : plus de réponse par défaut (nxcControles, next-cerfa.js, refuse l'enregistrement sans réponse) */
   eqSet('fl_qv',f?f.qv:0);eqSet('fl_qrec',f?f.qrec:0);eqSet('fl_qreg',f?f.qreg:0);
   eqSet('fl_qrt',f?f.qrt:0);eqSet('fl_qru',f?f.qru:0);eqSet('fl_bout',f?f.bout:'');
   eqSet('fl_obs',f?f.obs:'');

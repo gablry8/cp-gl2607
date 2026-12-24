@@ -55,6 +55,8 @@
     return {txt:'tous les '+m+' mois ('+ts+' t éq. CO₂'+(e.lds?', avec détection des fuites':'')+')',m:m,t:t};
   }
 
+  window.nxEtancheite=leak; /* CORRECTIF-FLUIDES : même calcul lu par la fiche fluide (nxcControles, next-cerfa.js) */
+
   /* ---------- calcul ---------- */
   function hoursOf(d){
     var u=K.units(d,UNITS_DEF), v=d.format==='visite'?1:Math.max(1,Math.round(num(d.visites))||1), dg=Math.max(0,Math.min(90,num(d.degr)));

@@ -273,6 +273,7 @@ await t9(false); await t9(true);
     const champs = { adr: document.getElementById('fl_detAdr'), ville: document.getElementById('fl_detVille'), siret: document.getElementById('fl_detSiret') };
     const pre = { adr: champs.adr && champs.adr.value, ville: champs.ville && champs.ville.value, siret: champs.siret && champs.siret.value, modifiable: !!(champs.adr && !champs.adr.disabled && !champs.adr.readOnly) };
     document.getElementById('fl_desc').value = 'Monosplit Daikin FTXM25'; document.getElementById('fl_charge').value = '0.9'; document.getElementById('fl_qv').value = '0.2';
+    document.getElementById('fl_ctrl').value = 'na'; /* CORRECTIF-FLUIDES (G8) : la réponse au contrôle est obligatoire */
     const n0 = FLU.length; saveFlu(false); await new Promise(r => setTimeout(r, 150));
     const f = FLU[FLU.length - 1], cree = FLU.length === n0 + 1;
     const real = window.print; window.print = () => {}; printFicheFlu(f.id); window.print = real; const html = document.getElementById('devisDoc').innerHTML;
@@ -287,6 +288,7 @@ await t9(false); await t9(true);
     AD.reset(); closeModal('mFlu'); go('fluides'); openFlu(); await new Promise(r => setTimeout(r, 200));
     const c = document.getElementById('fl_client'); c.value = CLIENTS[0].nom; c.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 100));
     const a = document.getElementById('fl_detAdr'); const auto = a && a.value;
+    document.getElementById('fl_ctrl').value = 'na'; /* CORRECTIF-FLUIDES (G8) : la réponse au contrôle est obligatoire */
     if (a) a.value = '7 Rue Modifiée'; document.getElementById('fl_desc').value = 'Split'; saveFlu(false); await new Promise(r => setTimeout(r, 150));
     const f = FLU[FLU.length - 1]; closeModal('mFlu');
     return { auto, enregistre: f && f.detAdr, clientInchange: CLIENTS[0].adr };

@@ -35,7 +35,8 @@
     demantelement:'Démantèlement',autre:'Autre'};
   var HFC=/^R(32|125|134A|143A|404A|407[A-H]?|410A|413A|417A|422[A-D]?|427A|437A|438A|442A|448A|449[A-C]?|450A|452[A-C]?|453A|454[A-C]?|455A|507A?|508[AB]?|513A|515B|23|227EA|236FA|245FA)$/i;
   var HFO=/^R(1234YF|1234ZE|1233ZD|1336MZZ)/i;
-  function famille(fl){ fl=String(fl||'').toUpperCase().replace(/[\s-]/g,''); if(HFC.test(fl)) return 'HFC'; if(HFO.test(fl)) return 'HFO'; if(/^R(22|123|124|142B|401|402|408|409)/.test(fl)) return 'HCFC'; if(/^R(290|600A?|1270|744|717)$/.test(fl)) return 'naturel'; return ''; }
+  function fluNorm(fl){ return String(fl||'').toUpperCase().replace(/[\s-]/g,''); }   /* « r-404a », « R 404A » → R404A */
+  function famille(fl){ fl=fluNorm(fl); if(HFC.test(fl)) return 'HFC'; if(HFO.test(fl)) return 'HFO'; if(/^R(22|123|124|142B|401|402|408|409)/.test(fl)) return 'HCFC'; if(/^R(290|600A?|1270|744|717)$/.test(fl)) return 'naturel'; return ''; }
   window.nxcFamille = famille;
 
   /* ---------- 1. champs complémentaires dans la fiche ---------- */
@@ -68,23 +69,108 @@
       '</div>'+
       '<div class="nxc-bar" id="nxcSignBar"></div>';
     if(firstFrm && firstFrm.parentNode) firstFrm.parentNode.insertBefore(box, firstFrm.nextSibling); else modal.querySelector('.bd').appendChild(box);
-    ['fl_charge','fl_fluide'].forEach(function(id){ var e=document.getElementById(id); if(e) e.addEventListener('input',function(){ nxcCalc(); }); if(e) e.addEventListener('change',function(){ nxcCalc(); if(id==='fl_fluide') fillUN(); }); });
+    ['input','change'].forEach(function(ev){
+      if(fl) fl.addEventListener(ev,function(){ nxcFluide(); });
+      var ch=document.getElementById('fl_charge'); if(ch) ch.addEventListener(ev,function(){ nxcCalc(); });
+      modal.addEventListener(ev,function(){ setTimeout(voir,0); });
+    });
+    document.getElementById('fl_un').addEventListener('input',function(){ UN={auto:null,tape:g('fl_fluide')}; });
+    document.getElementById('fl_prg').addEventListener('input',function(){ PRP.fl=g('fl_fluide'); });
+    var ct=document.getElementById('fl_ctrl'); if(ct) ct.addEventListener('change',detDefaut);
+    /* alertes en direct DANS la barre des boutons, qui reste collée en bas de l'écran : on ne peut pas enregistrer sans les voir (en mode guidé, c'est le récapitulatif qui les montre) */
+    var al=document.createElement('div'); al.id='nxcCtrl'; var nb=modal.querySelector('.navbtns'); if(nb) nb.insertBefore(al,nb.firstChild); else box.appendChild(al);
     return true;
   }
-  function fillDetSelect(sel){
-    var m=M(), el=document.getElementById('fl_det'); if(!el) return;
-    el.innerHTML='<option value="">— aucun / non utilisé —</option>'+m.detecteurs.map(function(d,i){ return '<option value="'+i+'">'+esc(d.ref||'Détecteur')+' — n° '+esc(d.id||'?')+'</option>'; }).join('');
-    if(sel!=null) el.value=sel;
+  /* CORRECTIF-FLUIDES lot 1 (24/12/2026) : un détecteur est désigné par son n° et son modèle, JAMAIS par sa position dans « Mon matériel »
+     (la liste change : suppression, autre appareil). DET = ce que la fiche ouverte porte : cle et date enregistrées ;
+     auto = détecteur par défaut proposé par ClimPilot ; choisi = Gab a répondu lui-même (« aucun » compris). */
+  var DET={cle:'',date:'',auto:false,choisi:false};
+  function cleDet(id,ref){ return id||ref?JSON.stringify([String(id||''),String(ref||'')]):''; }
+  function detParCle(k){ return k?M().detecteurs.find(function(d){ return cleDet(d.id,d.ref)===k; }):null; }
+  function ctrlFait(){ var c=g('fl_ctrl'); return c!==''&&c!=='na'; }
+  function ouvrirDet(f){
+    var el=document.getElementById('fl_det'); if(!el) return;
+    DET={cle:f?cleDet(f.detId,f.detRef):'',date:'',auto:false,choisi:!!f&&ctrlFait()};
+    var opt=function(k,l){ return '<option value="'+esc(k)+'">'+esc(l)+'</option>'; }, nom=function(ref,id){ return (ref||'Détecteur')+' — n° '+(id||'?'); };
+    el.innerHTML=opt('','— aucun / non utilisé —')+M().detecteurs.filter(function(d){ return d.ref||d.id; }).map(function(d){ return opt(cleDet(d.id,d.ref),nom(d.ref,d.id)); }).join('')+
+      (DET.cle&&!detParCle(DET.cle)?opt(DET.cle,nom(f.detRef,f.detId)+' (enregistré sur la fiche)'):'');
+    el.value=DET.cle; s('fl_detdate',f?f.detDate:''); DET.date=g('fl_detdate');
   }
-  window.nxcDetPick=function(){ var m=M(), i=g('fl_det'); if(i!==''&&m.detecteurs[+i]) s('fl_detdate', m.detecteurs[+i].dateCtrl||''); };
+  /* date du détecteur choisi ; celle de la fiche si on revient à son détecteur */
+  window.nxcDetPick=function(){ var k=g('fl_det'), d=detParCle(k); DET.auto=false; DET.choisi=true; s('fl_detdate',k===DET.cle?DET.date:d?d.dateCtrl:''); };
+  /* détecteur par défaut : proposé seulement quand un contrôle est fait, retiré si la réponse redevient « non réalisé » */
+  function detDefaut(){
+    if(!ctrlFait()){ if(DET.auto){ s('fl_det',''); s('fl_detdate',''); DET.auto=false; } return; }
+    var m=M(), d=m.defDet!=null?m.detecteurs[m.defDet]:null;
+    if(DET.choisi||g('fl_det')!==''||!d||!cleDet(d.id,d.ref)) return;
+    s('fl_det',cleDet(d.id,d.ref)); s('fl_detdate',d.dateCtrl); DET.auto=true;
+  }
+  /* ce qui s'enregistre : rien si le détecteur (ou sa date) n'a pas changé ; « aucun » vide vraiment la fiche.
+     detIdx n'est plus lu ici : il reste écrit pour un appareil qui n'a pas encore la mise à jour. */
+  function champsDet(){
+    var k=g('fl_det'), o={};
+    if(k!==DET.cle){ var x=k?JSON.parse(k):['',''], i=M().detecteurs.findIndex(function(d){ return cleDet(d.id,d.ref)===k; }); o.detId=x[0]; o.detRef=x[1]; o.detIdx=i<0?null:i; if(!k) o.detDate=''; }
+    if(!('detDate' in o)&&g('fl_detdate')!==DET.date) o.detDate=g('fl_detdate');
+    return o;
+  }
+  /* CORRECTIF-FLUIDES lot 2 : un PRP appartient au fluide pour lequel il a été lu ou tapé. PRP = fluide affiché (fl), dernier PRP (val), dernières t éq. CO₂ calculées (calc).
+     nxcFluide() s'appelle après chaque changement de fluide (liste, parc, référence connue, plaque, dictée) et AVANT de poser le PRP fourni avec lui. */
+  var PRP={fl:'',val:0,calc:''};
+  window.nxcFluide=function(){
+    var fl=g('fl_fluide'); if(fl!==PRP.fl){ PRP={fl:fl,val:0,calc:''}; s('fl_prg',''); s('fl_teq',''); }
+    fillUN(); nxcCalc();
+  };
   window.nxcCalc=function(){
     var prg=num(g('fl_prg')), ch=num(g('fl_charge')), fam=famille(g('fl_fluide')), note=document.getElementById('nxcTeqNote');
-    if(prg>0 && ch>0){ s('fl_teq', (Math.round(prg*ch/10)/100).toFixed(2)); if(note) note.textContent='calculé : '+prg+' × '+ch+' kg / 1000'; }
-    else if(note) note.textContent=fam==='HFC'?'PRP × charge / 1000 — lis le PRP sur la plaque':'utile pour les HFC / PFC (cadre 7)';
+    if(prg>0 && ch>0){ PRP.calc=(Math.round(prg*ch/10)/100).toFixed(2); s('fl_teq',PRP.calc); if(note) note.textContent='calculé : '+prg+' × '+ch+' kg / 1000'; }
+    else {
+      /* plus calculable : PRP effacé, ou tonnage qui venait du calcul → vidé ; un tonnage lu seul sur la plaque reste */
+      if((PRP.val>0&&!(prg>0))||(PRP.calc&&g('fl_teq')===PRP.calc)) s('fl_teq','');
+      PRP.calc=''; if(note) note.textContent=fam==='HFC'?'PRP × charge / 1000 — lis le PRP sur la plaque':'utile pour les HFC / PFC (cadre 7)';
+    }
+    PRP.val=prg; voir();
   };
-  function fillUN(){ var m=M(), fl=g('fl_fluide'); if(!g('fl_un') && m.unCodes[fl]) s('fl_un', m.unCodes[fl]); }
+  /* CORRECTIF-FLUIDES lot 5 : UN.auto = code proposé par ClimPilot (il suit le fluide ; null = code tapé par Gab) ; UN.tape = fluide pour lequel Gab l'a tapé (seul cas retenu) */
+  var UN={auto:'',tape:null};
+  function fillUN(){ var c=M().unCodes[g('fl_fluide')]||'', v=g('fl_un'); if(v===''||v===UN.auto){ s('fl_un',c); UN={auto:c,tape:null}; } }
 
-  function setWarn(list){ var w=document.getElementById('nxcWarn'); if(!w) return; w.innerHTML=list&&list.length?'<div class="nxc-warn"><b>À vérifier avant d\'enregistrer :</b><ul>'+list.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>':''; }
+  /* CORRECTIF-FLUIDES : UNE seule fonction de contrôle, lue par le récapitulatif guidé (problems(), next-flu-guide.js), par les alertes en direct
+     et par l'enregistrement, dans les deux modes. bad = enregistrement refusé ; confirm = alerte à confirmer ; warn = simple alerte.
+     ctrl = ce qui manque à la réponse « contrôle d'étanchéité ». Fiche signée ou annulée (lecture seule) : rien à dire. */
+  var PRP_VIERGE=2500;   /* seuil relu le 24/12/2026 (sources : docs/CORRECTIF-FLUIDES-COMPTE-RENDU.md) */
+  window.nxcControles=function(){
+    var o={bad:[],confirm:[],warn:[],ctrl:''}, id=g('fl_id');
+    if(id && cpFluVerrou((FLU||[]).find(function(x){ return x.id===id; }))) return o;
+    var c=g('fl_ctrl'), nat=g('fl_nature');
+    if(!c) o.ctrl='Contrôle d\'étanchéité : choisis une réponse (réalisé, fuite, ou « Non réalisé lors de cette intervention »)';
+    else if(c==='na' && /^etancheite/.test(nat)) o.ctrl='La nature est « Contrôle d\'étanchéité » mais le contrôle est marqué « Non réalisé » : change la nature ou indique le résultat';
+    else if(c==='na'){
+      /* seuils et textes : leak() de next-mod-entretien.js, les mêmes que les contrats d'entretien */
+      var lk=window.nxEtancheite?nxEtancheite({fluide:g('fl_fluide'),charge:g('fl_charge'),prp:g('fl_prg'),lds:g('fl_sysperm')==='oui'}):{txt:'module d\'entretien absent',m:null};
+      if(lk.m==null) o.warn.push('Contrôle d\'étanchéité non réalisé, calcul impossible du seuil : '+lk.txt);
+      else if(lk.m>0) o.warn.push('Contrôle d\'étanchéité non réalisé, alors que cet équipement y est soumis d\'après le calcul : '+lk.txt+'. Équipement hermétique : seuil différent, à vérifier sur la plaque');
+    }
+    if(o.ctrl) o.bad.push(o.ctrl);
+    /* lot 3 : fluide vierge à PRP élevé hors mise en service et assemblage. PRP lu sur la fiche ; absent, seul le nom R404A alerte (pas de table de PRP ici). */
+    var fl=fluNorm(g('fl_fluide')), prg=num(g('fl_prg'));
+    if(num(g('fl_qv'))>0 && nat!=='mes' && nat!=='assemblage' && (prg>=PRP_VIERGE||(!(prg>0)&&fl==='R404A')))
+      o.confirm.push('Fluide VIERGE à PRP élevé ('+g('fl_fluide')+(prg>0?', PRP '+prg:'')+') chargé hors mise en service : usage réglementé, vérifie avant de charger');
+    /* lot 4 : recharge avec une fuite non réparée → observations obligatoires, puis confirmation */
+    if(c==='fuite_nonrep' && num(g('fl_qv'))+num(g('fl_qrec'))+num(g('fl_qreg'))>0){
+      if(!g('fl_obs').trim()) o.bad.push('Fuite NON réparée avec du fluide chargé : explique pourquoi dans les observations (elles sont vides)');
+      else o.confirm.push('Fuite NON réparée avec du fluide chargé : usage réglementé, vérifie avant de charger (ta justification est dans les observations)');
+    }
+    return o;
+  };
+  /* AVIS = remarques de la dictée ; REFUS = un enregistrement vient d'être refusé (le message reste tant que la cause est là) */
+  var AVIS=[], REFUS=false;
+  function voir(){
+    var w=document.getElementById('nxcWarn'), a=document.getElementById('nxcCtrl'), k=window.nxcControles();
+    var bloc=function(t,l,cl){ return l.length?'<div class="nxc-warn'+(cl||'')+'"><b>'+t+'</b><ul>'+l.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>':''; };
+    if(w) w.innerHTML=bloc('⛔ Fiche non enregistrée :',REFUS?k.bad:[],' nxc-refus')+bloc('À vérifier avant d\'enregistrer :',AVIS);
+    if(a) a.innerHTML=bloc('⚠ À vérifier :',k.warn);   /* les alertes « à confirmer » posent leur question à l'enregistrement */
+  }
+  function setWarn(list,refus){ if(!refus) AVIS=list||[]; REFUS=!!refus; voir(); }
   window.nxcSetWarn=setWarn;
 
   /* ---------- 2. ouverture / enregistrement (enveloppes) ---------- */
@@ -96,13 +182,13 @@
         try{
           inject();
           var f=id?(FLU||[]).find(function(x){ return x.id===id; }):null, m=M();
-          fillDetSelect(f&&f.detIdx!=null?String(f.detIdx):(m.defDet!=null&&m.detecteurs[m.defDet]?String(m.defDet):''));
+          ouvrirDet(f);
           s('fl_ident',f?f.ident:''); s('fl_natautre',f?f.natAutre:''); s('fl_prg',f?f.prg:''); s('fl_teq',f?f.teq:'');
-          s('fl_detdate',f?f.detDate:(g('fl_det')!==''&&m.detecteurs[+g('fl_det')]?m.detecteurs[+g('fl_det')].dateCtrl:''));
+          PRP={fl:g('fl_fluide'),val:num(g('fl_prg')),calc:''};
           s('fl_sysperm',f&&f.sysPerm?f.sysPerm:'non'); s('fl_perio',f?f.perio||'':''); s('fl_fuiteloc',f?f.fuiteLoc:'');
           s('fl_bsff',f?f.bsff:''); s('fl_un',f?f.un:''); s('fl_dest',f?f.dest:(m.destNom?[m.destNom,m.destAdr].filter(Boolean).join(' — '):''));
           if(!f && m.bouteilles && !g('fl_bout')) s('fl_bout','');
-          if(!f) fillUN();
+          UN={auto:!f?'':f.un&&m.unCodes[f.fluide]===f.un?f.un:null,tape:null}; if(!f) fillUN();
           if(pre && pre.warn) setWarn(pre.warn); else setWarn([]);
           nxcCalc();
           var sb2=document.getElementById('nxcSignBar');
@@ -115,17 +201,22 @@
     if(typeof window.saveFlu==='function' && !window.saveFlu._nxc){
       var oSave=window.saveFlu;
       window.saveFlu=function(printAfter){
+        /* contrôles AVANT toute écriture : refusé ou non confirmé → rien n'est enregistré */
+        var ctl=window.nxcControles();
+        if(ctl.bad.length){ setWarn(ctl.bad,true); var w=document.getElementById('nxcWarn'); if(w) w.scrollIntoView({block:'center'}); toastX('⛔ Fiche non enregistrée : '+ctl.bad[0],'warn'); return false; }
+        if(ctl.confirm.length && g('fl_client').trim() && g('fl_desc').trim() && !confirm('⚠ À confirmer avant d\'enregistrer :\n\n• '+ctl.confirm.join('\n• ')+'\n\nEnregistrer quand même ? (Annuler = retour à la fiche)')) return false;
         var before={}; (FLU||[]).forEach(function(x){ before[x.id]=1; });
         var id0=g('fl_id');
         var ext={ident:g('fl_ident').trim(),natAutre:g('fl_natautre').trim(),prg:num(g('fl_prg'))||null,teq:num(g('fl_teq'))||null,
-          detIdx:g('fl_det')===''?null:+g('fl_det'),detDate:g('fl_detdate'),sysPerm:g('fl_sysperm')||'non',perio:g('fl_perio'),
+          sysPerm:g('fl_sysperm')||'non',perio:g('fl_perio'),
           fuiteLoc:g('fl_fuiteloc').trim(),bsff:g('fl_bsff').trim(),un:g('fl_un').trim(),dest:g('fl_dest').trim()};
-        var m=M(); if(ext.detIdx!=null && m.detecteurs[ext.detIdx]){ ext.detId=m.detecteurs[ext.detIdx].id; ext.detRef=m.detecteurs[ext.detIdx].ref; }
-        var fl=g('fl_fluide'); if(ext.un && fl && m.unCodes[fl]!==ext.un){ m.unCodes[fl]=ext.un; saveM(m); }
+        Object.assign(ext,champsDet());
+        var fl=g('fl_fluide'), tape=ext.un&&fl&&UN.tape===fl;
         var r=oSave.call(this,false);
-        if(r===false) return r;   /* AF1 D6 : enregistrement refusé (fiche signée ou annulée) → rien d'autre n'est écrit */
+        if(r!==true) return r;   /* AF1 D6 : enregistrement refusé (fiche signée ou annulée, client ou équipement vide) → rien d'autre n'est écrit */
         try{
           var f=id0?(FLU||[]).find(function(x){ return x.id===id0; }):(FLU||[]).find(function(x){ return !before[x.id]; });
+          if(tape){ var m=M(); if(m.unCodes[fl]!==ext.un){ m.unCodes[fl]=ext.un; saveM(m); } }   /* code UN : retenu seulement s'il a été tapé pour ce fluide, et la fiche acceptée */
           if(f){ Object.assign(f,ext); save('cp2_fluides',FLU); if(printAfter) window.printFicheFlu(f.id); }
         }catch(e){ try{ console.error('nxc save',e); }catch(_){} }
         return r;
@@ -152,13 +243,13 @@
   function openFluFromIntervention(meta,fx){
     var warn=['Vérifie le type de fluide chargé (vierge / recyclé / régénéré)'];
     window.openFlu(null,{client:meta.client,date:meta.date,nature:meta.itype==='mes'?'mes':'depannage',warn:warn,detAdr:meta.detAdr||'',detVille:meta.detVille||'',detSiret:meta.detSiret||''});
-    var fl=String(fx.nom||'').toUpperCase().replace(/\s/g,'');
+    var fl=fluNorm(fx.nom);
     var sel=document.getElementById('fl_fluide');
-    if(sel && fl){ var opt=[].find.call(sel.options,function(o){ return o.value.toUpperCase()===fl; }); if(opt) sel.value=opt.value; else { sel.value='Autre'; warn.push('Fluide « '+fx.nom+' » à préciser en observations'); } }
+    if(sel && fl){ var opt=[].find.call(sel.options,function(o){ return o.value.toUpperCase()===fl; }); if(opt) sel.value=opt.value; else { sel.value='Autre'; warn.push('Fluide « '+fx.nom+' » à préciser en observations'); } nxcFluide(); }
     if(fx.charge) s('fl_qv', num(fx.charge));
     if(fx.recupere){ s('fl_qru', num(fx.recupere)); warn.push('Fluide récupéré : pour réutilisation ou pour traitement (BSFF) ?'); }
     if(!g('fl_desc')) warn.push('Équipement : lis la plaque (📷) ou choisis-le dans le parc');
-    fillUN(); nxcCalc(); setWarn(warn);
+    nxcCalc(); setWarn(warn);
     toastX('🧪 Fiche fluide pré-remplie depuis l\'intervention — vérifie et enregistre','ok');
   }
   window.nxcFromIntervention=openFluFromIntervention;
@@ -229,12 +320,14 @@
       '</div>';
   }
   function detRow(d,i){ return '<div class="frm nxc-det" data-i="'+i+'"><label>Modèle du détecteur<input class="nxc-dref" value="'+esc(d.ref||'')+'"></label><label>N° de série / identification<input class="nxc-did" value="'+esc(d.id||'')+'"></label><label>Date du dernier contrôle<input type="date" class="nxc-ddate" value="'+esc(d.dateCtrl||'')+'"></label><div><button class="iconbtn d" onclick="nxcDelDet('+i+')">🗑</button></div></div>'; }
-  function readMat(){ var m=M(); m.detecteurs=[].map.call(document.querySelectorAll('#nxcDets .nxc-det'),function(r){ return {ref:r.querySelector('.nxc-dref').value.trim(),id:r.querySelector('.nxc-did').value.trim(),dateCtrl:r.querySelector('.nxc-ddate').value}; }).filter(function(d){ return d.ref||d.id; });
-    var dd=document.getElementById('nxcDefDet'); m.defDet=dd&&dd.value!==''?Math.min(+dd.value,m.detecteurs.length-1):0;
+  /* sans = ligne supprimée. Lignes vides et ligne supprimée écartées ENSEMBLE : le détecteur par défaut suit le sien (sinon, le premier) */
+  function readMat(sans){ var m=M(), dd=document.getElementById('nxcDefDet'), def=dd&&dd.value!==''?+dd.value:0;
+    var L=[].map.call(document.querySelectorAll('#nxcDets .nxc-det'),function(r,i){ return {i:i,d:{ref:r.querySelector('.nxc-dref').value.trim(),id:r.querySelector('.nxc-did').value.trim(),dateCtrl:r.querySelector('.nxc-ddate').value}}; }).filter(function(x){ return x.i!==sans&&(x.d.ref||x.d.id); });
+    m.detecteurs=L.map(function(x){ return x.d; }); m.defDet=Math.max(0,L.findIndex(function(x){ return x.i===def; }));
     m.bouteilles=g('nxcBout').trim(); m.destNom=g('nxcDestNom').trim(); m.destAdr=g('nxcDestAdr').trim(); return m; }
   window.nxcToggleMat=function(){ var h=document.getElementById('nxcMat'); if(!h) return; if(h.dataset.open) delete h.dataset.open; else h.dataset.open='1'; renderMat(); };
   window.nxcAddDet=function(){ var m=readMat(); m.detecteurs.push({ref:'',id:'',dateCtrl:''}); saveM(m); renderMat(); };
-  window.nxcDelDet=function(i){ var m=readMat(); m.detecteurs.splice(i,1); saveM(m); renderMat(); };
+  window.nxcDelDet=function(i){ saveM(readMat(i)); renderMat(); };
   window.nxcSaveMat=function(){ var m=readMat(); saveM(m); var h=document.getElementById('nxcMat'); if(h) delete h.dataset.open; renderMat(); toastX('🧰 Matériel enregistré — repris automatiquement sur les fiches','ok'); };
   window.nxcRenderMat=renderMat;
 
@@ -279,12 +372,13 @@
         var r=oApply.apply(this,arguments);
         try{
           if(document.getElementById('fl_prg')){
-            if(v.prg) s('fl_prg', num(v.prg)); if(v.teq) s('fl_teq', num(v.teq));
             if(v.serie && !g('fl_ident')) s('fl_ident','SN '+v.serie);
             var sel=document.getElementById('fl_fluide');
-            if(sel && v.fluide){ var fl=v.fluide.toUpperCase().replace(/\s/g,''); var opt=[].find.call(sel.options,function(o){ return o.value.toUpperCase()===fl; }); sel.value=opt?opt.value:'Autre'; }
+            if(sel && v.fluide){ var fl=fluNorm(v.fluide); var opt=[].find.call(sel.options,function(o){ return o.value.toUpperCase()===fl; }); sel.value=opt?opt.value:'Autre'; }
+            nxcFluide(); /* fluide d'abord : le PRP et le tonnage lus AVEC lui restent */
+            if(v.prg) s('fl_prg', num(v.prg)); if(v.teq) s('fl_teq', num(v.teq));
             if(v.charge) s('fl_charge', num(v.charge));
-            window.nxcCalc(); fillUN();
+            window.nxcCalc();
           }
           var em=document.getElementById('eq_marque');
           if(em && document.getElementById('mEquip') && document.getElementById('mEquip').classList.contains('on')){
@@ -299,6 +393,8 @@
   var CSS='.nxc-h{font-size:13px;color:var(--blue,#121417);margin:14px 0 6px}.nxc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}'+
     '.nxc-hint{font-size:12px;color:var(--muted,#6b7a90)}.nxc-ok{font-size:12.5px;color:#1e7a4c;font-weight:700}'+
     '.nxc-warn{background:#fff6e5;border-radius:10px;padding:8px 12px;font-size:12.5px;color:#7a4b00;margin:8px 0}.nxc-warn ul{margin:4px 0 0;padding-left:18px}'+
+    '#mFlu .navbtns{flex-wrap:wrap}#nxcCtrl{flex:1 1 100%;max-height:26vh;overflow:auto}#nxcCtrl:empty{display:none}#nxcCtrl .nxc-warn{margin:0 0 8px}'+
+    '.nxc-refus{background:#fdecea;color:#8a1f12;border-left:4px solid var(--red,#c0392b)}'+
     '.nxc-det{align-items:end;margin-bottom:6px;grid-template-columns:1.3fr 1.3fr 1fr auto}';
 
   function boot(tries){
