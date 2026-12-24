@@ -82,6 +82,12 @@ const carte = (A) => lire(A, () => { const c = document.getElementById('nxaCarte
     enTete: !!b && !!vue && b.top <= ([...vue.children].filter((e) => e !== c && vis(e))[0] || { getBoundingClientRect: () => ({ top: 1e9 }) }).getBoundingClientRect().top, haut: b && Math.round(b.top), bas: b && Math.round(b.bottom), h: innerHeight,
     fixe: !!c && getComputedStyle(c).position === 'fixed', debord: document.documentElement.scrollWidth - innerWidth, ligne: l ? l.textContent.replace(/\s+/g, ' ').trim() : '', lbl: document.getElementById('cloudLbl').textContent }; });
 const fin = (A) => lire(A, () => { const m = document.getElementById('nxaFinExport'); return { la: !!m && m.getClientRects().length > 0, txt: m ? m.innerText.replace(/\s+/g, ' ').trim() : '', toast: [...document.querySelectorAll('.next-toast')].map((x) => x.textContent).join(' | ') }; });
+/* relevé court de l'état de l'appli jusqu'à la carte (30 s au plus) : secondes réelles puis lettres — ✓ synchronisé, C connecté, G gel, L lecture seule, e essai en cours, x échec,
+   p lecture, u envoi, r mise à jour en attente, o ordinateur, R « Plus tard » du jour ; d ou j : écran ; n : lectures du serveur ; a : âge du dernier échange (s) ; +carte */
+async function releve(A) { const t0 = Date.now(), L = []; let d = '', e; do { e = await lire(A, () => { const s = cpSanteLire().derniereSynchroOk || 0, c = document.getElementById('nxaCarteExport'), la = !!c && c.getClientRects().length > 0;
+    return { la, x: (/✓/.test(document.getElementById('cloudLbl').textContent) ? '✓' : '') + (sb && SESS && SESS.user ? 'C' : '') + (window.__cpGel ? 'G' : '') + (window.__cpLectureSeule ? 'L' : '') + (_cpPanne.essai ? 'e' : '') + (_cpPanne.echec ? 'x' : '') + (_cpPulling ? 'p' : '') + (_cpPushing ? 'u' : '') + (_cpPendingReload ? 'r' : '')
+      + (innerWidth >= 900 && matchMedia('(pointer: fine)').matches ? 'o' : '') + (JSON.parse(localStorage.getItem('cpnext_export_reporte')) === todayISO() ? 'R' : '') + (window._curView === 'dash' ? 'd' : 'j') + (la ? '+carte' : ''), a: Math.round((Date.now() - s) / 1000) }; });
+    const x = e.x + 'n' + A.S.vus.filter((v) => /climpilot_state/.test(v)).length; if (x !== d) { d = x; L.push(((Date.now() - t0) / 1000).toFixed(1) + d + 'a' + e.a); } if (!e.la) await A.p.waitForTimeout(100); } while (!e.la && Date.now() - t0 < 30000); return { la: e.la, s: Math.round((Date.now() - t0) / 100) / 10, releve: L.slice(-9).join(' ') }; }
 const cartes = (A) => lire(A, () => JSON.parse(sessionStorage.getItem('__cartes') || '[]'));
 async function attendre(A, lireF, ok, ms = 15000) { const f = Date.now() + ms; let e; do { e = await lireF(A); if (ok(e)) return e; await A.p.waitForTimeout(100); } while (Date.now() < f); return e; }
 const aLa = (A) => attendre(A, carte, (e) => e.la, 8000);
@@ -128,7 +134,7 @@ essai('AG2 — Plus tard', async (O) => {
   r('AG2 — cette date reste sur l\'appareil : ni synchronisée, ni dans la sauvegarde', k.presente && !k.sync && !k.bk && k.exclue && !k.envoye, k);
   const garde = () => lire(a, () => ({ jour: todayISO(), reporte: JSON.parse(localStorage.getItem('cpnext_export_reporte')) })); // la page a bien la nouvelle heure ET ce que l'appareil avait gardé
   await a.rouvrir(H + 6 * HEURE); const e2 = { ...(await sansCarte(a)), ...(await garde()) }; r('AG2 — « Plus tard », appli rouverte le même jour : rien', c === true && !e2.la && !e2.vues.length && e2.jour === REF.jour && e2.reporte === REF.jour, e2);
-  await a.rouvrir(H + JOUR); const e3 = { ...(await aLa(a)), ...(await garde()) }; r('AG2 — « Plus tard », appli rouverte le lendemain : la carte revient', c === true && e3.la && e3.jour > REF.jour && e3.reporte === REF.jour, e3); });
+  await a.rouvrir(H + JOUR); const e3 = { ...(await releve(a)), ...(await garde()) }; r('AG2 — « Plus tard », appli rouverte le lendemain : la carte revient', c === true && e3.la && e3.s < 10 && e3.jour > REF.jour && e3.reporte === REF.jour, e3); });
 essai('AG2 — appli laissée ouverte', async (O) => {
   const a = await O(); await aLa(a); await cliquer(a, BTN_TARD); await a.p.clock.fastForward(JOUR); await lire(a, () => { document.dispatchEvent(new Event('visibilitychange')); }); const e = await aLa(a);
   r('AG2 — « Plus tard », PC resté allumé : la carte revient le lendemain au retour sur l\'appli', e.la, e); });
