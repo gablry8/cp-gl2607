@@ -3,6 +3,7 @@
 //  AJ1 : la fiche garde SON détecteur (retrouvé par n° + modèle, jamais par sa position) ; « aucun » l'enlève ; détecteur par défaut proposé seulement si un contrôle est fait.
 //  AJ2 : réponse au contrôle d'étanchéité obligatoire, alerte au-dessus du seuil calculé (leak() de next-mod-entretien.js), PRP de l'ancien fluide vidé (4 chemins).
 //  AJ3 : fluide vierge à PRP élevé hors mise en service et assemblage → alerte à confirmer (dictée comprise).  AJ4 : recharge avec fuite non réparée → refus sans observations, puis confirmation.
+//  AJ5 : code UN proposé qui suit le fluide, quantités jamais cachées ni effacées en silence, fluide hors liste gardé à la réouverture.
 //  Chaque contrôle est joué dans les DEUX modes : guidé, et « Tout afficher » (clé cpnext_flu_guide = false).
 // Horloge figée sur REF, données fictives, serveur coupé (lib.mjs). « Enregistrer » = le vrai bouton de la fiche, s'il est visible.
 import crypto from 'crypto';
@@ -126,9 +127,9 @@ await deuxModes('AJ1 — autre détecteur choisi : n°, modèle et date du nouve
 /* ================= AJ2 — lot 2 : contrôle d'étanchéité et PRP ================= */
 const NONREAL = 'Non réalisé lors de cette intervention';
 await deuxModes('AJ2a — R410A, 3 kg, PRP 2088, contrôle sans réponse : enregistrement REFUSÉ, message visible, rien d\'écrit', async () => {
-  AJ.mat({}); await AJ.nouvelle({ fl_fluide: 'R410A', fl_charge: '3', fl_prg: '2088' }); const v = document.getElementById('fl_ctrl').selectedOptions[0].textContent, e = await AJ.enregistrer(); const w = document.querySelector('#nxcWarn'), b = w.getBoundingClientRect();
+  AJ.mat({}); await AJ.nouvelle({ fl_fluide: 'R410A', fl_charge: '3', fl_prg: '2088' }); const v = document.getElementById('fl_ctrl').selectedOptions[0].textContent, e = await AJ.enregistrer(); const w = [...document.querySelectorAll('#nxcWarn,#nxfgSum .nxfg-bad')].find((n) => AJ.vu(n) && n.innerText.trim()), b = w ? w.getBoundingClientRect() : { top: -1 };
   return { v, e, ecran: AJ.vu(w) && b.top >= 0 && b.top < innerHeight }; },
-(x, g) => /à renseigner/.test(x.v) && x.e.refus && /Contrôle d'étanchéité/i.test(x.e.messages) && (g || x.ecran));
+(x, g) => /à renseigner/.test(x.v) && x.e.refus && /Contrôle d'étanchéité/i.test(x.e.messages) && x.ecran && x.e.toasts.some((t) => /non enregistrée/.test(t)));
 await deuxModes('AJ2b — même cas, « non réalisé » : ALERTE avec 6,26 t avant d\'enregistrer, enregistrement possible, aucune question posée', async () => {
   AJ.mat({}); await AJ.nouvelle({ fl_fluide: 'R410A', fl_charge: '3', fl_prg: '2088', fl_ctrl: 'na' }); const alerte = await AJ.recap(), e = await AJ.enregistrer(); return { alerte, fait: e.fait, dlg: e.dlg, f: e.fiche }; },
 (x) => /6,26\s*t/.test(x.alerte) && /12 mois/.test(x.alerte) && x.fait && x.dlg.length === 0 && x.f.ctrl === 'na' && !x.f.perio);
@@ -155,6 +156,10 @@ await deuxModes('AJ2 — ancienne fiche « na » : valeur gardée, libellé « '
 await deuxModes('AJ2 — fiche SIGNÉE sans réponse au contrôle : aucun message d\'enregistrement affiché', async () => {
   AJ.mat({}); const id = AJ.fiche({ ctrl: undefined, sigDetenteur: { at: __REF.horloge, nom: 'M. Détenteur', hash: 'h', png: null } }); await AJ.ouvrir(id); const m = await AJ.recap(); closeModal('mFlu'); return { m }; },
 (x) => !/Contrôle d'étanchéité/i.test(x.m));
+await deuxModes('AJ2 — fiche SIGNÉE ou ANNULÉE : aucun refus affiché, même avec une quantité que la nature cache ; objet identique après ouverture et tentative d\'enregistrement', async () => {
+  AJ.mat({}); const L = []; for (const v of [{ sigDetenteur: { at: __REF.horloge, nom: 'M. Détenteur', hash: 'h', png: null } }, { annulee: { at: __REF.horloge, motif: 'essai' } }]) {
+    const id = AJ.fiche(Object.assign({ nature: 'mes', ctrl: 'na', fluide: 'R404A', prg: 3922, qv: 1, qru: 0.9, un: 'UN 9999' }, v)), s = AJ.stock(), n = FLU.length; await AJ.ouvrir(id); const m = await AJ.recap(), rendu = saveFlu(false); await AJ.dodo(60); closeModal('mFlu'); L.push({ m, rendu, dlg: __dlg.length, intacte: AJ.stock() === s && FLU.length === n }); } return L; },
+(x) => x.length === 2 && x.every((y) => y.rendu === false && y.dlg === 0 && y.intacte && !/Obligatoire|cache cette/.test(y.m)));
 /* le PRP de l'ancien fluide, sur les quatre chemins */
 const VAL = `({ fl: document.getElementById('fl_fluide').value, prp: document.getElementById('fl_prg').value, teq: document.getElementById('fl_teq').value })`;
 await deuxModes('AJ2d — liste : PRP 675 saisi en R32, puis R404A choisi : PRP et t éq. CO₂ vides ; le même fluide rechoisi ne vide rien', async (V) => {
@@ -171,8 +176,8 @@ await deuxModes('AJ2d — référence connue : fournie avec son PRP → il reste
 (x) => x['GROUPE-X1'].fl === 'R404A' && x['GROUPE-X1'].prp === '3922' && x['GROUPE-X1'].teq === '19.61' && x['GROUPE-Y2'].fl === 'R410A' && x['GROUPE-Y2'].prp === '' && x['GROUPE-Y2'].teq === '', VAL);
 await deuxModes('AJ2d — référence retenue avec R32 / PRP 675, puis enregistrée en R410A sans PRP : la mémoire ne garde pas 675 pour le R410A', async () => {
   AJ.mat({}); save('cpnext_refs', {}); for (const o of [{ fl_fluide: 'R32', fl_prg: '675' }, { fl_fluide: 'R410A' }]) { await AJ.nouvelle(Object.assign({ nxfg_ref: 'GROUPE-Z9', fl_charge: '2', fl_ctrl: 'ok' }, o)); await AJ.enregistrer(); }
-  const m = load('cpnext_refs', {}).groupez9; save('cpnext_refs', {}); return m; },
-(x) => x && x.fluide === 'R410A' && !x.prp);
+  const m = load('cpnext_refs', {}).groupez9; nxfgTest.learn({ ref: 'GROUPE-Z9', fluide: 'R410A', prp: 2088 }); nxfgTest.learn({ ref: 'GROUPE-Z9', fluide: 'r-410a' }); const meme = load('cpnext_refs', {}).groupez9.prp; save('cpnext_refs', {}); return { m, meme }; },
+(x) => x.m && x.m.fluide === 'R410A' && !x.m.prp && x.meme === 2088);
 await deuxModes('AJ2d — plaque lue : PRP de la plaque → il reste ; plaque sans PRP → vide ; t éq. CO₂ lues seules → gardées', async (V) => {
   const L = {}; for (const [k, o] of [['avec', { fluide: 'R410A', charge: '3', prg: '2088' }], ['sans', { fluide: 'R410A', charge: '3' }], ['teq', { fluide: 'R410A', charge: '3', teq: '6.26' }]]) {
     await AJ.nouvelle({ fl_charge: '1', fl_prg: '675' }); nxOpenScanner('fluide'); document.getElementById('nxCtxOcrFound').innerHTML = Object.keys(o).map((x) => '<input data-nx-ocr-field="' + x + '" value="' + o[x] + '">').join(''); nxApplyContextOCR(); await AJ.dodo(60); L[k] = eval(V); }
@@ -218,6 +223,47 @@ await deuxModes('AJ4 — deux points à confirmer (vierge à PRP élevé ET fuit
 await deuxModes('AJ4 — client vide : on demande d\'abord le client, pas la confirmation', async (o) => {
   AJ.mat({}); await AJ.nouvelle(o); await AJ.mettre({ fl_client: '' }); const e = await AJ.enregistrer(); closeModal('mFlu'); return e; },
 (x) => x.refus && x.dlg.length === 0, { ...FUITE, fl_fluide: 'R404A', fl_prg: '3922', fl_qv: '0.5', fl_obs: 'Client prévenu' });
+
+/* ================= AJ5a — lot 5a : code UN ================= */
+const CODES = { R32: 'UN 3252 ESSAI R32', R410A: 'UN 3163 ESSAI R410A' };
+await deuxModes('AJ5a — code UN proposé automatiquement : il suit le fluide (code du nouveau fluide, ou vide), et n\'est jamais appris pour un autre fluide', async (c) => {
+  AJ.mat({ unCodes: c }); await AJ.nouvelle({ fl_charge: '1', fl_ctrl: 'ok' }); const un = () => document.getElementById('fl_un').value; const a = un(); await AJ.mettre({ fl_fluide: 'R410A' }); const b = un(); await AJ.mettre({ fl_fluide: 'R404A' }); const v = un(); const e = await AJ.enregistrer();
+  return { a, b, v, fait: e.fait, un: e.fiche.un, codes: load('cpnext_materiel', {}).unCodes }; },
+(x) => x.a === CODES.R32 && x.b === CODES.R410A && x.v === '' && x.fait && x.un === '' && j(x.codes) === j(CODES), CODES);
+await deuxModes('AJ5a — fiche rouverte avec le code proposé pour son fluide : le code suit aussi si le fluide change', async (c) => {
+  AJ.mat({ unCodes: c }); const id = AJ.fiche({ un: c.R32 }); await AJ.ouvrir(id); const a = document.getElementById('fl_un').value; await AJ.mettre({ fl_fluide: 'R410A' }); const b = document.getElementById('fl_un').value; closeModal('mFlu'); return { a, b }; },
+(x) => x.a === CODES.R32 && x.b === CODES.R410A, CODES);
+await deuxModes('AJ5a — code TAPÉ : retenu seulement après un enregistrement accepté', async () => {
+  AJ.mat({}); const codes = () => AJ.copie(load('cpnext_materiel', {}).unCodes); await AJ.nouvelle({ fl_charge: '1', fl_un: 'UN 9999 TAPÉ' }); const e1 = await AJ.enregistrer(), apresRefus = codes(); await AJ.mettre({ fl_ctrl: 'ok' }); const e2 = await AJ.enregistrer(); return { refus: e1.refus, apresRefus, fait: e2.fait, un: e2.fiche.un, apres: codes() }; },
+(x) => x.refus && j(x.apresRefus) === '{}' && x.fait && x.un === 'UN 9999 TAPÉ' && x.apres.R32 === 'UN 9999 TAPÉ');
+await deuxModes('AJ5a — code tapé pour le R32, puis fluide changé en R404A : il reste sur la fiche, mais n\'est pas appris pour le R404A', async () => {
+  AJ.mat({}); await AJ.nouvelle({ fl_charge: '1', fl_ctrl: 'ok', fl_un: 'UN 9999 TAPÉ' }); await AJ.mettre({ fl_fluide: 'R404A' }); const e = await AJ.enregistrer(); return { fait: e.fait, un: e.fiche.un, codes: load('cpnext_materiel', {}).unCodes }; },
+(x) => x.fait && x.un === 'UN 9999 TAPÉ' && !x.codes.R404A);
+await deuxModes('AJ5a — fiche ANNULÉE portant un code : tentative d\'enregistrement → ni la fiche ni « Mon matériel » ne changent', async () => {
+  AJ.mat({}); const id = AJ.fiche({ un: 'UN 9999 TAPÉ', annulee: { at: __REF.horloge, motif: 'essai' } }), s = AJ.stock(), m = localStorage.getItem('cpnext_materiel'); await AJ.ouvrir(id); const rendu = saveFlu(false); await AJ.dodo(60); closeModal('mFlu'); return { rendu, fiche: AJ.stock() === s, mat: localStorage.getItem('cpnext_materiel') === m }; },
+(x) => x.rendu === false && x.fiche && x.mat);
+
+/* ================= AJ5b — lot 5b : quantités cachées en mode guidé ================= */
+for (const [nom, q, avant, apres, mot] of [['0,9 kg récupéré puis nature « Mise en service »', 'fl_qru', 'depannage', 'mes', /récupéré/i], ['0,9 kg remis pour traitement puis « Assemblage »', 'fl_qrt', 'depannage', 'assemblage', /récupéré/i], ['0,9 kg chargé puis « Démantèlement »', 'fl_qreg', 'depannage', 'demantelement', /chargé/i]]) {
+  const x = await jouer(true, async (a) => { AJ.mat({}); await AJ.nouvelle({ fl_ctrl: 'ok', fl_charge: '1', fl_nature: a.avant }); document.querySelector('#' + (a.q === 'fl_qreg' ? 'nxfg_qc' : 'nxfg_qr')).closest('label').querySelector('button[data-v="1"]').click(); await AJ.mettre({ [a.q]: '0.9' }); await AJ.mettre({ fl_nature: a.apres }); const e1 = await AJ.enregistrer(), reste = document.getElementById(a.q).value; await AJ.mettre({ fl_nature: a.avant }); const e2 = await AJ.enregistrer(); return { e1, reste, fait: e2.fait, q: (e2.fiche || {})[a.q.slice(3)] }; }, { q, avant, apres });
+  r(`AJ5b — ${nom} : REFUSÉ avec message, la quantité n'est pas effacée ; nature remise → enregistrée [guidé]`, x.e1 && x.e1.refus && /0,9 kg/.test(x.e1.messages) && mot.test(x.e1.messages) && x.reste === '0.9' && x.fait && x.q === 0.9, x);
+}
+{
+  const x = await jouer(false, async () => { AJ.mat({}); await AJ.nouvelle({ fl_ctrl: 'ok', fl_charge: '1', fl_nature: 'mes', fl_qru: '0.9' }); const vu = AJ.vu(document.getElementById('fl_qru')), e = await AJ.enregistrer(); return { vu, fait: e.fait, qru: e.fiche.qru }; });
+  r('AJ5b — même saisie : la quantité est visible, elle s\'enregistre telle quelle [tout afficher]', x.vu && x.fait && x.qru === 0.9, x);
+  const y = await jouer(false, async () => { AJ.mat({}); await AJ.nouvelle({ fl_ctrl: 'ok', fl_charge: '1', fl_nature: 'depannage', fl_qru: '0.9', fl_qreg: '0.4' }); nxfgToggle(); nxfgGo(3); await AJ.dodo(40); const recap = document.getElementById('nxfgSum').innerText.replace(/\s+/g, ' '); closeModal('mFlu'); return { recap }; });
+  r('AJ5b — quantités saisies en « Tout afficher », puis « Mode guidé » : le récapitulatif les montre (jamais « non »)', /Chargé 0.4 kg/.test(y.recap || '') && /Récupéré 0.9 kg/.test(y.recap || ''), y);
+  const z = await jouer(true, async () => { AJ.mat({}); await AJ.nouvelle({ fl_ctrl: 'ok', fl_charge: '1', fl_nature: 'depannage' }); const l = document.querySelector('#nxfg_qr').closest('label'); l.querySelector('button[data-v="1"]').click(); await AJ.mettre({ fl_qru: '0.9' }); __msgs.length = 0; l.querySelector('button[data-v="0"]').click(); await AJ.dodo(40); const q = document.getElementById('fl_qru').value, m = __msgs.join(' | '); closeModal('mFlu'); return { q, m }; });
+  r('AJ5b — répondre « Non » à « As-tu récupéré du fluide ? » après 0,9 kg : la remise à 0 est annoncée [guidé]', z.q === '0' && /0,9 kg/.test(z.m), z);
+}
+
+/* ================= AJ5c — lot 5c : fluide hors liste ================= */
+await deuxModes('AJ5c — fiche en R407F (hors liste) rouverte : le fluide s\'affiche, le réenregistrement le garde ; rien n\'est réécrit à l\'ouverture', async () => {
+  AJ.mat({}); const s = document.getElementById('fl_fluide'); [...s.options].filter((o) => o.value === 'R407F').forEach((o) => o.remove()); const id = AJ.fiche({ fluide: 'R407F', prg: 1825, teq: 1.64 }), st = AJ.stock(); await AJ.ouvrir(id); const vu = s.value, prp = document.getElementById('fl_prg').value, intacte = AJ.stock() === st; closeModal('mFlu'); await AJ.ouvrir(id); const n = [...s.options].filter((o) => o.value === 'R407F').length, dernier = s.options[s.options.length - 1].value, e = await AJ.enregistrer(); return { vu, prp, intacte, n, dernier, fait: e.fait, fluide: AJ.lue(id).fluide, prg: AJ.lue(id).prg }; },
+(x) => x.vu === 'R407F' && x.prp === '1825' && x.intacte && x.n === 1 && x.dernier === 'Autre' && x.fait && x.fluide === 'R407F' && x.prg === 1825);
+await deuxModes('AJ5c — équipement du parc en R407F (hors liste) : repris sur la fiche', async () => {
+  const s = document.getElementById('fl_fluide'); [...s.options].filter((o) => o.value === 'R407F').forEach((o) => o.remove()); EQUIP.length = 0; EQUIP.push({ id: 'e9', client: 'Boulangerie Dupré', type: 'Vitrine', marque: 'Fictif', modele: 'MODELE-F', fluide: 'R407F', charge: 2 }); await AJ.nouvelle({}); await AJ.mettre({ fl_equip: 'e9' }); const v = s.value; closeModal('mFlu'); return { v }; },
+(x) => x.v === 'R407F');
 
 r('Aucune erreur JavaScript pendant la suite', errs.length === 0, errs.slice(0, 4).join(' | '));
 await ctx.close(); await closeBrowser();

@@ -3710,10 +3710,14 @@ function fluEquipList(){
   const sel=document.getElementById('fl_equip');
   sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>(e.client||'').toLowerCase()===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
 }
+/* CORRECTIF-FLUIDES lot 5 : un fluide absent de la liste (fiche ou équipement plus ancien, plaque) y est ajouté — sinon la case se vidait et l'enregistrement effaçait le fluide */
+function cpFluOption(v){const s=document.getElementById('fl_fluide');
+  if(v&&s&&![...s.options].some(o=>o.value===v)){const o=document.createElement('option');o.textContent=o.value=v;s.insertBefore(o,s.lastElementChild);}
+  return v;}
 function fluEquipPick(){
   const id=document.getElementById('fl_equip').value;const e=EQUIP.find(x=>x.id===id);if(!e)return;
   document.getElementById('fl_desc').value=[e.type,e.marque,e.modele,e.serie?'SN '+e.serie:''].filter(Boolean).join(' — ');
-  if(e.fluide&&e.fluide!=='Sans')document.getElementById('fl_fluide').value=e.fluide;
+  if(e.fluide&&e.fluide!=='Sans')document.getElementById('fl_fluide').value=cpFluOption(e.fluide);
   document.getElementById('fl_charge').value=e.charge||0;
   if(window.nxcFluide)nxcFluide(); /* le PRP de l'ancien fluide ne reste pas */
 }
@@ -3761,7 +3765,7 @@ function openFlu(id,pre){
   eqSet('fl_client',f?f.client:(pre&&pre.client)||'');
   fluEquipList();
   eqSet('fl_equip',f?f.equipId||'':(pre&&pre.equipId)||'');
-  eqSet('fl_desc',f?f.desc:'');eqSet('fl_fluide',f?f.fluide:'R32');eqSet('fl_charge',f?f.charge:0);
+  eqSet('fl_desc',f?f.desc:'');eqSet('fl_fluide',f?cpFluOption(f.fluide):'R32');eqSet('fl_charge',f?f.charge:0);
   eqSet('fl_ctrl',f?f.ctrl:''); /* CORRECTIF-FLUIDES : plus de réponse par défaut (nxcControles, next-cerfa.js, refuse l'enregistrement sans réponse) */
   eqSet('fl_qv',f?f.qv:0);eqSet('fl_qrec',f?f.qrec:0);eqSet('fl_qreg',f?f.qreg:0);
   eqSet('fl_qrt',f?f.qrt:0);eqSet('fl_qru',f?f.qru:0);eqSet('fl_bout',f?f.bout:'');

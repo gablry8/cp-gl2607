@@ -74,6 +74,8 @@
       var ch=document.getElementById('fl_charge'); if(ch) ch.addEventListener(ev,function(){ nxcCalc(); });
       modal.addEventListener(ev,function(){ setTimeout(voir,0); });
     });
+    document.getElementById('fl_un').addEventListener('input',function(){ UN={auto:null,tape:g('fl_fluide')}; });
+    document.getElementById('fl_prg').addEventListener('input',function(){ PRP.fl=g('fl_fluide'); });
     var ct=document.getElementById('fl_ctrl'); if(ct) ct.addEventListener('change',detDefaut);
     /* alertes en direct DANS la barre des boutons, qui reste collée en bas de l'écran : on ne peut pas enregistrer sans les voir (en mode guidé, c'est le récapitulatif qui les montre) */
     var al=document.createElement('div'); al.id='nxcCtrl'; var nb=modal.querySelector('.navbtns'); if(nb) nb.insertBefore(al,nb.firstChild); else box.appendChild(al);
@@ -128,7 +130,9 @@
     }
     PRP.val=prg; voir();
   };
-  function fillUN(){ var m=M(), fl=g('fl_fluide'); if(!g('fl_un') && m.unCodes[fl]) s('fl_un', m.unCodes[fl]); }
+  /* CORRECTIF-FLUIDES lot 5 : UN.auto = code proposé par ClimPilot (il suit le fluide ; null = code tapé par Gab) ; UN.tape = fluide pour lequel Gab l'a tapé (seul cas retenu) */
+  var UN={auto:'',tape:null};
+  function fillUN(){ var c=M().unCodes[g('fl_fluide')]||'', v=g('fl_un'); if(v===''||v===UN.auto){ s('fl_un',c); UN={auto:c,tape:null}; } }
 
   /* CORRECTIF-FLUIDES : UNE seule fonction de contrôle, lue par le récapitulatif guidé (problems(), next-flu-guide.js), par les alertes en direct
      et par l'enregistrement, dans les deux modes. bad = enregistrement refusé ; confirm = alerte à confirmer ; warn = simple alerte.
@@ -184,7 +188,7 @@
           s('fl_sysperm',f&&f.sysPerm?f.sysPerm:'non'); s('fl_perio',f?f.perio||'':''); s('fl_fuiteloc',f?f.fuiteLoc:'');
           s('fl_bsff',f?f.bsff:''); s('fl_un',f?f.un:''); s('fl_dest',f?f.dest:(m.destNom?[m.destNom,m.destAdr].filter(Boolean).join(' — '):''));
           if(!f && m.bouteilles && !g('fl_bout')) s('fl_bout','');
-          if(!f) fillUN();
+          UN={auto:!f?'':f.un&&m.unCodes[f.fluide]===f.un?f.un:null,tape:null}; if(!f) fillUN();
           if(pre && pre.warn) setWarn(pre.warn); else setWarn([]);
           nxcCalc();
           var sb2=document.getElementById('nxcSignBar');
@@ -206,12 +210,13 @@
         var ext={ident:g('fl_ident').trim(),natAutre:g('fl_natautre').trim(),prg:num(g('fl_prg'))||null,teq:num(g('fl_teq'))||null,
           sysPerm:g('fl_sysperm')||'non',perio:g('fl_perio'),
           fuiteLoc:g('fl_fuiteloc').trim(),bsff:g('fl_bsff').trim(),un:g('fl_un').trim(),dest:g('fl_dest').trim()};
-        Object.assign(ext,champsDet()); var m=M();
-        var fl=g('fl_fluide'); if(ext.un && fl && m.unCodes[fl]!==ext.un){ m.unCodes[fl]=ext.un; saveM(m); }
+        Object.assign(ext,champsDet());
+        var fl=g('fl_fluide'), tape=ext.un&&fl&&UN.tape===fl;
         var r=oSave.call(this,false);
         if(r!==true) return r;   /* AF1 D6 : enregistrement refusé (fiche signée ou annulée, client ou équipement vide) → rien d'autre n'est écrit */
         try{
           var f=id0?(FLU||[]).find(function(x){ return x.id===id0; }):(FLU||[]).find(function(x){ return !before[x.id]; });
+          if(tape){ var m=M(); if(m.unCodes[fl]!==ext.un){ m.unCodes[fl]=ext.un; saveM(m); } }   /* code UN : retenu seulement s'il a été tapé pour ce fluide, et la fiche acceptée */
           if(f){ Object.assign(f,ext); save('cp2_fluides',FLU); if(printAfter) window.printFicheFlu(f.id); }
         }catch(e){ try{ console.error('nxc save',e); }catch(_){} }
         return r;

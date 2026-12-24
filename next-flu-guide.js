@@ -38,7 +38,7 @@
   function learn(o){
     if(!o||!o.ref) return; var k=norm(o.ref); if(k.length<3) return;
     var r=REFS(), e=r[k]||{};
-    if(o.fluide&&e.fluide&&o.fluide!==e.fluide) delete e.prp;   /* CORRECTIF-FLUIDES : le PRP retenu était celui de l'ancien fluide */
+    if(o.fluide&&e.fluide&&norm(o.fluide)!==norm(e.fluide)) delete e.prp;   /* CORRECTIF-FLUIDES : le PRP retenu était celui de l'ancien fluide */
     ['ref','marque','type','fluide','charge','prp'].forEach(function(f){ if(o[f]!=null&&o[f]!==''&&o[f]!==0) e[f]=o[f]; });
     e.ts=Date.now(); e.n=(e.n||0)+1; r[k]=e;
     var ks=Object.keys(r); if(ks.length>600){ ks.sort(function(a,b){ return (r[a].ts||0)-(r[b].ts||0); }).slice(0,ks.length-600).forEach(function(x){ delete r[x]; }); }
@@ -87,6 +87,11 @@
   function isFluo(){ var f=fam(g('fl_fluide')); return f==='HFC'||f==='HFO'||f==='HCFC'||(!f&&g('fl_fluide')==='Autre'); }
   function chargeQ(){ return nature()!=='demantelement'; }
   function recupQ(){ return nature()!=='mes'&&nature()!=='assemblage'; }
+  function qCharge(){ return Math.round((num(g('fl_qv'))+num(g('fl_qrec'))+num(g('fl_qreg')))*1000)/1000; }
+  function qRecup(){ return Math.round((num(g('fl_qrt'))+num(g('fl_qru')))*1000)/1000; }
+  function kg(n){ return String(n).replace('.',',')+' kg'; }
+  /* CORRECTIF-FLUIDES lot 5 : une quantité saisie vaut « oui » — jamais « non » au récapitulatif avec une quantité qui s'enregistre */
+  function synchroQ(){ if(qCharge()>0) ST.charge=true; if(qRecup()>0) ST.recup=true; }
   function recupYes(){ return recupQ()&&ST.recup===true; }
   function chargeYes(){ return chargeQ()&&ST.charge===true; }
   var SHOW={
@@ -122,6 +127,7 @@
       var q=document.createElement('label'); q.className='full nxfg-q'; q.innerHTML='<span data-fg="'+id+'" id="'+id+'">'+label+'</span><div class="nxfg-yn"><button type="button" data-v="1">Oui</button><button type="button" data-v="0">Non</button></div>';
       lab.parentNode.insertBefore(q,lab);
       q.addEventListener('click',function(e){ var b=e.target.closest('button[data-v]'); if(!b) return; e.preventDefault(); ST[key]=b.dataset.v==='1';
+        var q0=key==='charge'?qCharge():qRecup(); if(!ST[key]&&q0>0) say('Quantité '+(key==='charge'?'chargée':'récupérée')+' ('+kg(q0)+') remise à 0');
         if(!ST[key]){ if(key==='charge'){ sv('fl_qv',0); sv('fl_qrec',0); sv('fl_qreg',0); } else { sv('fl_qrt',0); sv('fl_qru',0); } }
         refresh(); });
     }
@@ -139,6 +145,7 @@
   function refreshSum(){ var s=$('nxfgSum'); if(s&&ST.on&&ST.step===3) s.innerHTML=summary(); }
   function refresh(){
     var m=$('mFlu'); if(!m||!$('nxfgBar')) return;
+    synchroQ();
     var bd=m.querySelector('.bd');
     var fl=g('fl_fluide'), f=fam(fl);
     $('nxfgBar').innerHTML='<div class="nxfg-top"><div class="nxfg-steps">'+(ST.on?STEPS.map(function(t,i){ return '<button type="button" class="'+(i===ST.step?'on':i<ST.step?'done':'')+'" onclick="nxfgGo('+i+')">'+(i+1)+'. '+t+'</button>'; }).join(''):'<span class="nxfg-hint">Fiche complète (toutes les cases)</span>')+'</div>'+
@@ -163,7 +170,12 @@
       (ST.step<3?'<button type="button" class="btn-pri" onclick="nxfgNext()">Suivant →</button>':'')+'</div><div id="nxfgMsg"></div>'):'';
   }
   function problems(){
-    var p=[], bad=[];
+    var p=[], bad=[]; synchroQ();
+    /* quantité cachée par la nature choisie : on refuse et on le dit, on n'efface rien */
+    var cache=function(q,quoi){ var o=$('fl_nature').selectedOptions[0]; bad.push(kg(q)+' '+quoi+' : la nature « '+(o?o.textContent:'')+' » cache cette quantité. Change la nature, ou « Tout afficher » pour la corriger'); };
+    var id=g('fl_id'), libre=ST.on&&!(id&&cpFluVerrou((FLU||[]).find(function(x){ return x.id===id; })));   /* fiche signée ou annulée : rien à corriger */
+    if(libre&&!chargeQ()&&qCharge()>0) cache(qCharge(),'de fluide chargé');
+    if(libre&&!recupQ()&&qRecup()>0) cache(qRecup(),'de fluide récupéré');
     if(!g('fl_client').trim()) bad.push('le client (détenteur)');
     if(!g('fl_desc').trim()) bad.push('l\'équipement (type, marque, modèle)');
     if(!(num(g('fl_charge'))>0)) p.push('Charge nominale non renseignée (lis-la sur la plaque)');
@@ -183,7 +195,7 @@
   function summary(){
     var pr=problems(), q=function(id){ return num(g(id)); }, natTxt=($('fl_nature')&&$('fl_nature').selectedOptions[0]||{}).textContent||'';
     var rows=[['Date',window.nxDateFR?nxDateFR(g('fl_date')):g('fl_date')],['Détenteur',g('fl_client')],['Équipement',g('fl_desc')],['Fluide',g('fl_fluide')+(q('fl_charge')?' — '+q('fl_charge')+' kg':'')+(q('fl_prg')?' — PRP '+q('fl_prg'):'')],
-      ['Nature',natTxt],['Chargé',chargeYes()?(q('fl_qv')+q('fl_qrec')+q('fl_qreg'))+' kg':'non'],['Récupéré',recupYes()?(q('fl_qrt')+q('fl_qru'))+' kg':'non']];
+      ['Nature',natTxt],['Chargé',chargeYes()||qCharge()>0?(q('fl_qv')+q('fl_qrec')+q('fl_qreg'))+' kg':'non'],['Récupéré',recupYes()||qRecup()>0?(q('fl_qrt')+q('fl_qru'))+' kg':'non']];
     return '<div class="nxfg-sum"><b>Récapitulatif</b>'+rows.map(function(r){ return '<div class="r"><span>'+esc(r[0])+'</span><b>'+esc(r[1]||'—')+'</b></div>'; }).join('')+'</div>'+
       (pr.bad.length?'<div class="nxfg-bad"><b>Obligatoire avant d\'enregistrer :</b><ul>'+pr.bad.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>':'')+
       (pr.warn.length?'<div class="nxfg-warn"><b>À vérifier :</b><ul>'+pr.warn.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>':'<div class="nxfg-ok">✔ Fiche complète : tu peux enregistrer et faire signer.</div>');
@@ -224,7 +236,7 @@
     if(typeof window.saveFlu==='function'&&!window.saveFlu._nxfg){
       var os=window.saveFlu;
       window.saveFlu=function(){
-        if(ST.on&&$('nxfgBar')){ var pr=problems(); if(pr.bad.length){ nxfgGo(3); return false; } }
+        if(ST.on&&$('nxfgBar')){ var pr=problems(); if(pr.bad.length){ nxfgGo(3); var b=document.querySelector('#nxfgSum .nxfg-bad'); if(b) b.scrollIntoView({block:'center'}); say('⛔ Fiche non enregistrée — obligatoire : '+pr.bad[0]); return false; } }
         var id0=g('fl_id'), before={}; try{ (FLU||[]).forEach(function(x){ before[x.id]=1; }); }catch(e){}
         var ref=g('nxfg_ref').trim(), snap={ref:ref,fluide:g('fl_fluide'),charge:num(g('fl_charge')),prp:num(g('fl_prg'))};
         var r=os.apply(this,arguments);
@@ -243,7 +255,7 @@
       var op=window.fluEquipPick;
       window.fluEquipPick=function(){
         var r=op.apply(this,arguments);
-        try{ var e=(EQUIP||[]).find(function(x){ return x.id===g('fl_equip'); }); if(e){ if(e.modele) sv('nxfg_ref',e.modele); var k=REFS()[norm(e.modele||'')]; if(k&&num(k.prp)>0&&(!k.fluide||k.fluide===g('fl_fluide'))&&!num(g('fl_prg'))) sv('fl_prg',k.prp); try{ nxcCalc(); }catch(_){} refresh(); } }catch(e){}
+        try{ var e=(EQUIP||[]).find(function(x){ return x.id===g('fl_equip'); }); if(e){ if(e.modele) sv('nxfg_ref',e.modele); var k=REFS()[norm(e.modele||'')]; if(k&&num(k.prp)>0&&(!k.fluide||norm(k.fluide)===norm(g('fl_fluide')))&&!num(g('fl_prg'))) sv('fl_prg',k.prp); try{ nxcCalc(); }catch(_){} refresh(); } }catch(e){}
         return r;
       };
       window.fluEquipPick._nxfg=true;
