@@ -73,7 +73,7 @@ const messages = (A) => A.dialogues.map((d) => d.msg);
 const taches = [], auPlus = (q, ms) => { let m; return Promise.race([q, new Promise((_, ko) => { m = setTimeout(() => ko(new Error('bloqué plus de ' + ms / 1000 + ' s')), ms); })]).finally(() => clearTimeout(m)); };
 const essai = (n, nom, f) => { if (partie(n)) taches.push(async () => { const L = [], t0 = Date.now();
   try { await auPlus(f(async (dev, o) => { const A = await ouvrir(dev, o); L.push(A); return A; }), 90000); } catch (e) { r(nom + ' — essai interrompu', false, String((e && e.stack) || e).slice(0, 380)); }
-  const errs = L.flatMap((A) => A.errs); r(nom + ' : aucune erreur JavaScript', errs.length === 0, errs.slice(0, 4).join(' | '));
+  const errs = L.flatMap((A) => A.errs); r(nom + ' : aucune erreur JavaScript', errs.length === 0, errs.join(' | '));
   for (const A of L) await A.ctx.close().catch((e) => console.log('INFO  fermeture : ' + e.message)); console.log('INFO  ' + nom + ' : ' + Math.round((Date.now() - t0) / 1000) + ' s'); }); };
 async function jouerTout() { const f = async () => { while (taches.length) await taches.shift()(); }; await Promise.all([f(), f(), f()]); }
 
@@ -231,10 +231,12 @@ const bandeau = (A) => lire(A.S, A, () => { cpPanneAfficher(); const b = documen
   return { t: b.innerText.trim(), type: b.className, visible: q.width > 50 && q.height > 20 && q.left >= 0 && q.right <= innerWidth + 0.5 && q.top >= 0 && q.bottom <= innerHeight && !!(m && (m === b || b.contains(m))) }; });
 const TXT_PDF = (n) => n + ' : PDF pas encore sauvegardé sur le serveur', contratRapide = async (A) => { const e = await facturerContratEcran(A); await fermerPdf(A); return e; };
 const avancer = async (A, ms) => { await A.p.clock.fastForward(ms); await A.p.waitForTimeout(400); await calme(A.S, A); };
-const vueDocs = async (A) => { await menu(A, 'dash'); await menu(A, 'nx_docs'); await A.p.waitForTimeout(500); return lire(A.S, A, (n) => { const l = [...document.querySelectorAll('#nxDocs tbody tr')].find((x) => x.innerText.includes(n)); return l ? l.innerText.replace(/\s+/g, ' ').trim() : ''; }, F1); };
+const ligneDocs = (A) => lire(A.S, A, (n) => { const l = [...document.querySelectorAll('#nxDocs tbody tr')].find((x) => x.innerText.includes(n)); return l ? l.innerText.replace(/\s+/g, ' ').trim() : ''; }, F1);
+const vueDocs = async (A) => { await menu(A, 'dash'); await menu(A, 'nx_docs'); await A.p.waitForTimeout(500); return ligneDocs(A); };
 
 /* le rapprochement fait 2,5 s après l'ouverture est passé : sinon, sur une machine chargée, il tombe au milieu de l'essai (et répare la facture avant l'heure) */
-const pose = async (A) => { for (let i = 0; i < 60 && !appels(A, 'climpilot_documents'); i++) await A.p.waitForTimeout(150); await calme(A.S, A); };
+const lus = (A) => A.S.journal.filter((x) => x.dev === A.dev && x.nom === 'climpilot_documents').length;
+const pose = async (A) => { for (let i = 0; i < 60 && !lus(A); i++) await A.p.waitForTimeout(150); await calme(A.S, A); };
 /* a) N5 : la marque « à déposer » est posée AVANT l'appel ; réponse jamais arrivée, appli rouverte : déposé */
 for (const quoi of ['facture', 'avoir']) essai(3, 'AK3a — ' + quoi, async (O) => {
   const A = await O('pc', {}); await pose(A); const S = A.S; if (quoi === 'avoir') await contratRapide(A);
@@ -303,8 +305,9 @@ essai(3, 'AK3g', async (O) => {
 /* h) N7 et B2 : deux appareils ; d) la copie reprise du serveur est marquée « déposée » */
 essai(3, 'AK3h', async (O) => {
   const S = serveurCommun(REF.horloge); S.etat = { data: jsonb(K.avec), updated_at: V1 }; const T = await O('tel', { S, tel: true }); await pose(T); S.fichiers.tel = 'reseau'; await contratRapide(T); await calme(S, T); await couper(S, T);
-  const A = await O('pc', { S }); await A.p.waitForTimeout(1800); await calme(S, A); const a = await vueDocs(A), cles = await lire(S, A, () => Object.keys((JSON.parse(localStorage.getItem('cp2_docs')) || [])[0] || {}).sort().join());
+  const A = await O('pc', { S }); await calme(S, A); const tot = lus(A); await vueDocs(A); await pose(A); await A.p.waitForTimeout(500); const deja = await ligneDocs(A), a = await vueDocs(A), cles = await lire(S, A, () => Object.keys((JSON.parse(localStorage.getItem('cp2_docs')) || [])[0] || {}).sort().join());
   r('AK3h (N7, B2) — autre appareil : le registre des documents dit « PDF pas encore sur le serveur (émise sur un autre appareil) »', a.includes('PDF pas encore sur le serveur (émise sur un autre appareil)'), a);
+  r('AK3h — registre déjà ouvert à l\'écran quand la réponse du serveur arrive : la ligne s\'affiche sans rien toucher', deja.includes('PDF pas encore sur le serveur (émise sur un autre appareil)'), { deja, lecturesAvant: tot });
   r('AK3h — aucun champ nouveau dans le registre synchronisé, aucun bandeau sur cet appareil', cles === 'at,date,fac,id,mode,model,num,origine,ph,serie,sid,src,type' && (await bandeau(A)).t === '', cles);
   S.fichiers.tel = null; await retablir(S, T); await T.p.waitForTimeout(400); await calme(S, T); const t = await vueDocs(T); await A.p.clock.fastForward(30000); const b = await vueDocs(A), c = await vueDocs(A);
   r('AK3h (B2) — le téléphone retrouve le réseau : PDF déposé, la ligne disparaît des deux côtés', auServeur(S, F1) && t.includes(F1) && c.includes(F1) && !/PDF pas encore/.test(t) && !/PDF pas encore/.test(c), { t, b, c });

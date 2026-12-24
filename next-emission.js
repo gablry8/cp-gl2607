@@ -773,7 +773,7 @@
           ajouterRegistre({num:doc.num,mode:'reel',origine:'reconstitue',type:doc.type,serie:doc.serie,date:doc.date_doc,src:src,fac:null,model:null,sid:doc.id,ph:doc.payload_hash,at:Date.now()});
         }
       });
-      return importerAnciens(docs).then(function(n){ var es=classerInconnus(); viderEvenements(); deposerEnRetard(); return {fait:true,restaures:restaures,conflits:conflits,importes:n,essais:es}; });
+      return importerAnciens(docs).then(function(n){ var es=classerInconnus(); viderEvenements(); deposerEnRetard(); if(Object.keys(SANS).length) suiteDepot(true); /* registre des documents déjà à l'écran : la ligne « PDF pas encore… » y vient */ return {fait:true,restaures:restaures,conflits:conflits,importes:n,essais:es}; });
     },function(e){ return {fait:false,erreur:String(e)}; });
   }
   window.nxEmisRapprocher=rapprocher;
