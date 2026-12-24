@@ -38,6 +38,7 @@
   function learn(o){
     if(!o||!o.ref) return; var k=norm(o.ref); if(k.length<3) return;
     var r=REFS(), e=r[k]||{};
+    if(o.fluide&&e.fluide&&o.fluide!==e.fluide) delete e.prp;   /* CORRECTIF-FLUIDES : le PRP retenu était celui de l'ancien fluide */
     ['ref','marque','type','fluide','charge','prp'].forEach(function(f){ if(o[f]!=null&&o[f]!==''&&o[f]!==0) e[f]=o[f]; });
     e.ts=Date.now(); e.n=(e.n||0)+1; r[k]=e;
     var ks=Object.keys(r); if(ks.length>600){ ks.sort(function(a,b){ return (r[a].ts||0)-(r[b].ts||0); }).slice(0,ks.length-600).forEach(function(x){ delete r[x]; }); }
@@ -55,6 +56,7 @@
     var ok=[].some.call(s.options,function(o){ return (o.value||o.textContent).toUpperCase()===String(fl).toUpperCase(); });
     if(!ok){ var o=document.createElement('option'); o.textContent=fl; s.insertBefore(o,s.lastElementChild); }
     [].forEach.call(s.options,function(o){ if((o.value||o.textContent).toUpperCase()===String(fl).toUpperCase()) s.value=o.value||o.textContent; });
+    if(window.nxcFluide) nxcFluide();   /* autre fluide → PRP et t éq. CO₂ vidés, avant de poser ceux de la référence */
   }
   function applyRef(c){
     sv('nxfg_ref',c.ref);
@@ -151,6 +153,7 @@
     [].forEach.call(bd.querySelectorAll('h3'),function(h){ h.classList.toggle('nxfg-hide',ST.on); });
     var scan=m.querySelector('#nxcCerfa .nxc-bar'); if(scan&&scan.id!=='nxcSignBar') scan.classList.toggle('nxfg-hide',ST.on);
     ['nxcWarn','nxcSignBar'].forEach(function(id){ var e=$(id); if(e) e.classList.toggle('nxfg-hide',ST.on&&ST.step!==3); });
+    var al=$('nxcCtrl'); if(al) al.classList.toggle('nxfg-hide',ST.on);   /* alertes en direct : « Tout afficher » seulement, le récapitulatif les montre ici */
     var nb=m.querySelector('.navbtns'); if(nb) nb.classList.toggle('nxfg-hide',ST.on&&ST.step!==3);
     /* oui / non */
     [['nxfg_qc','charge'],['nxfg_qr','recup']].forEach(function(p){ var q=$(p[0]); if(!q) return; var lab=q.closest('label'); [].forEach.call(lab.querySelectorAll('button[data-v]'),function(b){ b.classList.toggle('on',ST[p[1]]===(b.dataset.v==='1')); }); lab.classList.toggle('nxfg-hide',!ST.on||!vis(ST.step,p[0])); });
@@ -174,20 +177,23 @@
     if(recupYes()&&!g('fl_bout').trim()) p.push('N° de bouteille de récupération non indiqué');
     if(chargeQ()&&ST.charge==null) p.push('Question « as-tu chargé du fluide ? » sans réponse');
     if(recupQ()&&ST.recup==null) p.push('Question « as-tu récupéré du fluide ? » sans réponse');
-    return {bad:bad,warn:p};
+    /* contrôles communs aux deux modes (next-cerfa.js) : les plus importants en tête */
+    var k=window.nxcControles?nxcControles():{bad:[],confirm:[],warn:[]};
+    return {bad:bad.concat(k.bad),warn:k.confirm.concat(k.warn,p)};
   }
   function summary(){
     var pr=problems(), q=function(id){ return num(g(id)); }, natTxt=($('fl_nature')&&$('fl_nature').selectedOptions[0]||{}).textContent||'';
     var rows=[['Date',window.nxDateFR?nxDateFR(g('fl_date')):g('fl_date')],['Détenteur',g('fl_client')],['Équipement',g('fl_desc')],['Fluide',g('fl_fluide')+(q('fl_charge')?' — '+q('fl_charge')+' kg':'')+(q('fl_prg')?' — PRP '+q('fl_prg'):'')],
       ['Nature',natTxt],['Chargé',chargeYes()?(q('fl_qv')+q('fl_qrec')+q('fl_qreg'))+' kg':'non'],['Récupéré',recupYes()?(q('fl_qrt')+q('fl_qru'))+' kg':'non']];
     return '<div class="nxfg-sum"><b>Récapitulatif</b>'+rows.map(function(r){ return '<div class="r"><span>'+esc(r[0])+'</span><b>'+esc(r[1]||'—')+'</b></div>'; }).join('')+'</div>'+
-      (pr.bad.length?'<div class="nxfg-bad">Obligatoire avant d\'enregistrer : '+esc(pr.bad.join(', '))+'</div>':'')+
+      (pr.bad.length?'<div class="nxfg-bad"><b>Obligatoire avant d\'enregistrer :</b><ul>'+pr.bad.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>':'')+
       (pr.warn.length?'<div class="nxfg-warn"><b>À vérifier :</b><ul>'+pr.warn.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></div>':'<div class="nxfg-ok">✔ Fiche complète : tu peux enregistrer et faire signer.</div>');
   }
   window.nxfgGo=function(i){ ST.step=Math.max(0,Math.min(3,i)); refresh(); var b=$('mFlu').querySelector('.box'); if(b) b.scrollTop=0; var bd=$('mFlu').querySelector('.bd'); if(bd) bd.scrollTop=0; };
   window.nxfgNext=function(){
     var msg=$('nxfgMsg');
     if(ST.step===0&&(!g('fl_client').trim()||!g('fl_desc').trim())){ if(msg) msg.innerHTML='<div class="nxfg-bad">Renseigne le client et l\'équipement (ou sa référence) pour continuer.</div>'; return; }
+    if(ST.step===1&&window.nxcControles&&nxcControles().ctrl){ if(msg) msg.innerHTML='<div class="nxfg-bad">'+esc(nxcControles().ctrl)+'</div>'; return; }
     if(ST.step===2&&((chargeQ()&&ST.charge==null)||(recupQ()&&ST.recup==null))){ if(msg) msg.innerHTML='<div class="nxfg-bad">Réponds aux questions « chargé » / « récupéré » (oui ou non).</div>'; return; }
     nxfgGo(ST.step+1);
   };
@@ -219,11 +225,11 @@
     if(typeof window.saveFlu==='function'&&!window.saveFlu._nxfg){
       var os=window.saveFlu;
       window.saveFlu=function(){
-        if(ST.on&&$('nxfgBar')){ var pr=problems(); if(pr.bad.length){ nxfgGo(3); return; } }
+        if(ST.on&&$('nxfgBar')){ var pr=problems(); if(pr.bad.length){ nxfgGo(3); return false; } }
         var id0=g('fl_id'), before={}; try{ (FLU||[]).forEach(function(x){ before[x.id]=1; }); }catch(e){}
         var ref=g('nxfg_ref').trim(), snap={ref:ref,fluide:g('fl_fluide'),charge:num(g('fl_charge')),prp:num(g('fl_prg'))};
         var r=os.apply(this,arguments);
-        if(r===false) return r;   /* AF1 D6 : enregistrement refusé (fiche signée ou annulée) → rien d'autre n'est écrit */
+        if(r!==true) return r;   /* AF1 D6 : enregistrement refusé (fiche signée ou annulée, contrôle, champ vide) → rien d'autre n'est écrit */
         try{
           if(ref){ learn(snap);
             var f=id0?(FLU||[]).find(function(x){ return x.id===id0; }):(FLU||[]).find(function(x){ return !before[x.id]; });
@@ -238,7 +244,7 @@
       var op=window.fluEquipPick;
       window.fluEquipPick=function(){
         var r=op.apply(this,arguments);
-        try{ var e=(EQUIP||[]).find(function(x){ return x.id===g('fl_equip'); }); if(e){ if(e.modele) sv('nxfg_ref',e.modele); var k=REFS()[norm(e.modele||'')]; if(k&&num(k.prp)>0&&!num(g('fl_prg'))) sv('fl_prg',k.prp); try{ nxcCalc(); }catch(_){} refresh(); } }catch(e){}
+        try{ var e=(EQUIP||[]).find(function(x){ return x.id===g('fl_equip'); }); if(e){ if(e.modele) sv('nxfg_ref',e.modele); var k=REFS()[norm(e.modele||'')]; if(k&&num(k.prp)>0&&(!k.fluide||k.fluide===g('fl_fluide'))&&!num(g('fl_prg'))) sv('fl_prg',k.prp); try{ nxcCalc(); }catch(_){} refresh(); } }catch(e){}
         return r;
       };
       window.fluEquipPick._nxfg=true;
@@ -276,7 +282,7 @@
     '.nxfg-yn button.on{background:var(--blue,#1f4e79);border-color:var(--blue,#1f4e79);color:#fff;font-weight:600}'+
     '.nxfg-nav{display:flex;justify-content:space-between;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--panel,#fff);padding:10px 0 calc(6px + env(safe-area-inset-bottom,0px))}.nxfg-nav .btn-pri{margin-left:auto}'+
     '.nxfg-sum{border:1px solid var(--line,#e3e8ef);border-radius:10px;padding:10px 12px;margin:6px 0 10px;font-size:13px}.nxfg-sum .r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line,#e3e8ef)}.nxfg-sum .r:last-child{border-bottom:0}.nxfg-sum .r span{color:var(--muted,#64748b)}.nxfg-sum .r b{text-align:right}'+
-    '.nxfg-warn{border-left:4px solid var(--orange,#d97706);background:#fff7e6;padding:8px 12px;border-radius:8px;margin:6px 0;font-size:13px}.nxfg-warn ul{margin:4px 0 0 18px;padding:0}'+
+    '.nxfg-warn{border-left:4px solid var(--orange,#d97706);background:#fff7e6;padding:8px 12px;border-radius:8px;margin:6px 0;font-size:13px}.nxfg-warn ul,.nxfg-bad ul{margin:4px 0 0 18px;padding:0}'+
     '.nxfg-bad{border-left:4px solid var(--red,#c0392b);background:#fdecea;padding:8px 12px;border-radius:8px;margin:6px 0;font-size:13px}'+
     '.nxfg-ok{border-left:4px solid var(--green,#189a58);background:#eaf7ef;padding:8px 12px;border-radius:8px;margin:6px 0;font-size:13px}';
 
