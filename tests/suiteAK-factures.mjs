@@ -380,6 +380,8 @@ for (const tel of [false, true]) essai(4, 'AK4a — ' + (tel ? 'téléphone' : '
   const x = await pendantRapprochement(A, LES4[3][1], true), m = messages(A), a = await etat(A), t = await attente(A);
   r(`AK4a — ${ou}, mise en place : facture enregistrée, réponse perdue, rapprochement passé entre les deux ; le contrat porte sa facture`, !x.e && x.passe && m.filter((y) => /^Résultat INCONNU/.test(y)).length === 1 && a.ctr === F1 && a.srv === F1 && !auServeur(S, F1), { x, m: m.map((y) => y.slice(0, 40)), a });
   r(`AK4a — ${ou} : le menu ne dit pas « en attente d'émission » pour une facture déjà émise`, !t.menu, t);
+  /* AF1-B1b, lot 3 : la demande est sur CET appareil */
+  const v0 = await vueDocs(A); r(`AK4a — ${ou}, avant de rouvrir : le registre dit « réponse perdue », pas « émise sur un autre appareil »`, v0.includes(F1) && v0.includes('PDF pas encore sur le serveur (réponse perdue : le PDF sera refait à la prochaine ouverture)') && !/autre appareil/.test(v0), v0);
   await rouvrir(S, A); await A.p.waitForTimeout(1800); await calme(S, A); const b = await etat(A), f = (await FIC(A))[F1] || {}, t2 = await attente(A), p = await bandeau(A), v = await vueDocs(A);
   r(`AK4a — ${ou}, appli rouverte : UNE facture, son PDF et son XML refabriqués et au serveur`, b.ctr === F1 && b.srv === F1 && auServeur(S, F1) && f.depose && !f.aDeposer, { b, f, serveur: auServeur(S, F1) });
   r(`AK4a — ${ou}, appli rouverte : plus aucune demande en attente, ni bandeau, ni « PDF pas encore sur le serveur »`, t2.n === 0 && !t2.menu && p.t === '' && v.includes(F1) && !/PDF pas encore/.test(v), { t2, p, v });
