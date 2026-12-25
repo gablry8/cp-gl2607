@@ -262,16 +262,18 @@ essai(12, 'AL12', async (O) => {
 /* ---------- AL13 : temps de calcul, 2 000 objets, processeur ralenti 4 fois ---------- */
 if (process.env.CP_NAVIGATEUR === 'webkit') console.log('INFO  AL13 non joué : le ralentissement du processeur demande Chromium');
 else essai(13, 'AL13', async (O) => {
+  /* sous faketime, le ralentissement bloque Chromium (vérifié sur des pages vides, sans l'appli) : la mesure s'y fait à vitesse normale */
+  const RATE = process.env.FAKETIME ? 1 : 4; if (RATE === 1) console.log('INFO  AL13 : date truquée, processeur non ralenti');
   const gros = JSON.parse(j(K)), m = gros.cp2_devis.find((d) => d.v === 2) || gros.cp2_devis[0]; for (let i = 0; i < 500; i++) { gros.cp2_devis.push(Object.assign(JSON.parse(j(m)), { id: 'gd' + i, num: 'D-G' + i, statut: 'envoye' })); gros.cp2_clients.push(C('gc' + i, { type: 'Professionnel', adr: i + ' rue de l\'Exemple', ville: 'Beauvais', notes: 'note' }));
     gros.cp2_dep.push({ id: 'gi' + i, num: 'I-G' + i, cNom: 'Client gc' + i, cType: 'Professionnel', date: REF.jour, statut: 'brouillon', itype: 'dep', heures: 2, zone: 'z1', pieces: [{ nom: 'Condensateur', qte: 1 }], desc: 'Essai' }); (gros.cp2_equip = gros.cp2_equip || []).push({ id: 'ge' + i, client: 'Client gc' + i, type: 'Clim', marque: 'M', modele: 'X' + i, fluide: 'R32', serie: 'S' + i }); }
-  const A = await O('pc', { donnees: gros, hl: true }); await A.p.waitForTimeout(3000); const cdp = await A.ctx.newCDPSession(A.p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const A = await O('pc', { donnees: gros, hl: true }); await A.p.waitForTimeout(3000); const cdp = await A.ctx.newCDPSession(A.p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
   /* premier calcul (lecture de la version du serveur, puis comparaison de tout), puis calculs après l'enregistrement d'un devis ; neuf fois chacun */
   const t = await A.p.evaluate(async () => { const X = _cpNonEnv, mesurer = () => { X.quand = 0; X.frappe = 0; X.ecr = -1; const a = performance.now(), c = cpAttenteCompte(); return [Math.round((performance.now() - a) * 10) / 10, c && c.n]; }; const L = [], L1 = [], L2 = []; let n = 0;
     for (let i = 0; i < 9; i++) { X.base = undefined; X.pareil = {}; L1.push(mesurer()[0]); L2.push(mesurer()[0]); await new Promise((z) => setTimeout(z, 60)); }
     for (let i = 0; i < 9; i++) { DEVIS[i].notes = 'mesure ' + i; save(LS.devis, DEVIS); await new Promise((z) => setTimeout(z, 60)); const m = mesurer(); L.push(m[0]); n = m[1]; } const tri = (T) => T.sort((x, y) => x - y), R = (T) => ({ min: tri(T)[0], mediane: T[4], max: T[8] });
     return { lecture: R(L1), premier: R(L2), suivants: R(L), n, octets: JSON.stringify(cpLocalData()).length, objets: DEVIS.length + CLIENTS.length + DEP.length + EQUIP.length }; });
   /* jugé sur le meilleur des 9 : le coût du calcul, sans le bruit d'une machine d'essai partagée ; la médiane et le maximum sont affichés */
-  console.log('INFO  AL13 mesure (ms) : ' + j(t)); r('AL13 — 2 000 objets, processeur ralenti 4 fois : moins de 50 ms, au premier calcul (en deux temps) comme aux suivants', [t.lecture, t.premier, t.suivants].every((x) => x.min > 0 && x.min < 50) && t.n === 9 && t.objets >= 2000, t); });
+  console.log('INFO  AL13 mesure (ms) : ' + j(t)); r('AL13 — 2 000 objets, processeur ' + (RATE > 1 ? 'ralenti 4 fois' : 'non ralenti (date truquée)') + ' : moins de 50 ms, au premier calcul (en deux temps) comme aux suivants', [t.lecture, t.premier, t.suivants].every((x) => x.min > 0 && x.min < 50) && t.n === 9 && t.objets >= 2000, t); });
 
 /* ---------- AL14 = N19 : témoins ---------- */
 essai(14, 'AL14', async (O) => {
