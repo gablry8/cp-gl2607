@@ -79,6 +79,8 @@ if (nb && partie(2)) {
     ['devis signé en ligne PUIS planifié', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'accepte', signature: SIG, datePlanif: REF.jour })] }, 1],
     ['devis refusé à la main', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'refuse' })] }, 1],
     ['facture du registre encaissée', { cp2_devis: [D('a', { facSolde: F() })], cp2_docs: DOC }, { cp2_devis: [D('a', { facSolde: F({ payeLe: REF.jour, mode: 'CB' }) })], cp2_docs: DOC }, 1],
+    ['devis facturé et encaissé dans la foulée', { cp2_devis: [D('a')], cp2_docs: DOC }, { cp2_devis: [D('a', { facSolde: F({ payeLe: REF.jour }) })], cp2_docs: DOC }, 1],
+    ['location facturée et encaissée dans la foulée', { cp2_loc: [{ id: 'l' }], cp2_docs: DOC }, { cp2_loc: [{ id: 'l', fac: F({ payeLe: REF.jour }) }], cp2_docs: DOC }, 1],
     ['facture encaissée dans la foulée', { cp2_contrats: [{ id: 'c', facs: [] }] }, { cp2_contrats: [{ id: 'c', facs: [F({ payeLe: REF.jour })] }], cp2_docs: DOC }, 1],
     ['document d\'essai (TEST-), inconnu du serveur', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { facSolde: { num: 'TEST-F-1' } })], cp2_docs: [{ id: 'demo|TEST-F-1|devis:a', num: 'TEST-F-1', mode: 'demo' }] }, 2],
     ['élément supprimé mis à la corbeille', { cp2_clients: [C('1')], cpnext_trash: [] }, { cp2_clients: [], cpnext_trash: [{ trashId: 't', expiresAt: H + JOUR }] }, 2],
@@ -169,7 +171,10 @@ essai(4, 'AL4', async (O) => {
   await toucher(A, '#cpPanne'); await toucher(A, '#cpPanneReessayer'); await A.p.waitForTimeout(500); const m = await fenetre(A);
   r('AL4 — « Réessayer », serveur toujours en panne : le dit, la pastille reste', m && /Pas encore envoyé/.test(m.msg) && (await etat(A)).type === 'attente', m);
   const n0 = A.S.ecritures; A.S.etatBloque.tel = false; await toucher(A, '#cpPanneReessayer'); const f = await attendre(A, (x) => !x.txt && !x.sale);
-  r('AL4 (N15) — « Réessayer », serveur revenu : l\'envoi repart, la pastille disparaît, « ✓ synchronisé »', !f.txt && !f.sale && A.S.ecritures > n0 && /✓ synchronisé/.test(f.lbl) && A.S.etat.data.cp2_dep.find((d) => d.id === 'dep-al').hReel === '1', { f, n: A.S.ecritures - n0 }); });
+  r('AL4 (N15) — « Réessayer », serveur revenu : l\'envoi repart, la pastille disparaît, « ✓ synchronisé »', !f.txt && !f.sale && A.S.ecritures > n0 && /✓ synchronisé/.test(f.lbl) && A.S.etat.data.cp2_dep.find((d) => d.id === 'dep-al').hReel === '1', { f, n: A.S.ecritures - n0 });
+  /* même ouverture : le compte repart de ce que le serveur vient de recevoir */
+  await reseau(A, false); await A.p.evaluate(() => { closeModal('mPanne'); CLIENTS[0].notes = 'après envoi'; save(LS.clients, CLIENTS); }); const g = await attendre(A, (x) => x.txt);
+  r('AL4 — après un envoi réussi, une nouvelle modification compte 1, pas ce qui est déjà parti', g.txt.replace(' ›', '') === 'Hors ligne : 1 modification pas encore envoyée', g.txt); });
 
 /* ---------- AL5 = N16 : réouverture hors ligne ---------- */
 essai(5, 'AL5', async (O) => {

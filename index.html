@@ -4546,7 +4546,7 @@ function cpGardeImport(all){try{if(!all||typeof all!=='object')return {all,arbit
 function cpLocalData(){const d={};SYNC_KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!=null){try{d[k]=JSON.parse(v);}catch(e){}}});return d;}
 function cpWriteLocal(d){const g=!!(window.__cpGel&&window.nxStore&&nxStore.geler);if(g)nxStore.geler(null);
   try{SYNC_KEYS.forEach(k=>{if(d&&d[k]!==undefined)localStorage.setItem(k,JSON.stringify(d[k]));});}finally{if(g)nxStore.geler(k=>SYNC_KEYS.indexOf(k)>=0);}}
-function cpSetBase(d,ts){_cpNonEnv.ecr=-1;_cpNonEnv.base=undefined;_cpNonEnv.pareil={};try{localStorage.setItem('cp2_sync_base',JSON.stringify(d));}catch(e){}localStorage.setItem('cp2_sync',JSON.stringify({lastRemote:ts}));}
+function cpSetBase(d,ts){_cpNonEnv.res=null;_cpNonEnv.ecr=-1;_cpNonEnv.base=undefined;_cpNonEnv.pareil={};try{localStorage.setItem('cp2_sync_base',JSON.stringify(d));}catch(e){}localStorage.setItem('cp2_sync',JSON.stringify({lastRemote:ts}));}
 /* 1.12 (14/10 au soir) — saisie en cours : une mise à jour reçue (ou une fusion) recharge l'appli, ce qui effacerait ce qui
    est tapé mais pas encore enregistré (Paramètres, fiche client, texte copié depuis une autre appli…). Les champs où
    l'utilisateur tape sont suivis (hors recherche) ; tant que l'un d'eux, encore à l'écran, diffère de sa valeur d'affichage,
