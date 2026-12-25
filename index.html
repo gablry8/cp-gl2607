@@ -1298,7 +1298,9 @@ async function syncNotion(){
 }
 
 let DEVIS=loadArr(LS.devis);
-let CLIENTS=loadArr(LS.clients);
+let CLIENTS=cpSansCalcules(loadArr(LS.clients));
+/* PETITS-2 : nombres calculés rangés dans les fiches clients par les versions d'avant : retirés à la lecture (cpChampCalcule : ni une modification, ni un envoi) */
+function cpSansCalcules(a){if(Array.isArray(a))a.forEach(c=>{if(c)Object.keys(c).forEach(x=>{if(cpChampCalcule(LS.clients,x))delete c[x];});});return a;}
 let CMD=loadObj(LS.cmd);
 let MACHLIB=load(LS.machlib,[]);
 let DEP=loadArr(LS.dep);
@@ -2105,13 +2107,14 @@ function toggleCmd(el){CMD[el.dataset.nom]=el.checked;save(LS.cmd,CMD);renderCom
 function renderClients(){
   const q=(document.getElementById('csrch').value||'').toLowerCase();
   let a=CLIENTS.slice();if(q)a=a.filter(c=>(c.nom||'').toLowerCase().includes(q)||(c.ville||'').toLowerCase().includes(q));
-  a.forEach(c=>{c._n=DEVIS.filter(d=>d.cNom===c.nom).length;c._ca=DEVIS.filter(d=>d.cNom===c.nom&&d.statut==='accepte').reduce((s,d)=>s+compute(d).totalHT,0);});
+  /* PETITS-2 (25/12/2026) : ces deux nombres ne servent qu'à l'affichage ; rangés dans la fiche (c._n, c._ca), ils faisaient passer tous les clients pour modifiés ici */
+  const nbDevis=c=>DEVIS.filter(d=>d.cNom===c.nom).length,caAccepte=c=>DEVIS.filter(d=>d.cNom===c.nom&&d.statut==='accepte').reduce((s,d)=>s+compute(d).totalHT,0);
   document.getElementById('clientTable').innerHTML=a.length?`<div class="scroll"><table>
    <thead><tr><th class="l">Nom</th><th class="l">Type</th><th class="l">Contact</th><th class="l">Ville</th><th>Devis</th><th>CA accepté HT</th><th></th></tr></thead>
    <tbody>${a.map(c=>`<tr>
      <td class="l" style="cursor:pointer" onclick="openClient360('${c.id}')"><b style="color:var(--blue)">${cpEsc(c.nom)}</b><div class="sub2" style="font-size:10px">fiche complète →</div></td><td class="l"><span class="tag ${c.type==='Professionnel'?'pro':'part'}">${cpEsc(c.type||'Particulier')}</span></td>
      <td class="l">${cpEsc(c.tel||'')}${c.mail?'<div class="sub2">'+cpEsc(c.mail)+'</div>':''}</td><td class="l">${cpEsc(c.ville||'')}</td>
-     <td>${c._n}</td><td>${eur(c._ca)}</td>
+     <td>${nbDevis(c)}</td><td>${eur(caAccepte(c))}</td>
      <td><button class="iconbtn" title="Fiche 360°" onclick="openClient360('${c.id}')">👤</button><button class="iconbtn" onclick="editClient('${c.id}')">✏️</button><button class="iconbtn d" onclick="delClient('${c.id}')">🗑</button></td>
    </tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucun client. Ils se créent automatiquement quand tu enregistres un devis avec un nom client.</div>';
 }
@@ -2894,7 +2897,7 @@ function importJSON(input){const f=input.files[0];if(!f)return;const r=new FileR
     /* ancien format : même garde sur les devis, les fiches fluides et les interventions */
     const vieux={};if(o.devis)vieux.cp2_devis=o.devis;if(o.fluides)vieux.cp2_fluides=o.fluides;if(o.dep)vieux.cp2_dep=o.dep;
     const gardeV=cpGardeImport(vieux);if(gardeV.all.cp2_devis)o.devis=gardeV.all.cp2_devis;if(gardeV.all.cp2_fluides)o.fluides=gardeV.all.cp2_fluides;if(gardeV.all.cp2_dep)o.dep=gardeV.all.cp2_dep;
-    if(o.devis)DEVIS=o.devis;if(o.clients)CLIENTS=o.clients;if(o.cmd)CMD=o.cmd;if(o.machlib)MACHLIB=o.machlib;
+    if(o.devis)DEVIS=o.devis;if(o.clients)CLIENTS=cpSansCalcules(o.clients);if(o.cmd)CMD=o.cmd;if(o.machlib)MACHLIB=o.machlib;
     if(o.dep)DEP=o.dep;if(o.facseq)save(LS.facseq,o.facseq);save(LS.dep,DEP);
     if(o.loc)LOC=o.loc;if(o.locseq)save(LS.locseq,o.locseq);save(LS.loc,LOC);
     if(o.equip){EQUIP=o.equip;save('cp2_equip',EQUIP);}if(o.contrats){CTR=o.contrats;save('cp2_contrats',CTR);}if(o.fluides){FLU=o.fluides;save('cp2_fluides',FLU);}
@@ -4292,13 +4295,28 @@ function cpStable(v){if(Array.isArray(v))return '['+v.map(cpStable).join(',')+']
 function cpSame(a,b){return cpStable(a)===cpStable(b);}
 function cpIdArr(a){if(!Array.isArray(a))return false;const seen={};
   for(const x of a){if(!x||typeof x!=='object'||x.id==null||seen[x.id])return false;seen[x.id]=1;}return true;}
-function cpMergeArr(B,L,R){ /* tableaux d'objets avec id */
+/* ============ PETITS-2 (25/12/2026) — « est-ce la même fiche ? » : UNE règle, pour la fusion (cpMergeArr) et pour le compte « pas encore envoyé » (cpNbAttente) ============
+   cpMemeFiche(k = clé de la liste, x = version de la base, y = fiche à comparer) : vrai si rien n'a changé, à part ce que l'appli range ou complète seule en ouvrant un écran :
+   - un nombre calculé pour l'affichage (_ca et _n d'un client, écrits par les versions d'avant) ;
+   - un champ absent ou vide dans la base, complété par sa valeur par défaut (normalize de next-fiabilite.js, nxEnsureQuote de next-addons.js).
+   Rien d'autre : ni figEnv, ni signature, ni statut, ni facture. Avant, un appareil qui avait seulement affiché une liste passait pour l'avoir toute modifiée, et effaçait
+   ce qu'un autre appareil venait de changer. aussi(k,c,x,y) : champs de plus, pour le seul compte (cpNbAttente). */
+function cpChampCalcule(k,c){return k==='cp2_clients'&&(c==='_ca'||c==='_n');}
+function cpChampVide(v){return v==null||v===''||typeof v==='object'&&!Object.keys(v).length;}
+function cpChampDefaut(k,c,v,o){if(cpChampVide(v)||k==='cp2_fluides'&&v===0||k==='cp2_clients'&&c==='type'&&v==='Particulier')return true;if(k!=='cp2_devis')return false;
+  return {elecMode:'auto',breakerManual:'Disjoncteur 20A',differential:false,diffQte:1,proximity:false}[c]===v||c==='breakerQte'&&v===Math.max(1,Number(o.nbMach)||1);}
+function cpMemeFiche(k,x,y,aussi){
+  const nues=v=>(Array.isArray(v)?v:[]).map(m=>{const o=Object.assign({},m);if(cpChampVide(o.breaker))delete o.breaker;if(!o.maxCurrent)delete o.maxCurrent;return o;}); /* protections d'une machine, complétées elles aussi */
+  const un=c=>c==='id'||cpChampCalcule(k,c)||y[c]!==undefined&&(cpMemeContenu(x[c]===undefined?null:x[c],y[c])||cpChampVide(x[c])&&cpChampDefaut(k,c,y[c],y))
+    ||k==='cp2_devis'&&c==='machines'&&cpMemeContenu(nues(x[c]),nues(y[c]))||!!aussi&&aussi(k,c,x,y);
+  for(const c in y)if(x[c]!==y[c]&&!un(c))return false;for(const c in x)if(y[c]===undefined&&x[c]!==undefined&&!un(c))return false;return true;}
+function cpMergeArr(B,L,R,k){ /* tableaux d'objets avec id ; k : clé de la liste (cpMemeFiche) */
   const bm={},lm={},rm={};(B||[]).forEach(x=>bm[x.id]=x);L.forEach(x=>lm[x.id]=x);R.forEach(x=>rm[x.id]=x);
   const out=[],used={};
   const pick=id=>{const b=bm[id],l=lm[id],r=rm[id];
-    if(l&&r){if(b&&cpSame(l,b))return r;return l;}          /* modifié des deux côtés → l'appareil actuel gagne */
-    if(l&&!r){if(b&&cpSame(l,b))return null;return l;}     /* absent du cloud : supprimé ailleurs (sauf si modifié ici) */
-    if(r&&!l){if(b&&cpSame(r,b))return null;return r;}     /* absent ici : supprimé ici (sauf si modifié ailleurs) */
+    if(l&&r){if(b&&cpMemeFiche(k,b,l))return r;return l;}          /* modifié des deux côtés → l'appareil actuel gagne */
+    if(l&&!r){if(b&&cpMemeFiche(k,b,l))return null;return l;}     /* absent du cloud : supprimé ailleurs (sauf si modifié ici) */
+    if(r&&!l){if(b&&cpMemeFiche(k,b,r))return null;return r;}     /* absent ici : supprimé ici (sauf si modifié ailleurs) */
     return null;};
   R.forEach(x=>{const v=pick(x.id);used[x.id]=1;if(v)out.push(v);});
   L.forEach(x=>{if(used[x.id])return;const v=pick(x.id);used[x.id]=1;if(v)out.push(v);});
@@ -4307,7 +4325,7 @@ function cpMerge(B,L,R){ /* B peut être null (premier passage) */
   const out={},keys={};[L,R].forEach(o=>Object.keys(o||{}).forEach(k=>keys[k]=1));
   Object.keys(keys).forEach(k=>{const b=B?B[k]:undefined,l=L[k],r=R[k];
     if(l===undefined){out[k]=r;return;} if(r===undefined){out[k]=l;return;}
-    if(cpIdArr(l)&&cpIdArr(r)&&(b===undefined||cpIdArr(b))){out[k]=cpMergeArr(B?b:null,l,r);return;}
+    if(cpIdArr(l)&&cpIdArr(r)&&(b===undefined||cpIdArr(b))){out[k]=cpMergeArr(B?b:null,l,r,k);return;}
     if(B&&cpSame(l,b)){out[k]=r;return;} out[k]=l;});
   /* P3 (06/11/2026) : seconde passe — les états terminaux gagnent (cpFusionEtats, pure). La liste des arbitrages est posée sur out en propriété NON
      énumérable (jamais sérialisée : ni localStorage ni serveur ; protegerFusion rend le même objet). En cas d'erreur : le résultat d'aujourd'hui, journalisé. */
@@ -4327,7 +4345,7 @@ function cpMerge(B,L,R){ /* B peut être null (premier passage) */
     3. retrait  : corbeille arrivée à échéance (nxCleanTrash), copie d'un article en double (nxDedupPrix), vieux relevé mensuel ;
     4. champ    : montant envoyé retenu (stampFig), contrat déjà créé (markDone), devis remplacé (cpReparerAvenants), réponse du client signée en ligne (applySig, remises :
                   elle vient du serveur), facture du registre remise dans son chantier (restaurer), anciens états « à vérifier » / « prêt » (migrateAll), calcul figé d'une
-                  ancienne facture (guardDepFreeze), ancien numéro classé « ESSAI- » (classerInconnus), identifiant réparé (cpIdsValider), prix indicatif d'un article gainable resté à 0 €, et les champs absents complétés en mémoire (normalize, nxEnsureQuote) ;
+                  ancienne facture (guardDepFreeze), ancien numéro classé « ESSAI- » (classerInconnus), identifiant réparé (cpIdsValider), prix indicatif d'un article gainable resté à 0 €, plus tout ce que cpMemeFiche ignore (champs absents complétés, nombres calculés) ;
     5. objet    : repère « articles de départ ajoutés » (cpnext_d2_defaults.seeded), point de départ déduit de l'adresse de l'entreprise (cpnext_home),
                   liste des anciens numéros classés en essais (cp2_facturation). */
 const CP_ATT_CLES=/^(cp2_tarif_cache2?|cp2_agent_catalog|cpnext_geo)$/;
@@ -4338,11 +4356,8 @@ const CP_ATT_MOTS={cp2_devis:['devis','devis'],cp2_clients:['client','clients'],
   cpnext_pointages:'les pointages',cp2_facseq:'les compteurs de numéros',cp2_locseq:'les compteurs de numéros',cp2_fluseq:'les compteurs de numéros',cp2_avseq:'les compteurs de numéros',cp2_testseq:'les compteurs de numéros'};
 function cpNbAttente(base,local,maintenant){
   const jamais=!base||typeof base!=='object',B=jamais?{}:base,L=local||{},quand=maintenant||Date.now(),par={},ordre=[];let n=0;
-  const vide=v=>v==null||v===''||typeof v==='object'&&!Object.keys(v).length,vu=v=>v===undefined?null:v,jeton=x=>!!(x&&(x.signature&&x.signature.token||x.signatureEnAttente&&x.signatureEnAttente.token));
+  const vide=cpChampVide,jeton=x=>!!(x&&(x.signature&&x.signature.token||x.signatureEnAttente&&x.signatureEnAttente.token));
   const sid={};(Array.isArray(L.cp2_docs)?L.cp2_docs:[]).forEach(d=>{if(d&&d.sid)sid[d.num]=1;});
-  const elec={elecMode:'auto',breakerManual:'Disjoncteur 20A',differential:false,diffQte:1,proximity:false};
-  const defaut=(k,c,v,o)=>vide(v)||k==='cp2_fluides'&&v===0||k==='cp2_clients'&&c==='type'&&v==='Particulier'||k==='cp2_devis'&&(elec[c]===v||c==='breakerQte'&&v===Math.max(1,Number(o.nbMach)||1));
-  const machines=v=>(Array.isArray(v)?v:[]).map(m=>{const o=Object.assign({},m);if(vide(o.breaker))delete o.breaker;if(!o.maxCurrent)delete o.maxCurrent;return o;});
   const ident=x=>{const i=x.id!=null?x.id:x.trashId;return i==null||CP_ID_OK.test(String(i))?i:cpIdDerive(i);};
   const essai=v=>JSON.parse(JSON.stringify(v).replace(/"ESSAI-(F|AV)-/g,'"$1-'));
   const liste=a=>{const vus=new Set();return Array.isArray(a)&&a.every(x=>{if(!x||typeof x!=='object')return false;const i=ident(x);if(i==null||vus.has(String(i)))return false;vus.add(String(i));return true;});};
@@ -4360,7 +4375,6 @@ function cpNbAttente(base,local,maintenant){
       if(c==='signature'||c==='signatureEnAttente'||c==='acceptedAt')return jeton(y);
       if(c==='conclusion')return jeton(y)&&!!y.conclusion&&!!y.conclusion.preuve&&!(x.conclusion&&x.conclusion.preuve)&&(y.conclusion.mode==='a_preciser'||cpMemeContenu(y.conclusion.mode,(x.conclusion||{}).mode));
       if(c==='refus')return true;
-      if(c==='machines')return cpMemeContenu(machines(x[c]),machines(y[c]));
       if(c==='remplacePar')return y.statut==='remplace';
       if(c==='statut')return y.statut==='remplace'&&!!y.remplacePar||y.statut==='accepte'&&jeton(y)&&!jeton(x)||y.statut==='refuse'&&!!y.refus&&!x.refus||y.statut==='brouillon'&&(x.statut==='verifier'||x.statut==='pret');
       return (c==='facAcompte'||c==='facSolde')&&vide(x[c])&&!!y[c]&&!!sid[y[c].num]&&!y[c].payeLe;}
@@ -4371,8 +4385,7 @@ function cpNbAttente(base,local,maintenant){
     if(k==='cp2_fluides')return c==='sigDetenteur'||c==='refusDetenteur';
     if(k==='cp2_prix_custom')return (c==='achat'||c==='web'||c==='verif')&&/^gai_/.test(y.id)&&!(Number(x.achat)>0)&&y.verif===true&&x.web!==y.web&&!y.catFour;
     return false;};
-  const memes=(k,x,y)=>{const un=c=>c==='id'||cpMemeContenu(vu(x[c]),vu(y[c]))||defaut(k,c,x[c],x)&&defaut(k,c,y[c],y)||champSeul(k,c,x,y);
-    for(const c in y)if(x[c]!==y[c]&&!un(c))return false;for(const c in x)if(y[c]===undefined&&!un(c))return false;return true;};
+  const memes=(k,x,y)=>cpMemeFiche(k,x,y,champSeul); /* champs absents complétés, nombres calculés : même règle que la fusion */
   const memeElement=(k,x,y)=>k==='cpnext_objsuivi'&&/^hist:/.test(y.id)||k==='cp2_docs'&&!!y.sid||memes(k,x,y)
     ||/^cp2_(devis|dep|loc|contrats|avoirs)$/.test(k)&&JSON.stringify(y).indexOf('"ESSAI-')>=0&&memes(k,essai(x),essai(y));
   const objetSeul=(k,b,l)=>{if(k==='cpnext_home')return !!l&&l.source==='entreprise';

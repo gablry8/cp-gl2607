@@ -17,7 +17,7 @@ const H = Date.parse(REF.horloge), HEURE = 3600000, JOUR = 24 * HEURE, V1 = new 
 /* ================= AL1 / AL2 — la fonction pure, dans Node ================= */
 const src = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
 const bloc = (debut, fin) => { const a = src.indexOf(debut); if (a < 0) return ''; const b = src.indexOf(fin, a); return src.slice(a, b < 0 ? undefined : b); };
-let nb = null; try { const code = [bloc('\nconst CP_ID_OK', '\n/* S : texte venu'), bloc('\nfunction cpIdDerive(', '\nfunction cpIdsValider('), bloc('\nfunction cpMemeContenu(', '\nfunction cpEnvoiChange('), bloc('\nconst CP_ATT_CLES', '\n/* P3 (06/11/2026) — seconde passe')].join('\n');
+let nb = null; try { const code = [bloc('\nconst CP_ID_OK', '\n/* S : texte venu'), bloc('\nfunction cpIdDerive(', '\nfunction cpIdsValider('), bloc('\nfunction cpMemeContenu(', '\nfunction cpEnvoiChange('), bloc('\nfunction cpChampCalcule(', '\nfunction cpMergeArr('), bloc('\nconst CP_ATT_CLES', '\n/* P3 (06/11/2026) — seconde passe')].join('\n');
   nb = new Function(code + '\nreturn cpNbAttente;')(); } catch (e) { r('AL1 — cpNbAttente existe dans index.html et se charge seule dans Node', false, String(e.message)); }
 const DERIVE = (t) => { let h = 5381; for (const c of t) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return 'rep' + h.toString(36); };
 const NB = (b, l) => { try { return nb ? nb(b, l, H) : { n: 'cpNbAttente absente' }; } catch (e) { return { n: 'erreur ' + e.message }; } };
