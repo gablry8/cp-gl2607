@@ -36,7 +36,8 @@ async function ouvrir(o = {}) {
   await ctx.route(/supabase\.co/, async (x) => {
     const u = new URL(x.request().url()), mode = A.coupe ? 'coupe' : S.mode; S.vus.push(mode + ' ' + (u.pathname + u.search).slice(0, 90));
     const json = (status, corps, h) => x.fulfill({ status, contentType: 'application/json', headers: { ...entetes, ...h }, body: JSON.stringify(corps) }).catch((e) => console.log('INFO  réponse non livrée : ' + e.message.split('\n')[0]));
-    if (S.latence) await new Promise((z) => setTimeout(z, S.latence));
+    if (S.latence && (!S.latenceDe || S.latenceDe.test(u.pathname))) await new Promise((z) => setTimeout(z, S.latence)); /* S.latenceDe : seulement ces requêtes */
+    if (S.retenue) await S.retenue; /* PETITS-1 : promesse tenue par l'essai, pour un « serveur lent » qui ne dépend pas de la vitesse de la machine */
     if (mode === 'coupe') return x.abort('connectionrefused').catch(() => null); // page fermée pendant l'attente : sans effet
     if (mode === 'pause') return json(540, { message: 'Project is paused' });
     if (/\/auth\/v1\/token/.test(u.pathname)) { const exp = Math.floor((H + 60 * JOUR) / 1000); return json(200, { access_token: jeton({ sub: U.id, aal: 'aal1', exp, session_id: 's' }), token_type: 'bearer', expires_in: 7200, expires_at: exp, refresh_token: 'neuf', user: user() }); }
@@ -276,7 +277,7 @@ for (const [ou, ecran] of [['iPhone 390 × 664', TEL], ['PC 1440 × 900', PC]]) 
     r(`AG7 — ${ou}, connecté, export ${quand} : rien ne dépasse à droite`, L.every((x) => x.debord <= 0 && x.droite && (!x.btn || (x.btn.g >= 0 && x.btn.d <= ecran.viewport.width))), L.map((x) => [x.debord, x.btn]));
     if (du) { const ail = []; for (const v of ['clients', 'params', 'wizard', 'nx_tools']) { const x = await surB(a, v); if (x.rappel || x.carte) ail.push(v); } r(`AG7 — ${ou}, export ${quand} : ni rappel ni carte sur les autres écrans`, !ail.length, ail); } }
   for (const [quand, dernier] of AGES) {
-    const a = await O({ ecran, dernier, sansSession: true }); await a.p.waitForTimeout(800); await lire(a, () => cpLoginSansConnexion()); await a.p.waitForTimeout(1800); const e = await surB(a, 'dash'), bk = await lire(a, () => document.getElementById('bkbanner').innerText.replace(/\s+/g, ' ').trim());
+    const a = await O({ ecran, dernier, sansSession: true }); await a.p.waitForTimeout(800); await lire(a, () => cpLoginSansConnexion()); await a.p.waitForTimeout(1800); await surB(a, 'dash'); const e = await attendre(a, ecranB, (x) => x.vieille, 8000), bk = await lire(a, () => document.getElementById('bkbanner').innerText.replace(/\s+/g, ' ').trim());
     r(`AG7 — ${ou}, PAS connecté, export ${quand} : la carte de sauvegarde reste comme aujourd'hui, sans rappel d'export complet`, e.vieille && /télécharge une sauvegarde complète de tes données/.test(e.vieilleTxt) && /Télécharger la sauvegarde \(JSON\)/.test(e.vieilleTxt) && !e.rappel && !e.carte && /Sauvegarde : jamais faite/.test(bk) && e.debord <= 0, { e, bk }); } });
 /* le geste : toucher le bouton, fichier complet, message jusqu'à « Compris », rien de caché en bas de l'écran */
 const BAS = () => { const vis = (e) => !!e && e.getClientRects().length > 0, m = document.getElementById('nxaFinExport'), R = m && m.getBoundingClientRect(), b = m && m.querySelector('button'), caches = [];
@@ -297,16 +298,16 @@ essai('AG7 — incomplet', async (O) => {
   const S = serveur({ dernier: exporte(H - 9 * JOUR) }); S.refus = ['climpilot_documents']; const a = await O({ ecran: TEL, S, dernier: exporte(H - 9 * JOUR) }); await sansCarte(a); await surB(a, 'dash', true); await telecharger(a, () => cliquer(a, '#bkbanner button')); await attendre(a, fin, (x) => x.la, 5000); await a.p.clock.runFor(60000); const f = await lire(a, BAS), e = await ecranB(a);
   r('AG7 — iPhone, export INCOMPLET : le message le dit et reste ; le rappel « 9 jours » reste aussi', f.la && f.dans && /INCOMPLET/.test(f.txt) && e.rappel && /9 jours/.test(e.txt), { f, e }); });
 essai('AG7 — export fait ailleurs', async (O) => {
-  const S = serveur({ dernier: exporte(H - HEURE) }); S.latence = 900; const a = await O({ ecran: TEL, S, connue: iso(H - 9 * JOUR) }); await attendre(a, async (x) => ({ i: await cle(x, 'cpnext_dernier_export') }), (x) => x.i, 9000); await sansCarte(a); const e = await surB(a, 'dash');
+  const S = serveur({ dernier: exporte(H - HEURE) }); S.latence = 900; S.latenceDe = /climpilot_state/; /* l'état seulement : sinon une autre requête est coupée par le rechargement, et WebKit la signale comme une erreur */ const a = await O({ ecran: TEL, S, connue: iso(H - 9 * JOUR) }); await attendre(a, async (x) => ({ i: await cle(x, 'cpnext_dernier_export') }), (x) => x.i, 9000); await sansCarte(a); const e = await surB(a, 'dash');
   r('AG7 — iPhone, export fait hier sur le PC : la date arrive, le rappel ne s\'affiche pas, pas même une seconde', !e.rappel && !e.jamais.rappel, e); });
 essai('AG7 — session lente ou sans réseau', async (O) => {
-  /* jeton expiré : la session n'est connue qu'après la réponse du serveur (2,5 s) ; puis sans réseau du tout (session gardée, « connexion au retour du réseau ») */
-  const S = serveur(); S.latence = 2500; const a = await O({ ecran: TEL, S, expire: true }); await lire(a, () => go('dash')); await a.p.waitForTimeout(1200); const e0 = { ...(await ecranB(a)), etat: await lire(a, () => _cpCloud) }; S.latence = 0; await attendre(a, carte, (x) => /✓/.test(x.lbl), 12000); const e1 = await surB(a, 'dash', true);
+  /* jeton expiré : la session n'est connue qu'après la réponse du serveur (retenue par l'essai) ; puis sans réseau du tout (session gardée, « connexion au retour du réseau ») */
+  const S = serveur(); let lacher; S.retenue = new Promise((z) => { lacher = z; }); const a = await O({ ecran: TEL, S, expire: true }); await lire(a, () => go('dash')); await a.p.waitForTimeout(1500); const e0 = { ...(await ecranB(a)), etat: await lire(a, () => _cpCloud) }; S.retenue = null; lacher(); await attendre(a, carte, (x) => /✓/.test(x.lbl), 12000); const e1 = await surB(a, 'dash', true);
   r('AG7 — iPhone, session longue à lire à l\'ouverture : la carte de sauvegarde n\'apparaît pas en attendant', e0.etat === 'demarrage' && !e0.vieille && e1.jamais.avant110 === '' && e1.rappel, { e0, e1 });
   const Z = serveur(); Z.mode = 'coupe'; const b = await O({ ecran: TEL, S: Z, expire: true }); const c = await attendre(b, async (x) => ({ etat: await lire(x, () => _cpCloud) }), (x) => x.etat === 'attente', 40000), e2 = await surB(b, 'dash');
   r('AG7 — iPhone sans réseau, session gardée : ni carte de sauvegarde, ni rappel (l\'export serait incomplet)', c.etat === 'attente' && !e2.vieille && e2.jamais.avant110 === '' && !e2.rappel, { c, e2 }); });
 essai('AG7 — connexion fermée', async (O) => {
-  const a = await O({ ecran: TEL }); await sansCarte(a); const e0 = await surB(a, 'dash', true); await lire(a, () => cpAuthEvenement('SIGNED_OUT', null)); const e1 = await surB(a, 'dash');
+  const a = await O({ ecran: TEL }); await sansCarte(a); const e0 = await surB(a, 'dash', true); await lire(a, () => cpAuthEvenement('SIGNED_OUT', null)); await surB(a, 'dash'); const e1 = await attendre(a, ecranB, (x) => x.vieille, 8000);
   r('AG7 — iPhone, connexion fermée pendant l\'usage : le rappel part (l\'export serait incomplet), la carte de sauvegarde revient', e0.rappel && !e0.vieille && !e1.rappel && e1.vieille, { e0, e1 }); });
 /* d) « ⤓ Sauvegarde » du menu Outils : même fichier qu'avant, mais il dit ce qu'il n'a pas */
 const PAS = /données de l'appareil seulement : pas les signatures ni le registre des factures/i;
