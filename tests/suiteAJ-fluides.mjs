@@ -224,6 +224,14 @@ await deuxModes('AJ4 — client vide : on demande d\'abord le client, pas la con
   AJ.mat({}); await AJ.nouvelle(o); await AJ.mettre({ fl_client: '' }); const e = await AJ.enregistrer(); closeModal('mFlu'); return e; },
 (x) => x.refus && x.dlg.length === 0, { ...FUITE, fl_fluide: 'R404A', fl_prg: '3922', fl_qv: '0.5', fl_obs: 'Client prévenu' });
 
+/* PETITS-1 (25/12/2026, lot D) : fiche EXISTANTE, client effacé. saveFlu du cœur rend « undefined » (pas « false ») : si l'enveloppe de next-cerfa.js ne s'arrêtait que sur
+   « false », les compléments Cerfa (repère, PRP, code UN, détecteur…) seraient quand même écrits sur la fiche refusée. En mode guidé, l'étape 3 ne laisse pas passer : autre chemin. */
+for (const [nom, autres] of [['rien d\'autre touché', {}], ['PRP, repère, code UN et destination modifiés aussi', { fl_prg: '700', fl_ident: 'Groupe 9', fl_un: 'UN 9999 TAPÉ', fl_dest: 'Ailleurs' }]]) {
+  const x = await jouer(false, async (o) => { AJ.mat({ detecteurs: AJ.DETS() }); const id = AJ.fiche({ ident: 'Groupe 1', un: 'UN 3252 ESSAI', dest: 'Centre fictif' }), s = AJ.stock(), m = localStorage.getItem('cpnext_materiel'); await AJ.ouvrir(id); await AJ.mettre(Object.assign({}, o, { fl_client: '' })); const vide = document.getElementById('fl_client').value === '', e = await AJ.enregistrer(), ouverte = document.getElementById('mFlu').classList.contains('on');
+    const r = { vide, bouton: e.bouton, ouverte, toasts: e.toasts, stock: AJ.stock() === s, memoire: JSON.stringify(FLU) === s, mat: localStorage.getItem('cpnext_materiel') === m }; if (!r.stock) r.fiche = AJ.lue(id); closeModal('mFlu'); return r; }, autres);
+  r(`AJ4 bis — fiche existante, client effacé puis « Enregistrer » (${nom}) : refusée, fiche inchangée au caractère près [tout afficher]`, x.vide && x.bouton && x.ouverte && x.stock && x.memoire && x.mat && (x.toasts || []).some((t) => /Renseigne le client/.test(t)), x);
+}
+
 /* ================= AJ5a — lot 5a : code UN ================= */
 const CODES = { R32: 'UN 3252 ESSAI R32', R410A: 'UN 3163 ESSAI R410A' };
 await deuxModes('AJ5a — code UN proposé automatiquement : il suit le fluide (code du nouveau fluide, ou vide), et n\'est jamais appris pour un autre fluide', async (c) => {

@@ -679,10 +679,8 @@
       if(complet){ info={at:maintenant,octets:octets,comptes:o.comptes}; try{ save(LS.lastbk,Date.now()); }catch(e){} }
       else info.incomplet={at:maintenant,erreurs:erreurs.length};
       try{ if(typeof save==='function') save(EXP_KEY,info); else lsSet(EXP_KEY,info); }catch(e){ lsSet(EXP_KEY,info); }
-      if(ordinateur()) finExport(complet?{ok:true,texte:'⤓ Export complet téléchargé ('+Math.max(1,Math.round(octets/1024))+' Ko). '+ouRanger(nom)}
+      finExport(complet?{ok:true,texte:'⤓ Export complet téléchargé ('+Math.max(1,Math.round(octets/1024))+' Ko). '+ouRanger(nom)}
         :{ok:false,texte:'⚠ Export INCOMPLET ('+erreurs.join(' ; ')+'). Le fichier contient le reste, mais il ne compte pas comme copie complète : refais l\'export quand le réseau répond.'});
-      else toastX(complet?'⤓ Export complet téléchargé ('+Math.max(1,Math.round(octets/1024))+' Ko) : range-le hors de Supabase (ordinateur, clé USB, Drive)'
-        :'⚠ Export INCOMPLET ('+erreurs.join(' ; ')+') : le fichier contient le reste, refais l\'export quand le réseau répond', complet?'ok':'warn');
       try{ renderBackups(); }catch(e){} try{ if(typeof window.checkBackup==='function') window.checkBackup(); }catch(e){}
       fin(); return {complet:complet,octets:octets,erreurs:erreurs};
     },function(e){ fin(); toastX('⚠ Export impossible : '+(e&&e.message||e),'warn'); return null; });
@@ -691,7 +689,9 @@
      Une CARTE (pas une fenêtre) en tête du tableau de bord et de « Ma journée » (l'écran d'ouverture), si : ordinateur (pointeur fin ET fenêtre d'au moins
      900 px, donc aussi un iPad avec trackpad), cloud connecté, serveur lu depuis l'ouverture (sinon l'export serait incomplet), et dernier export complet
      (cpnext_dernier_export, synchronisée : n'importe quel appareil) de plus de 7 jours ou inexistant. « Plus tard » : cpnext_export_reporte = date du jour,
-     sur cet appareil seulement (NX_BK_SKIP). Appelée par l'enveloppe de checkBackup (next-fiabilite.js), go() et le retour sur l'appli. */
+     sur cet appareil seulement (NX_BK_SKIP). Appelée par l'enveloppe de checkBackup (next-fiabilite.js), go() et le retour sur l'appli.
+     PETITS-1 (25/12/2026) : téléphone et tablette au doigt, mêmes écrans et mêmes conditions (sauf « Plus tard ») : un rappel dans #bkbanner (nxaRappelExport) à la
+     place de la carte. Jamais les deux. */
   var REPORT_KEY='cpnext_export_reporte', EXP_ATTENTE=null, FIN_KEY='__nxaFinExport';
   function nomExport(){ return 'ClimPilot_export_complet_'+dISO(new Date())+'.json'; }
   function ouRanger(nom){ return 'Range le fichier '+nom+' sur une clé USB ou un disque à part, pas seulement dans Téléchargements.'; }
@@ -704,11 +704,12 @@
   function exportDu(){ var i=exportInfo(), t=Date.parse((i&&i.at)||''); if(isNaN(t)) return {jours:null}; return Date.now()-t>7*86400000?{jours:joursDepuis(i.at)}:null; }
   window.nxaCarteExport=function(){
     try{
-      var c=document.getElementById('nxaCarteExport'), v=window._curView||'dash', du=exportDu();
-      var voulu=!!du&&(v==='dash'||v==='nx_journee'||v==='nx_cockpit')&&ordinateur()&&cloudOk()&&!window.__cpLectureSeule&&!window.__cpGel&&lsGet(REPORT_KEY,'')!==dISO(new Date());
-      if(voulu&&!serveurLu()){ voulu=!!c; /* carte déjà affichée : une synchro en cours ne la fait pas clignoter */
+      var c=document.getElementById('nxaCarteExport'), v=window._curView||'dash', du=exportDu(), pc=ordinateur();
+      var voulu=!!du&&(v==='dash'||v==='nx_journee'||v==='nx_cockpit')&&cloudOk()&&!window.__cpLectureSeule&&!window.__cpGel&&(!pc||lsGet(REPORT_KEY,'')!==dISO(new Date()));
+      if(voulu&&!serveurLu()){ voulu=pc?!!c:!!document.getElementById('nxaRappelBtn'); /* déjà affiché : une synchro en cours ne le fait pas clignoter */
         if(!EXP_ATTENTE) EXP_ATTENTE=setTimeout(function(){ EXP_ATTENTE=null; window.nxaCarteExport(); },1000); }
-      if(!voulu){ if(c) c.remove(); return; }
+      window.nxaRappelExport(voulu&&!pc?du:null);
+      if(!voulu||!pc){ if(c) c.remove(); return; }
       var titre='💾 Ta dernière copie hors Supabase'+(du.jours==null?' : aucune.':' date de '+du.jours+' jours.'), ou=ouRanger(nomExport());
       if(!c){
         var repere=document.getElementById('bkbanner'); if(!repere) return;
@@ -722,7 +723,7 @@
       c.querySelector('.nxa-exp-titre').textContent=titre; c.querySelector('.nxa-exp-ou').textContent=ou;
     }catch(e){ console.warn('ClimPilot (P11) carte de l\'export :',e); }
   };
-  /* ordinateur : le message de fin reste jusqu'à « Compris », même si l'appli se recharge entre-temps (gardé pour l'onglet) ; téléphone : message court, comme avant */
+  /* le message de fin reste jusqu'à « Compris », même si l'appli se recharge entre-temps (gardé pour l'onglet) ; sur téléphone aussi (PETITS-1) */
   function finExport(m){
     try{
       if(m) sessionStorage.setItem(FIN_KEY,JSON.stringify(m)); else m=JSON.parse(sessionStorage.getItem(FIN_KEY)||'null');
@@ -732,12 +733,16 @@
       elt('button',x,{type:'button',textContent:'Compris'}).addEventListener('click',function(){ sessionStorage.removeItem(FIN_KEY); x.remove(); });
     }catch(e){ console.warn('ClimPilot (P11) message de fin d\'export :',e); }
   }
-  /* rappel discret (bandeau du tableau de bord) : plus de 7 jours sans export complet */
-  window.nxaRappelExport=function(){
-    var i=exportInfo(), j=i&&i.at?joursDepuis(i.at):null;
-    if(j!=null&&j<=7) return '';
-    return '<span style="font-size:12.5px">💾 Export complet : '+(j==null?'jamais fait':'le dernier date de '+j+' jours')+'. Tes copies serveur restent dans Supabase : garde aussi un fichier ailleurs. '+
-      '<button class="btn-ghost btn-sm" style="margin-left:6px" onclick="nxaExportComplet()">⤓ Export complet</button></span>';
+  /* téléphone et tablette : rappel dans #bkbanner (du : {jours}, voir exportDu ; null : retiré). Appelé par nxaCarteExport seulement.
+     Pas connecté, #bkbanner appartient au rappel de sauvegarde du cœur (checkBackup) : on n'y retire que ce rappel-ci. */
+  window.nxaRappelExport=function(du){
+    var b=document.getElementById('bkbanner'), btn=document.getElementById('nxaRappelBtn'); if(!b) return;
+    if(!du){ if(btn||cloudOk()){ b.className='syncbanner'; b.textContent=''; } return; }
+    if(!btn){ b.textContent=''; elt('div',b,{id:'nxaRappelTxt'});
+      elt('button',b,{type:'button',id:'nxaRappelBtn',className:'btn-dark',textContent:'⤓ Export complet'}).addEventListener('click',function(){ window.nxaExportComplet(); }); }
+    var t='💾 Export complet : '+(du.jours==null?'jamais fait':'le dernier date de '+du.jours+' jours')+'. Tes copies serveur restent dans Supabase : garde aussi un fichier ailleurs.', x=document.getElementById('nxaRappelTxt');
+    if(x.dataset.t!==t){ x.dataset.t=t; x.textContent=t; }
+    b.className='syncbanner warn';
   };
   function ligneExport(){
     var i=exportInfo(), h='<div class="nxa-sub" style="margin:2px 0 8px">Dernière copie hors Supabase : ';
@@ -781,15 +786,16 @@
       var indispo=function(raison){ if(n===SAUV_N) copies.textContent='Indisponible : '+raison+'.'; };
       if(!cloudOk()) return indispo('pas connecté au cloud');
       if(navigator.onLine===false) return indispo('pas de réseau');
-      var ecrit=Date.parse((lsGet('cp2_sync',{})||{}).lastRemote||''), echange=cpSanteLire().derniereSynchroOk||0; /* lus AVANT la demande : un envoi fini entre-temps ne donne pas de fausse alerte */
+      var sante=cpSanteLire(), change=sante.dernierEnvoiChange||0, echange=sante.derniereSynchroOk||0; /* lus AVANT la demande : un envoi fini entre-temps ne donne pas de fausse alerte */
       sb.from('climpilot_backups').select('created_at,raison').order('created_at',{ascending:false}).limit(1000).then(function(r){
         if(n!==SAUV_N) return;
         if(!r||r.error){ console.warn('ClimPilot (P11) lecture des copies :',r&&r.error&&(r.error.code||r.error.message)); return indispo('le serveur ne répond pas'); }
         var rows=r.data||[], q=rows.filter(function(b){ return b.raison==='quotidienne'; })[0], t=q?Date.parse(q.created_at):NaN;
         copies.textContent=(q?'Dernière copie quotidienne : le '+quand(q.created_at):'Aucune copie quotidienne pour l\'instant')+(rows.length?' ; '+rows.length+' copie'+(rows.length>1?'s':'')+' en tout':'')+'. Elles sont dans la même base : elles ne protègent ni d\'une suppression du projet, ni le registre des factures.';
         /* le serveur copie l'état au premier changement reçu, au plus toutes les 20 h. Alerte si la dernière copie a plus de 48 h, que cet appareil a parlé au serveur
-           depuis moins de 24 h, ET que des données ont été écrites plus de 24 h après cette copie : sans ce dernier point, quelques jours sans travailler donnaient une fausse alerte. */
-        if(q&&Date.now()-t>48*3600000&&Date.now()-echange<86400000&&ecrit-t>86400000){
+           depuis moins de 24 h, ET qu'un contenu CHANGÉ est parti d'ici plus de 24 h après cette copie : sans ce dernier point, quelques jours sans travailler donnaient une fausse alerte.
+           PETITS-1 (25/12/2026) : dernierEnvoiChange (index.html, pushState) remplace la date de l'état au serveur, qui avance aussi pour un envoi identique. Date inconnue : pas d'alerte. */
+        if(q&&change&&Date.now()-t>48*3600000&&Date.now()-echange<86400000&&change-t>86400000){
           var al=elt('div',copies.parentNode,{className:'nxa-state warn',textContent:'⚠ Des données ont été envoyées depuis, mais aucune nouvelle copie quotidienne n\'a été faite : à vérifier avec Claude. En attendant, fais un export complet.'}); al.dataset.alerte='1'; }
       }).then(null,function(x){ console.warn('ClimPilot (P11) lecture des copies :',x); indispo('le serveur ne répond pas'); });
     }catch(x){ console.warn('ClimPilot (P11) bloc Sauvegardes :',x); }
@@ -840,8 +846,11 @@
   '.nxa-typing span:nth-child(2){animation-delay:.15s}.nxa-typing span:nth-child(3){animation-delay:.3s}@keyframes nxaB{50%{transform:translateY(-4px);opacity:.5}}'+
   '#nxaSendBtn[disabled]{opacity:.6}'+
   '#nxaCarteExport{border-left:4px solid #1d5fa8;margin-bottom:14px}.nxa-exp-titre{font-size:15px}.nxa-exp-ou{font-size:13px;margin-top:4px;line-height:1.45;overflow-wrap:anywhere}'+
-  '#nxaFinExport{position:fixed;right:18px;bottom:78px;z-index:12000;width:min(380px,calc(100vw - 36px));box-sizing:border-box;background:#0f5132;color:#fff;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 18px 45px -20px #000}'+
-  '#nxaFinExport.warn{background:#8b4e05}#nxaFinExport button{margin-top:10px;border:0;border-radius:8px;padding:9px 16px;background:#fff;color:#121417;font:inherit;font-weight:700;cursor:pointer}'+
+  '#nxaRappelBtn{display:block;width:100%;min-height:44px;margin-top:8px;font-size:14px}'+
+  '#nxaFinExport{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:12000;width:min(380px,calc(100vw - 36px));box-sizing:border-box;background:#0f5132;color:#fff;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 18px 45px -20px #000}'+
+  '#nxaFinExport.warn{background:#8b4e05}#nxaFinExport button{margin-top:10px;min-height:44px;border:0;border-radius:8px;padding:9px 16px;background:#fff;color:#121417;font:inherit;font-weight:700;cursor:pointer}'+
+  /* PETITS-1 : au-dessus des barres fixes du bas (Paramètres et devis sur téléphone) et du bouton « Assistant » */
+  'body.nx-d2 #nxaFinExport{bottom:calc(140px + env(safe-area-inset-bottom,0px))}@media(max-width:860px){#nxaFinExport{bottom:calc(140px + env(safe-area-inset-bottom,0px))}}'+
   '.nxa-sauv{font-size:13px;line-height:1.5;padding:10px 0;border-top:1px solid var(--line,#e3e8ef);overflow-wrap:anywhere}.nxa-sauv button{margin-top:8px}'+
   '@media print{.nxa-fab,#nxaCarteExport,#nxaFinExport{display:none!important}}';
 

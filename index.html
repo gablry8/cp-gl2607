@@ -192,7 +192,7 @@ tbody tr:hover{background:#f7f9fd}
       <div><h1 id="ttl">Tableau de bord</h1><div class="sub" id="sub">Prépare tes devis, vérifie la marge, suis ta clientèle.</div></div>
       <div class="row-actions">
         <button class="btn-ghost btn-sm" onclick="exportCSV()">📊 Export Excel (CSV)</button>
-        <button class="btn-ghost btn-sm" onclick="exportJSON()">⤓ Sauvegarde</button>
+        <button class="btn-ghost btn-sm" onclick="exportJSON()" title="Données de l'appareil seulement : pas les signatures ni le registre des factures">⤓ Sauvegarde</button>
         <button class="btn-ghost btn-sm" onclick="document.getElementById('imp').click()">⤒ Importer</button>
         <input id="imp" type="file" accept="application/json" style="display:none" onchange="importJSON(this)">
         <button class="btn-pri btn-sm" onclick="go('wizard');newDevis()">+ Nouveau devis</button>
@@ -2870,7 +2870,8 @@ function exportJSON(){
   const blob=new Blob([JSON.stringify(o)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ClimPilot_sauvegarde_'+todayISO()+'.json';a.click();
   save(LS.lastbk,Date.now());checkBackup();
-  toast('Sauvegarde complète téléchargée : '+DEVIS.length+' devis, '+CLIENTS.length+' clients, '+CTR.length+' contrats, '+FLU.length+' fiches fluides');}
+  /* PETITS-1 (25/12/2026) : prise deux fois pour l'export complet → le message dit ce que le fichier n'a pas */
+  toast('Sauvegarde téléchargée — données de l\'appareil seulement : pas les signatures ni le registre des factures. '+DEVIS.length+' devis, '+CLIENTS.length+' clients, '+CTR.length+' contrats, '+FLU.length+' fiches fluides');}
 function importJSON(input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let o;
   try{o=cpSainDeep(JSON.parse(r.result));}catch(e){alert('Fichier illisible : ce n\'est pas une sauvegarde ClimPilot.');input.value='';return;} /* S : caractères de contrôle retirés de toute la sauvegarde */
   /* « Export complet » (19/10/2026) : la partie « etat » est la sauvegarde de l'appareil ; les tables du serveur restent dans le fichier */
@@ -4111,19 +4112,22 @@ function markDirty(){if(window.__cpGel)return;_cpEcritures=(_cpEcritures||0)+1;t
 /* ============ CORRECTIF-PANNE (22/12/2026) — une panne de la synchro se voit sur tous les écrans ============
    Constat : la base réelle était en pause et rien ne le disait (l'état de la synchro n'est écrit que dans le pied du menu, caché sur téléphone).
    Un seul bandeau, dans la barre du haut : ROUGE (modifications non envoyées depuis plus de 24 h), sinon le bandeau « connexion fermée » de COMPTE,
-   sinon ORANGE (aucun échange réussi depuis plus de 24 h). Deux dates gardées sur l'appareil, cpnext_sante {derniereSynchroOk, nonEnvoyeDepuis} :
+   sinon ORANGE (aucun échange réussi depuis plus de 24 h). Dates gardées sur l'appareil, cpnext_sante {derniereSynchroOk, nonEnvoyeDepuis, et depuis
+   PETITS-1 dernierEnvoiChange = dernier envoi réussi dont le CONTENU différait de la dernière version connue du serveur (bloc « Sauvegardes »)} :
    ni synchronisées, ni dans la sauvegarde (NX_BK_SKIP) ; rien n'est noté sur un appareil jamais connecté au cloud.
    Pas de fausse alerte : rien ne s'affiche tant qu'un essai de CETTE ouverture n'a pas échoué, ou n'est pas resté 30 s sans réponse. « Ouverture » =
    lancement, ou retour après plus de 2 minutes sans être à l'écran (appli en arrière-plan, ordinateur en veille) : les échecs d'avant sont oubliés. */
 var _cpPanne={vu:0,essai:0,echec:false,envoiKo:false,session:false,lu:false,minuteur:null},CP_JOUR=86400000;
 function cpSanteLire(){let s=null;try{s=JSON.parse(localStorage.getItem('cpnext_sante')||'null');}catch(e){console.warn('ClimPilot (panne) cpnext_sante illisible, repartie de zéro :',e);}
-  const o={},n=Date.now();['derniereSynchroOk','nonEnvoyeDepuis'].forEach(k=>{const v=s&&s[k];if(typeof v==='number'&&v>0)o[k]=Math.min(v,n);});return o;} /* horloge reculée : jamais de date dans le futur */
-/* met les deux dates en accord avec « à envoyer » (cp2_dirty) ; fait : 'echange' = le serveur a répondu, 'envoi' = tout ce qui attendait est parti */
-function cpSanteMaj(fait){if(!_cpPanne||window.__cpLectureSeule)return {};
+  const o={},n=Date.now();['derniereSynchroOk','nonEnvoyeDepuis','dernierEnvoiChange'].forEach(k=>{const v=s&&s[k];if(typeof v==='number'&&v>0)o[k]=Math.min(v,n);});return o;} /* horloge reculée : jamais de date dans le futur */
+/* met les dates en accord avec « à envoyer » (cp2_dirty) ; fait : 'echange' = le serveur a répondu, 'envoi' = tout ce qui attendait est parti ;
+   change (avec 'envoi') : ce qui est parti n'était pas identique à ce que le serveur avait */
+function cpSanteMaj(fait,change){if(!_cpPanne||window.__cpLectureSeule)return {};
   try{const s=cpSanteLire(),avant=JSON.stringify(s),n=Date.now();
     if(!fait&&!s.derniereSynchroOk&&!(load('cp2_sync',{})||{}).lastRemote)return {};
     if(fait||!s.derniereSynchroOk)s.derniereSynchroOk=n; /* date inconnue (première ouverture de cette version) : on compte à partir de maintenant */
     if(fait==='envoi')delete s.nonEnvoyeDepuis;
+    if(change)s.dernierEnvoiChange=n;
     if(!localStorage.getItem('cp2_dirty'))delete s.nonEnvoyeDepuis;else if(!s.nonEnvoyeDepuis)s.nonEnvoyeDepuis=n;
     const apres=JSON.stringify(s);if(apres!==avant)localStorage.setItem('cpnext_sante',apres);return s;
   }catch(e){console.warn('ClimPilot (panne) dates de la synchro :',e);return {};}}
@@ -4134,8 +4138,8 @@ function cpSanteEssai(){cpPanneOuverture();if(!_cpPanne.essai)_cpPanne.essai=Dat
 function cpSanteEchec(envoi){cpPanneOuverture();const P=_cpPanne;
   if(navigator.onLine===false){if(!P.essai)P.essai=Date.now();}else{P.essai=0;P.echec=true;if(envoi)P.envoiKo=true;}
   cpPanneAfficher();}
-function cpSanteOk(fait){cpPanneOuverture();const P=_cpPanne,panne=P.echec||P.envoiKo||!!P.essai&&Date.now()-P.essai>=30000;
-  P.essai=0;P.echec=false;P.lu=true;if(fait==='envoi')P.envoiKo=false;cpSanteMaj(fait);cpPanneAfficher();return panne;}
+function cpSanteOk(fait,change){cpPanneOuverture();const P=_cpPanne,panne=P.echec||P.envoiKo||!!P.essai&&Date.now()-P.essai>=30000;
+  P.essai=0;P.echec=false;P.lu=true;if(fait==='envoi')P.envoiKo=false;cpSanteMaj(fait,change);cpPanneAfficher();return panne;}
 function cpPanneHorsCo(){return ['login','code','ferme','local'].indexOf(_cpCloud)>=0;} /* pas de connexion : rien ne partira, et le serveur n'est pas en cause */
 function cpPanneEtat(){const P=_cpPanne;if(window.__cpLectureSeule)return {type:P.session?'session':''};
   cpPanneOuverture();const n=Date.now(),s=cpSanteMaj(),hors=cpPanneHorsCo();
@@ -4491,6 +4495,14 @@ async function pullState(){
   }catch(e){cloudLbl('⚠ cloud injoignable — mode local','err');cpSanteEchec();}
   finally{_cpPulling=false;}
 }
+/* PETITS-1 (25/12/2026) : le serveur date CHAQUE envoi, même identique, mais ne fait sa copie quotidienne que si le contenu change (cp_state_backup_trg). Pour ne plus
+   alerter à tort, on regarde ici si ce qui part diffère de la dernière version connue du serveur (cp2_sync_base), sans tenir compte de l'ordre des clés (jsonb ne le
+   garde pas). Seulement pour NOTER une date : la règle d'envoi ne change pas, un état identique part comme avant. Version du serveur inconnue ou illisible : rien n'est noté. */
+function cpMemeContenu(a,b){if(a===b)return true;if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  const k=Object.keys(a);if(k.length!==Object.keys(b).length)return false;
+  for(let i=0;i<k.length;i++)if(!Object.prototype.hasOwnProperty.call(b,k[i])||!cpMemeContenu(a[k[i]],b[k[i]]))return false;return true;}
+function cpEnvoiChange(L){try{const b=JSON.parse(localStorage.getItem('cp2_sync_base')||'null');return !!b&&!cpMemeContenu(L,b);}
+  catch(e){console.warn('ClimPilot (PETITS-1) comparaison avant envoi :',e);return false;}}
 async function pushState(manual,force){
   if(!sb||!SESS){if(manual)toast('Pas connecté au cloud');return;}
   if(window.__cpLectureSeule||window.__cpGel)return;
@@ -4499,13 +4511,13 @@ async function pushState(manual,force){
   if(_cpPushing){_cpAgain=true;return;}
   _cpPushing=true;cpSanteEssai();
   try{
-    const meta=load('cp2_sync',{}),L=cpGarderAbsentes(cpLocalData()),n0=_cpEcritures;
+    const meta=load('cp2_sync',{}),L=cpGarderAbsentes(cpLocalData()),n0=_cpEcritures,change=cpEnvoiChange(L);
     const {data:res,error}=await (window.cpStatePushRpc?window.cpStatePushRpc(L,meta.lastRemote||null,!!force):sb.rpc('cp_state_push',{p_data:L,p_expected:meta.lastRemote||null,p_force:!!force}));
     if(error)throw error;
     if(res&&res.ok){
       /* enregistrement fait PENDANT l'envoi : il n'est pas dans ce qui vient de partir → reste à envoyer */
       const ecritPendant=_cpEcritures!==n0;
-      if(!ecritPendant)localStorage.removeItem('cp2_dirty');cpSetBase(L,res.updated_at);cpSanteOk('envoi');
+      if(!ecritPendant)localStorage.removeItem('cp2_dirty');cpSetBase(L,res.updated_at);cpSanteOk('envoi',change);
       cloudLbl('✓ synchronisé '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),'ok');
       if(manual)toast('☁️ Synchronisé');
       if(ecritPendant)_cpAgain=true;

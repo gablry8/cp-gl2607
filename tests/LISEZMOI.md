@@ -405,3 +405,18 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
   Le contenu d'un document est maintenant rendu **comme le vrai serveur** : clés rangées par PostgreSQL (`jsonb`), pas dans l'ordre d'envoi. Avant, un défaut de comparaison ne se voyait pas ici.
 - `calme()` attend aussi que l'émission soit **branchée** (`facturerDevis._nxem`) : la suite Q, partie 7, pouvait facturer pendant la fin du démarrage, ce que l'appli refuse maintenant.
 - **suiteH-superpdp.mjs** : le document de démonstration est fabriqué **avant** le démarrage de la facturation réelle (vider le SIRET ne remet plus l'appli en démonstration). Attendus inchangés.
+
+## CORRECTIF-PETITS-1 (25/12/2026)
+- **suiteAK-factures.mjs**, AK4 (33 contrôles ; `CP_AK_PARTIES=4`) : réponse perdue **pendant un rapprochement** (`pendantRapprochement` : la réponse est retenue par l'essai, le rapprochement est
+  celui de chaque connexion, `nxEmisConnexion`) pour les quatre sortes de factures, émission normale dans la même situation, avoir total puis nouvelle facture sans rouvrir l'appli, fichiers différents
+  déjà au serveur, 401 puis 503 au dépôt, contenu du serveur différent de celui envoyé, avoir perdu puis refait le lendemain. Rouge sur `main` (`1585d0c`) : 25 / 8.
+- **banc-appareils.mjs** : `S.retenirEmission[dev]` = promesse (la facture est enregistrée, la réponse, bonne ou perdue, n'arrive qu'une fois la promesse tenue) ; `S.fichiers[dev]` accepte `'401'` et `'503'`.
+- **suiteAG-p11-sante.mjs** (135 contrôles) : AG7 (lot B : rappel et message de fin sur iPhone, iPad et PC ; « vu » = réellement dessiné, bouton touchable d'au moins 44 px ; un observateur note toute apparition,
+  même brève, de l'ancienne carte `nxAvant110`), AG6 complété (lot C : envoi identique, vrai changement, envoi en échec, date absente). Rouge sur `main` : 105 / 30.
+  - `envoisFinis(A)` : fin des envois que l'appli fait d'elle-même à la première ouverture (le dernier est le suivi mensuel, `next-objectifs.js`). À utiliser à la place d'une attente fixe.
+  - `S.heure` = l'heure du serveur simulé, posée à chaque envoi, même identique (comme `cp_state_push`) ; `S.retenue` = promesse qui retient toutes les réponses ; `S.latenceDe` = ne ralentir que ces requêtes.
+  - Débogage : `CP_AG_ESSAIS="heure corrigée"` ne joue que les essais dont le nom contient ce texte ; `CP_AG_RALENTI=4` ralentit le processeur de chaque page (Chromium).
+  - Piège WebKit : une requête coupée par un rechargement de l'appli y est signalée comme une erreur de page (« due to access control checks »), pas sous Chromium.
+- **suiteAJ-fluides.mjs** (118 contrôles) : AJ4 bis, fiche existante, client effacé puis « Enregistrer » en « Tout afficher ».
+- **suiteR-fiabilite.mjs** : le contrôle du rappel d'export lisait un texte présent dans la page mais jamais affiché ; il exige maintenant qu'il soit vu, sur une largeur de téléphone.
+- Machine sans Chromium 141 (téléchargement bloqué) : Chrome 159 avec `CP_SANS_NETNS=1` donne sur `main` exactement les chiffres de la CI (2 213 / 0 / 2 SKIP connus), suites I et N comprises.

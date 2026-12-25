@@ -9,7 +9,8 @@
    3. Le bandeau « Sauvegarde jamais faite — tes données ne vivent que
       sur cet ordinateur » ne s'affiche plus quand le cloud est connecté
       (synchro + copies automatiques du serveur, DANS Supabase) ; à la place,
-      rappel discret si l'export complet hors Supabase date de plus de 7 jours.
+      si l'export complet hors Supabase date de plus de 7 jours : une carte sur
+      ordinateur, un rappel sur téléphone et tablette (next-assistant.js).
    ============================================================ */
 (function(){
   'use strict';
@@ -46,14 +47,17 @@
   normalize();
 
   /* 3. rappel de sauvegarde. Cloud connecté : plus de « tes données ne vivent que sur cet ordinateur » (faux), mais un
-        rappel DISCRET si l'export complet hors Supabase date de plus de 7 jours (19/10/2026 : les copies du serveur
-        restent dans Supabase ; la copie Drive hebdomadaire annoncée avant n'existait pas). */
+        rappel si l'export complet hors Supabase date de plus de 7 jours (19/10/2026 : les copies du serveur
+        restent dans Supabase ; la copie Drive hebdomadaire annoncée avant n'existait pas).
+        PETITS-1 (25/12/2026) : ce rappel était écrit dans #bkbanner avec la classe « syncbanner » seule, donc display:none : il ne s'est jamais vu.
+        Connecté, #bkbanner n'est plus rempli que par nxaCarteExport (next-assistant.js). */
   function cloudOn(){ try{ return typeof SESS!=='undefined'&&!!SESS; }catch(e){ return false; } }
   if(typeof window.checkBackup==='function'){
     var _cb=window.checkBackup;
     window.checkBackup=function(){
-      if(typeof window.nxaCarteExport==='function') window.nxaCarteExport(); /* P11-A : carte « export complet » sur ordinateur (next-assistant.js), posée ou retirée */
-      if(cloudOn()){ var b=document.getElementById('bkbanner'); if(b){ var t=''; try{ t=typeof window.nxaRappelExport==='function'?window.nxaRappelExport():''; }catch(e){ t=''; } b.className='syncbanner'; b.innerHTML=t; } return; }
+      if(typeof window.nxaCarteExport==='function') window.nxaCarteExport(); /* P11-A et PETITS-1 : carte (ordinateur) ou rappel (téléphone, tablette) de l'export complet, posé ou retiré */
+      if(typeof window.nxAvant110==='function') window.nxAvant110(); /* PETITS-1 : la carte « sauvegarde (JSON) » part dès la connexion au cloud (next-documents.js) */
+      if(cloudOn()) return;
       return _cb.apply(this,arguments);
     };
   }

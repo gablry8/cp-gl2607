@@ -49,8 +49,10 @@ export function regleSource(docs, p) {
 export function serveurCommun(debutISO, opts = {}) {
   /* AF1-B1a (24/12/2026) : S.fichiers[dev] = ce qui arrive à cp_document_fichiers pour cet appareil : 'pendu' (jamais de réponse), 'reseau' (échec réseau,
      comme supabase-js : {error, status:0}), 'refus' (refus du serveur) ; S.perdreEmission[dev] : la facture est enregistrée, la réponse n'arrive pas ;
-     S.depots = tous les appels à cp_document_fichiers. */
-  const S = { fichiers: {}, perdreEmission: {}, depots: [], etat: null, etatBloque: {}, n: 0, docs: [], seq: {}, events: [], coupe: {}, latence: {}, journal: [], enCours: {}, ecritures: 0, conflits: 0, historique: [] };
+     S.depots = tous les appels à cp_document_fichiers.
+     PETITS-1 (25/12/2026) : S.fichiers[dev] = '401' (jeton refusé) ou '503' (serveur en panne) ; S.retenirEmission[dev] = promesse : la facture est
+     enregistrée, et la réponse (la vraie, ou la perdue de S.perdreEmission) n'arrive qu'une fois la promesse tenue. */
+  const S = { fichiers: {}, perdreEmission: {}, retenirEmission: {}, depots: [], etat: null, etatBloque: {}, n: 0, docs: [], seq: {}, events: [], coupe: {}, latence: {}, journal: [], enCours: {}, ecritures: 0, conflits: 0, historique: [] };
   const t0 = Date.parse(debutISO || '2027-09-15T06:30:00Z');
   const horodatage = () => new Date(t0 + ++S.n * 1000).toISOString();
   const pub = (d) => ({ id: d.id, request_id: d.request_id, serie: d.serie, annee: d.annee, numero: d.numero, num: d.num, type: d.type, origine: d.origine,
@@ -130,8 +132,12 @@ export function serveurCommun(debutISO, opts = {}) {
       if (sorte === 'rpc' && a === 'cp_document_fichiers') { const f = S.fichiers[dev]; S.depots.push({ dev, id: b && b.p_id, cas: f || 'ok' });
         if (f === 'pendu') { S.enCours[dev]--; await new Promise(() => {}); }
         if (f === 'reseau') return { error: { message: 'TypeError: Failed to fetch' }, status: 0 };
-        if (f === 'refus') return { error: { message: 'fichier refusé (essai)', code: '42501' }, status: 403 }; }
-      if (sorte === 'rpc' && a === 'cp_emettre_document' && S.perdreEmission[dev]) { rpc(dev, a, b || {}); return { error: { message: 'TypeError: Failed to fetch' }, status: 0 }; }
+        if (f === 'refus') return { error: { message: 'fichier refusé (essai)', code: '42501' }, status: 403 };
+        if (f === '401') return { error: { message: 'JWT expired', code: 'PGRST303' }, status: 401 };
+        if (f === '503') return { error: { message: 'Service Unavailable' }, status: 503 }; }
+      if (sorte === 'rpc' && a === 'cp_emettre_document' && (S.perdreEmission[dev] || S.retenirEmission[dev])) { const rep = rpc(dev, a, b || {}), perdue = S.perdreEmission[dev];
+        if (S.retenirEmission[dev]) await S.retenirEmission[dev];
+        return perdue ? { error: { message: 'TypeError: Failed to fetch' }, status: 0 } : rep; }
       return sorte === 'rpc' ? rpc(dev, a, b || {}) : from(a || {});
     } finally { S.enCours[dev]--; }
   };
