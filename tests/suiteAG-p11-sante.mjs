@@ -59,7 +59,9 @@ async function ouvrir(o = {}) {
   await ctx.addInitScript((K) => {
     if (!localStorage.getItem('__ag')) { localStorage.setItem('__ag', '1'); Object.entries(K).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))); }
     /* toute apparition de la carte, même brève, avec l'état de la première lecture */
-    const noter = () => { const c = document.getElementById('nxaCarteExport'), vu = !!(c && c.getClientRects().length), L = JSON.parse(sessionStorage.getItem('__cartes') || '[]'); if ((L[L.length - 1] || false) !== vu) { L.push(vu); sessionStorage.setItem('__cartes', JSON.stringify(L)); } };
+    const noter = () => { const c = document.getElementById('nxaCarteExport'), vu = !!(c && c.getClientRects().length), L = JSON.parse(sessionStorage.getItem('__cartes') || '[]'); if ((L[L.length - 1] || false) !== vu) { L.push(vu); sessionStorage.setItem('__cartes', JSON.stringify(L)); }
+      /* PETITS-1 : la vieille carte « sauvegarde (JSON) », le rappel du téléphone, et carte + rappel en même temps, même brièvement */
+      const o = document.getElementById('nxAvant110'), rb = document.getElementById('bkbanner'), ra = !!(rb && rb.getClientRects().length && /Export complet/.test(rb.textContent)); if (o) sessionStorage.setItem('__avant110', o.getClientRects().length ? 'vue' : (sessionStorage.getItem('__avant110') || 'dans la page')); if (ra) sessionStorage.setItem('__rappel', '1'); if (ra && vu) sessionStorage.setItem('__deux', '1'); };
     new MutationObserver(noter).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
   }, cles);
   const p = A.p = await ctx.newPage();
@@ -169,10 +171,10 @@ essai('AG1 — export incomplet', async (O) => {
 essai('AG3 — iPhone', async (O) => {
   for (const [nom, dernier, ligne] of [['jamais exporté', undefined, /jamais fait/], ['8 jours', exporte(H - 8 * JOUR), /8 jours/]]) {
     const a = await O({ ecran: TEL, dernier }), e = await sansCarte(a); await lire(a, () => go('dash')); const e2 = await carte(a);
-    r(`AG3 — iPhone 390 × 664, ${nom} : pas de carte, la ligne discrète d'avant est inchangée dans la page`, !e.la && !e2.la && !e.vues.length && ligne.test(e.ligne), { e, e2: e2.la }); }
+    r(`AG3 — iPhone 390 × 664, ${nom} : pas de carte ; le rappel est dans la page (AG7 : visible, PETITS-1)`, !e.la && !e2.la && !e.vues.length && ligne.test(e.ligne), { e, e2: e2.la }); }
   const S = serveur(), a = await O({ ecran: TEL, S }); await sansCarte(a);
   const d = await telecharger(a, () => lire(a, () => { nxaExportComplet(); return true; })); await a.p.waitForTimeout(300); const f = await fin(a), i = await cle(a, 'cpnext_dernier_export');
-  r('AG3 — iPhone : export complet comme avant (message court, pas de message qui reste), date notée', d.nom === FICHIER && !f.la && /Export complet téléchargé/.test(f.toast) && i && Date.parse(i.at) >= H, { nom: d.nom, f, i });
+  r('AG3 — iPhone : export complet, message de fin affiché (il reste jusqu\'à « Compris », PETITS-1), date notée', d.nom === FICHIER && f.la && /Export complet téléchargé/.test(f.txt) && i && Date.parse(i.at) >= H, { nom: d.nom, f, i });
   await a.p.clock.runFor(6000); const srv = await attendre(a, async () => S.ligne.data.cpnext_dernier_export || {}, (x) => x.at, 8000);
   r('AG3 — iPhone resté ouvert quelques secondes : la date de l\'export est au serveur', i && srv.at === i.at, { srv, i });
   const b = await O({ S, connue: V1, t: H + HEURE }), eb = await sansCarte(b), ib = await cle(b, 'cpnext_dernier_export');
@@ -217,6 +219,66 @@ essai('AG6', async (O) => {
   await cas('dernière copie quotidienne il y a 49 h, données envoyées il y a 1 h : alerte', 49, 1, true);
   await cas('dernière copie il y a 47 h : pas d\'alerte', 47, 1, false);
   await cas('rien n\'a changé depuis la dernière copie (4 jours sans travailler) : pas de fausse alerte', 96, 95, false); });
+
+/* ---------- AG7 (PETITS-1, 25/12/2026, lot B) : export complet sur l'iPhone ---------- */
+/* l'écran tel qu'il est vu : vieille carte, rappel, carte P11-A, débordement ; hauteur des boutons ; ce qui est caché par le message de fin */
+const ecranB = (A) => lire(A, () => { const vis = (e) => !!e && e.getClientRects().length > 0, q = (e) => { const b = e.getBoundingClientRect(); return { g: Math.round(b.left), d: Math.round(b.right), h: Math.round(b.height), y: Math.round(b.top) }; };
+  const bk = document.getElementById('bkbanner'), btn = bk && [...bk.querySelectorAll('button')].find((x) => /Export complet/.test(x.textContent)), rap = vis(bk) && vis(btn), vieille = document.getElementById('nxAvant110'), carte = document.getElementById('nxaCarteExport');
+  const m = btn && vis(btn) ? (btn.scrollIntoView({ block: 'center' }), q(btn)) : null, dessus = m && document.elementFromPoint((m.g + m.d) / 2, m.y + m.h / 2);
+  return { rappel: rap, txt: rap ? bk.innerText.replace(/\s+/g, ' ').trim() : '', btn: m, touchable: !!dessus && (dessus === btn || btn.contains(dessus)), carte: vis(carte), vieille: vis(vieille), vieilleTxt: vieille ? vieille.innerText.replace(/\s+/g, ' ').trim() : '', debord: document.documentElement.scrollWidth - innerWidth, droite: rap ? q(bk).d <= innerWidth : true,
+    lbl: document.getElementById('cloudLbl').textContent, jamais: { avant110: sessionStorage.getItem('__avant110') || '', rappel: !!sessionStorage.getItem('__rappel'), deux: !!sessionStorage.getItem('__deux') } }; });
+const surB = async (A, v) => { await lire(A, (x) => { go(x); scrollTo(0, 0); }, v); await A.p.waitForTimeout(150); return ecranB(A); };
+const AGES = [['jamais fait', undefined, true], ['il y a 3 jours', exporte(H - 3 * JOUR), false], ['il y a 8 jours', exporte(H - 8 * JOUR), true]];
+for (const [ou, ecran] of [['iPhone 390 × 664', TEL], ['PC 1440 × 900', PC]]) essai('AG7 — ' + ou, async (O) => {
+  for (const [quand, dernier, du] of AGES) {
+    const a = await O({ ecran, dernier }); await sansCarte(a); const L = []; for (const v of ['dash', 'nx_journee', 'dash']) L.push(await surB(a, v)); const e = L[0];
+    if (du) await a.p.screenshot({ path: out(`suiteAG-lotB-${ecran === TEL ? 'iphone' : 'pc'}-${dernier ? '8j' : 'jamais'}.png`) });
+    r(`AG7 — ${ou}, connecté, export ${quand} : la carte « Télécharger la sauvegarde (JSON) » n'est nulle part, pas même une seconde`, L.every((x) => !x.vieille && !x.vieilleTxt) && e.jamais.avant110 === '', { L: L.map((x) => x.vieille), j: L[2].jamais });
+    if (ecran === TEL) r(`AG7 — ${ou}, connecté, export ${quand} : ${du ? 'le rappel est VISIBLE sur le tableau de bord et « Ma journée », bouton d\'au moins 44 px' : 'aucun rappel'} ; jamais la carte de l'ordinateur`,
+      L.every((x) => x.rappel === du && !x.carte && (!du || (x.btn.h >= 44 && x.touchable && (dernier ? /date de 8 jours/ : /jamais fait/).test(x.txt)))) && L[2].jamais.rappel === du, L);
+    else r(`AG7 — ${ou}, connecté, export ${quand} : ${du ? 'la carte P11-A seule' : 'rien'}, jamais le rappel du téléphone`, L.every((x) => !x.rappel && x.carte === du) && !L[2].jamais.rappel && !L[2].jamais.deux, L);
+    r(`AG7 — ${ou}, connecté, export ${quand} : rien ne dépasse à droite`, L.every((x) => x.debord <= 0 && x.droite && (!x.btn || (x.btn.g >= 0 && x.btn.d <= ecran.viewport.width))), L.map((x) => [x.debord, x.btn]));
+    if (du) { const ail = []; for (const v of ['clients', 'params', 'wizard', 'nx_tools']) { const x = await surB(a, v); if (x.rappel || x.carte) ail.push(v); } r(`AG7 — ${ou}, export ${quand} : ni rappel ni carte sur les autres écrans`, !ail.length, ail); } }
+  for (const [quand, dernier] of AGES) {
+    const a = await O({ ecran, dernier, sansSession: true }); await a.p.waitForTimeout(800); await lire(a, () => cpLoginSansConnexion()); await a.p.waitForTimeout(1800); const e = await surB(a, 'dash'), bk = await lire(a, () => document.getElementById('bkbanner').innerText.replace(/\s+/g, ' ').trim());
+    r(`AG7 — ${ou}, PAS connecté, export ${quand} : la carte de sauvegarde reste comme aujourd'hui, sans rappel d'export complet`, e.vieille && /télécharge une sauvegarde complète de tes données/.test(e.vieilleTxt) && /Télécharger la sauvegarde \(JSON\)/.test(e.vieilleTxt) && !e.rappel && !e.carte && /Sauvegarde : jamais faite/.test(bk) && e.debord <= 0, { e, bk }); } });
+/* le geste : toucher le bouton, fichier complet, message jusqu'à « Compris », rien de caché en bas de l'écran */
+const BAS = () => { const vis = (e) => !!e && e.getClientRects().length > 0, m = document.getElementById('nxaFinExport'), R = m && m.getBoundingClientRect(), b = m && m.querySelector('button'), caches = [];
+  for (const s of ['#nxaFab', '.nxd2-bar', '#v-params>.row-actions', '.modal.on .navbtns']) for (const e of document.querySelectorAll(s)) { if (!vis(e) || !R) continue; const q = e.getBoundingClientRect(); if (q.left < R.right && q.right > R.left && q.top < R.bottom && q.bottom > R.top) caches.push(s); }
+  return { la: vis(m), txt: m ? m.innerText.replace(/\s+/g, ' ').trim() : '', dans: !!R && R.left >= 0 && R.right <= innerWidth && R.top >= 0 && R.bottom <= innerHeight, h: b ? Math.round(b.getBoundingClientRect().height) : 0, caches, debord: document.documentElement.scrollWidth - innerWidth }; };
+for (const [ou, ecran] of [['iPhone 390 × 664', TEL], ['iPad au doigt 1024 × 768', IPAD_DOIGT]]) essai('AG7 — export, ' + ou, async (O) => {
+  const S = serveur({ dernier: exporte(H - 8 * JOUR) }), a = await O({ ecran, S, dernier: exporte(H - 8 * JOUR) }); await sansCarte(a); const e0 = await surB(a, 'nx_journee');
+  r(`AG7 — ${ou}, export de 8 jours : le rappel est là`, e0.rappel && e0.btn.h >= 44 && !e0.carte && e0.debord <= 0, e0);
+  const d = await telecharger(a, async () => { try { await a.p.locator('#bkbanner button').first().tap({ timeout: 3000 }); return true; } catch (x) { return String(x.message).split('\n')[0]; } }), o = d.o || {};
+  r(`AG7 — ${ou}, bouton du rappel touché : c'est l'export COMPLET (registre des factures et signatures dans le fichier)`, d.geste === true && d.nom === FICHIER && o.format === 'climpilot-export-complet-1' && o.complet === true && ((o.serveur || {}).climpilot_documents || []).length === 2 && ((o.serveur || {}).climpilot_signatures || []).length === 1, { g: d.geste, nom: d.nom, complet: o.complet });
+  await attendre(a, fin, (x) => x.la, 5000); await a.p.clock.runFor(60000); const f = await lire(a, BAS), e1 = await ecranB(a); await a.p.screenshot({ path: out(`suiteAG-lotB-fin-${ecran === TEL ? 'iphone' : 'ipad'}.png`) });
+  r(`AG7 — ${ou} : une minute après, le message de fin est toujours là, en entier à l'écran, « Compris » d'au moins 44 px ; le rappel est parti`, f.la && f.dans && f.h >= 44 && f.debord <= 0 && f.txt.includes('Range le fichier ' + FICHIER) && !e1.rappel, { f, e1 });
+  const bas = [['nx_journee', f.caches]]; for (const v of ['dash', 'params', 'fluides']) { await lire(a, (x) => go(x), v); await a.p.waitForTimeout(150); bas.push([v, (await lire(a, BAS)).caches]); } await lire(a, () => { newDevis(); go('wizard'); }); await a.p.waitForTimeout(700); const w = await lire(a, BAS); bas.push(['devis', w.caches]); await a.p.screenshot({ path: out(`suiteAG-lotB-fin-devis-${ecran === TEL ? 'iphone' : 'ipad'}.png`) });
+  r(`AG7 — ${ou} : le message ne couvre ni les barres du bas ni le bouton « Assistant », sur aucun écran essayé`, w.la && bas.every((x) => !x[1].length), bas);
+  await lire(a, () => { if (window.nxStoreReload) nxStoreReload(); else location.reload(); }); await a.p.waitForTimeout(1500); await a.p.waitForFunction(() => window.nxStore && nxStore.ready, null, { timeout: 15000 }); const g = await attendre(a, fin, (x) => x.la, 5000), c = await cliquer(a, '#nxaFinExport button'), z = await fin(a);
+  r(`AG7 — ${ou} : appli rechargée, le message est encore là ; « Compris » le ferme`, g.la && c === true && !z.la, { g, c, z }); });
+essai('AG7 — incomplet', async (O) => {
+  const S = serveur({ dernier: exporte(H - 9 * JOUR) }); S.refus = ['climpilot_documents']; const a = await O({ ecran: TEL, S, dernier: exporte(H - 9 * JOUR) }); await sansCarte(a); await surB(a, 'dash'); await telecharger(a, () => cliquer(a, '#bkbanner button')); await attendre(a, fin, (x) => x.la, 5000); await a.p.clock.runFor(60000); const f = await lire(a, BAS), e = await ecranB(a);
+  r('AG7 — iPhone, export INCOMPLET : le message le dit et reste ; le rappel « 9 jours » reste aussi', f.la && f.dans && /INCOMPLET/.test(f.txt) && e.rappel && /9 jours/.test(e.txt), { f, e }); });
+essai('AG7 — export fait ailleurs', async (O) => {
+  const S = serveur({ dernier: exporte(H - HEURE) }); S.latence = 900; const a = await O({ ecran: TEL, S, connue: iso(H - 9 * JOUR) }); await attendre(a, async (x) => ({ i: await cle(x, 'cpnext_dernier_export') }), (x) => x.i, 9000); await sansCarte(a); const e = await surB(a, 'dash');
+  r('AG7 — iPhone, export fait hier sur le PC : la date arrive, le rappel ne s\'affiche pas, pas même une seconde', !e.rappel && !e.jamais.rappel, e); });
+essai('AG7 — session lente ou sans réseau', async (O) => {
+  /* jeton expiré : la session n'est connue qu'après la réponse du serveur (2,5 s) ; puis sans réseau du tout (session gardée, « connexion au retour du réseau ») */
+  const S = serveur(); S.latence = 2500; const a = await O({ ecran: TEL, S, expire: true }); await lire(a, () => go('dash')); await a.p.waitForTimeout(1200); const e0 = { ...(await ecranB(a)), etat: await lire(a, () => _cpCloud) }; S.latence = 0; await attendre(a, carte, (x) => /✓/.test(x.lbl), 12000); await a.p.waitForTimeout(1500); const e1 = await surB(a, 'dash');
+  r('AG7 — iPhone, session longue à lire à l\'ouverture : la carte de sauvegarde n\'apparaît pas en attendant', e0.etat === 'demarrage' && !e0.vieille && e1.jamais.avant110 === '' && e1.rappel, { e0, e1 });
+  const Z = serveur(); Z.mode = 'coupe'; const b = await O({ ecran: TEL, S: Z, expire: true }); const c = await attendre(b, async (x) => ({ etat: await lire(x, () => _cpCloud) }), (x) => x.etat === 'attente', 40000), e2 = await surB(b, 'dash');
+  r('AG7 — iPhone sans réseau, session gardée : ni carte de sauvegarde, ni rappel (l\'export serait incomplet)', c.etat === 'attente' && !e2.vieille && e2.jamais.avant110 === '' && !e2.rappel, { c, e2 }); });
+essai('AG7 — connexion fermée', async (O) => {
+  const a = await O({ ecran: TEL }); await sansCarte(a); const e0 = await surB(a, 'dash'); await lire(a, () => cpAuthEvenement('SIGNED_OUT', null)); const e1 = await surB(a, 'dash');
+  r('AG7 — iPhone, connexion fermée pendant l\'usage : le rappel part (l\'export serait incomplet), la carte de sauvegarde revient', e0.rappel && !e0.vieille && !e1.rappel && e1.vieille, { e0, e1 }); });
+/* d) « ⤓ Sauvegarde » du menu Outils : même fichier qu'avant, mais il dit ce qu'il n'a pas */
+const PAS = /données de l'appareil seulement : pas les signatures ni le registre des factures/i;
+for (const [ou, ecran] of [['iPhone', TEL], ['PC', PC]]) essai('AG7 — Outils, ' + ou, async (O) => {
+  const a = await O({ ecran, dernier: exporte(H - 3 * JOUR) }); await sansCarte(a); await cliquer(a, '.nx-menu-tools summary'); const B = '.nx-tools-panel button[onclick="exportJSON()"]', t = await lire(a, (s) => { const b = document.querySelector(s); return b ? { titre: b.title, vu: b.getClientRects().length > 0 } : {}; }, B);
+  const d = await telecharger(a, () => cliquer(a, B)), f = await fin(a), msg = await lire(a, () => [...document.querySelectorAll('.next-toast,.toast')].map((x) => x.textContent).join(' | ')), i = await cle(a, 'cpnext_dernier_export');
+  r(`AG7 — ${ou}, Outils › « ⤓ Sauvegarde » : infobulle et message disent « données de l'appareil seulement… »`, t.vu && PAS.test(t.titre || '') && PAS.test(msg) && !/Sauvegarde complète/.test(msg), { t, msg });
+  r(`AG7 — ${ou}, Outils › « ⤓ Sauvegarde » : même fichier qu'avant, et il ne compte pas comme un export complet`, d.geste === true && d.nom === 'ClimPilot_sauvegarde_' + REF.jour + '.json' && (d.o || {}).format === 'climpilot-complet-1' && !f.la && Date.parse((i || {}).at) === H - 3 * JOUR, { g: d.geste, nom: d.nom, format: (d.o || {}).format, i }); });
 
 /* 4 essais à la fois : chacun a son navigateur isolé (contexte), son serveur et son horloge */
 await getBrowser();

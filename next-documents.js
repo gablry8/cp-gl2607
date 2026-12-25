@@ -13,7 +13,8 @@
      pièces exige que Gabriel ait choisi S ou M dans Paramètres (elle est figée à l'émission).
    - Intervention à 0 € : refusée (C16). RGPD : paragraphe « Données personnelles » sur le devis.
    - Sauvegarde : au premier lancement de la 1.10, instantané local + invitation à télécharger une
-     sauvegarde complète (JSON), affichée tant qu'aucune sauvegarde n'a été téléchargée depuis.
+     sauvegarde complète (JSON), affichée tant qu'aucune sauvegarde n'a été téléchargée depuis,
+     sur un appareil PAS connecté au cloud seulement (PETITS-1, 25/12/2026).
    Sources : https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000045697814 (R526-27)
              https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047362294 (L132-1 Code de l'artisanat)
              https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000032224762 (L616-1)
@@ -127,9 +128,15 @@
     return o;
   }
   function derniereSauvegarde(){ try{ return load(LS.lastbk,null); }catch(e){ return null; } }
+  /* PETITS-1 (25/12/2026) : ce fichier n'a ni les signatures ni le registre des factures. Connecté au cloud, cette carte était prise pour l'export complet (carte et
+     rappel de next-assistant.js) : elle n'y est plus, ni sans réseau avec une session gardée. 'demarrage' : session pas encore lue, on attend sans rien montrer. */
+  function etatCloud(){ if(typeof SESS!=='undefined'&&SESS) return 'connecte'; return typeof sb!=='undefined'&&sb?window._cpCloud:'local'; }
+  var RELUE=0;
   function carteSauvegarde(){
     var o=etatSauvegarde(); if(!o) return; var last=derniereSauvegarde(), host=document.getElementById('v-dash');
     var old=document.getElementById('nxAvant110'); if(old) old.remove();
+    var co=etatCloud(); if(co==='demarrage'&&RELUE<60){ RELUE++; setTimeout(carteSauvegarde,500); }
+    if(co==='connecte'||co==='attente'||co==='demarrage') return;
     if(!host||(last&&last>=o.at)) return;
     var b=document.createElement('div'); b.id='nxAvant110'; b.className='warnbox'; b.style.margin='0 0 12px';
     b.innerHTML='<div style="min-width:0;flex:1">💾 <b>ClimPilot 1.10 : télécharge une sauvegarde complète de tes données</b> (fichier à garder hors de l\'appli).'+

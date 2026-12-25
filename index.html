@@ -192,7 +192,7 @@ tbody tr:hover{background:#f7f9fd}
       <div><h1 id="ttl">Tableau de bord</h1><div class="sub" id="sub">Prépare tes devis, vérifie la marge, suis ta clientèle.</div></div>
       <div class="row-actions">
         <button class="btn-ghost btn-sm" onclick="exportCSV()">📊 Export Excel (CSV)</button>
-        <button class="btn-ghost btn-sm" onclick="exportJSON()">⤓ Sauvegarde</button>
+        <button class="btn-ghost btn-sm" onclick="exportJSON()" title="Données de l'appareil seulement : pas les signatures ni le registre des factures">⤓ Sauvegarde</button>
         <button class="btn-ghost btn-sm" onclick="document.getElementById('imp').click()">⤒ Importer</button>
         <input id="imp" type="file" accept="application/json" style="display:none" onchange="importJSON(this)">
         <button class="btn-pri btn-sm" onclick="go('wizard');newDevis()">+ Nouveau devis</button>
@@ -2870,7 +2870,8 @@ function exportJSON(){
   const blob=new Blob([JSON.stringify(o)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ClimPilot_sauvegarde_'+todayISO()+'.json';a.click();
   save(LS.lastbk,Date.now());checkBackup();
-  toast('Sauvegarde complète téléchargée : '+DEVIS.length+' devis, '+CLIENTS.length+' clients, '+CTR.length+' contrats, '+FLU.length+' fiches fluides');}
+  /* PETITS-1 (25/12/2026) : prise deux fois pour l'export complet → le message dit ce que le fichier n'a pas */
+  toast('Sauvegarde téléchargée — données de l\'appareil seulement : pas les signatures ni le registre des factures. '+DEVIS.length+' devis, '+CLIENTS.length+' clients, '+CTR.length+' contrats, '+FLU.length+' fiches fluides');}
 function importJSON(input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let o;
   try{o=cpSainDeep(JSON.parse(r.result));}catch(e){alert('Fichier illisible : ce n\'est pas une sauvegarde ClimPilot.');input.value='';return;} /* S : caractères de contrôle retirés de toute la sauvegarde */
   /* « Export complet » (19/10/2026) : la partie « etat » est la sauvegarde de l'appareil ; les tables du serveur restent dans le fichier */

@@ -167,13 +167,16 @@ const IDS=['aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-00000
     const pth2=out('export-incomplet.json'); await dl2.saveAs(pth2); const o2=JSON.parse(fs.readFileSync(pth2,'utf8'));
     const i2=await p.evaluate(()=>{ __srv.fail.climpilot_signatures=false; return JSON.parse(localStorage.getItem('cpnext_dernier_export')||'null'); });
     rec('Export complet','Table en erreur : fichier marqué incomplet, pas compté comme export complet',(o2.erreurs||[]).length===1&&o2.complet===false&&i2&&i2.at===avant&&i2.incomplet&&i2.incomplet.erreurs===1,j({err:o2.erreurs,i2}));
-    /* rappel discret : plus de 7 jours sans export complet */
+    /* rappel : plus de 7 jours sans export complet. PETITS-1 (25/12/2026) : ce contrôle lisait un texte présent dans la page mais jamais affiché (display:none) ; il exige
+       maintenant qu'il soit VU, sur une largeur de téléphone (sur ordinateur, c'est la carte : suite AG), serveur lu (repère posé à la main : pas de vraie lecture ici) */
+    await p.setViewportSize({width:390,height:664});
     const rp=await p.evaluate(()=>{ const set=ms=>localStorage.setItem('cpnext_dernier_export',JSON.stringify({at:new Date(ms).toISOString(),octets:1}));
-      set(Date.now()-8*86400000); checkBackup(); const a=(document.getElementById('bkbanner')||{}).innerText||'';
-      set(Date.now()-86400000); checkBackup(); const b=(document.getElementById('bkbanner')||{}).innerText||'';
-      localStorage.removeItem('cpnext_dernier_export'); checkBackup(); const c=(document.getElementById('bkbanner')||{}).innerText||'';
+      _cpPanne.lu=true; _cpPanne.echec=false; _cpPanne.essai=0; go('dash'); const lu=()=>{ const e=document.getElementById('bkbanner'); return e&&e.getClientRects().length?e.innerText:''; };
+      set(Date.now()-8*86400000); checkBackup(); const a=lu();
+      set(Date.now()-86400000); checkBackup(); const b=lu();
+      localStorage.removeItem('cpnext_dernier_export'); checkBackup(); const c=lu();
       return {a,b,c}; });
-    rec('Export complet','Rappel discret au-delà de 7 jours, rien en dessous, « jamais » sans export',/Export complet/.test(rp.a)&&/8 jours/.test(rp.a)&&rp.b.trim()===''&&/jamais/i.test(rp.c),j(rp));
+    rec('Export complet','Rappel visible au-delà de 7 jours, rien en dessous, « jamais » sans export',/Export complet/.test(rp.a)&&/8 jours/.test(rp.a)&&rp.b.trim()===''&&/jamais/i.test(rp.c),j(rp));
   }
   rec('Export complet','Aucune erreur JavaScript',errs.length===0,errs.join(' | '));
   await ctx.close();
