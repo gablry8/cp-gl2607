@@ -3,7 +3,7 @@
 //  la fusion (cpMergeArr) croyait tous les éléments modifiés ici, et « l'appareil actuel gagne ». Une seule règle maintenant (cpMemeFiche), partagée avec le compte « pas encore envoyé ».
 //  AM1 (Node) : cpMerge, fonctions EXTRAITES d'index.html au moment du test ; ce qui est ignoré, ce qui ne l'est pas, et le compte d'accord avec la fusion.
 //  AM2 à AM6 (banc deux appareils) : l'histoire de la relecture, avec et sans l'écran « Clients », dans les deux sens ; client supprimé ; devis neuf ; même client des deux côtés ; anciens _ca / _n.
-//  AM7 : tous les écrans ouverts, chaque liste comparée à la base.
+//  AM7 : tous les écrans ouverts, chaque liste comparée à la base. AM8 (lot 2) : le compte.
 // Banc : tests/banc-appareils.mjs. Horloge : REF.horloge (tests/lib.mjs). Données fictives. Aucun réseau.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { rec, RES, REF, SEED } from './lib.mjs';
@@ -171,6 +171,13 @@ for (const tel of [true, false]) essai(7, 'AM7 — ' + (tel ? 'iPhone' : 'PC'), 
     for (const c of CLIENTS.slice()) { await ouvrir('fiche complète', () => openClient360(c.id)); await ouvrir('fiche client', () => editClient(c.id)); } for (const d of DEVIS.slice()) await ouvrir('devis ' + (d.v === 2 ? d.lots[0].module : 'ancien formulaire'), () => openDevis(d.id));
     for (const d of DEP.slice()) await ouvrir('intervention', () => openDep(d.id)); await ouvrir('location', () => openLoc('loc1')); await ouvrir('contrat', () => openCtr('ctr1')); await ouvrir('machine', () => openEquip('eq1')); await ouvrir('fiche fluide', () => openFlu('flu1')); return { n: L.length, ko }; }, K);
   const autres = Object.keys(m.ko).filter((k) => !CONNUS.includes(k)); console.log('INFO  AM7 — écrits seuls, connus : ' + Object.keys(m.ko).filter((k) => CONNUS.includes(k)).map((k) => k + ' (' + m.ko[k] + ')').join(', ')); r(`AM7 — ${tel ? 'iPhone' : 'PC'}, tous les écrans et toutes les fiches ouverts : aucun champ écrit seul par l'appli ne passe pour une modification (sauf ceux écrits dans le compte rendu)`, m.n >= 30 && autres.length === 0, { n: m.n, autres: autres.map((k) => k + ' (' + m.ko[k] + ')'), connus: Object.keys(m.ko).filter((k) => CONNUS.includes(k)) }); });
+
+/* ---------- AM8 (lot 2) : la barre du haut ---------- */
+const lireDeux = () => { const b = document.getElementById('cpPanne'), T = document.getElementById('nxTasks'), l = [...document.querySelectorAll('#nxTasks .next-task')].find((x) => x.querySelector('[onclick*="auto-sync"]')); return { rang: !!l, barre: b ? b.innerText.replace(/\s+/g, ' ').replace(' ›', '').trim() : '', type: b ? b.className : '', ligne: l ? l.querySelector('b').textContent : '', vieille: /Données non synchronisées/.test(T ? T.innerText : ''), sale: !!localStorage.getItem('cp2_dirty'), badge: +(document.getElementById('nxTaskBadge') || {}).textContent, lignes: document.querySelectorAll('#nxTasks .next-task').length, faites: document.querySelectorAll('#nxTasks input:checked').length }; };
+const attendre = async (A, f, ms = 9000) => { const fin = Date.now() + ms; let e; do { e = await lire(A.S, A, lireDeux); if (f(e)) return e; await A.p.waitForTimeout(100); } while (Date.now() < fin); return e; };
+essai(8, 'AM8 — compte', async (O) => {
+  const S = serveurCommun(REF.horloge), A = await O(S, 'tel', { tel: true }); await couper(S, A); await ecran(A, 'clients'); await modifClient(A, 'cA', 'notes', 'un seul geste'); const e = await attendre(A, (x) => x.barre);
+  r('AM8 (lot 2) — écran « Clients » ouvert, UN client modifié sans réseau : « 1 modification »', e.barre === 'Hors ligne : 1 modification pas encore envoyée', e); });
 
 const file = async () => { while (taches.length) await taches.shift()(); }; await Promise.all([file(), file(), file()]);
 await fermerNavigateur();
