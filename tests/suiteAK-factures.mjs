@@ -16,6 +16,7 @@ import { out } from './env.mjs';
 const G = 'Factures sûres (AF1-B1a)', j = (o) => JSON.stringify(o), AN = REF.an;
 const r = (nom, ok, detail) => rec(G, nom, !!ok, typeof detail === 'string' ? detail : j(detail));
 const PARTIES = (process.env.CP_AK_PARTIES || '').split(',').filter(Boolean); // débogage : CP_AK_PARTIES=1,2
+const RALENTI = +process.env.CP_AK_RALENTI || 1; // processeur ralenti n fois (Chromium)
 const partie = (n) => !PARTIES.length || PARTIES.includes(String(n));
 const V1 = new Date(Date.parse(REF.horloge) - 3600000).toISOString();
 const MSG_DEMARRE = 'ClimPilot finit de démarrer : aucune facture n\'a été émise. Réessaie dans quelques secondes. Si ce message revient, ferme complètement l\'appli et rouvre-la.';
@@ -45,7 +46,8 @@ async function ouvrir(nom, o = {}) {
   const S = o.S || serveurCommun(REF.horloge); if (!S.etat) S.etat = { data: jsonb(donnees), updated_at: V1 };
   const local = Object.assign({}, donnees, o.jamaisConnecte ? {} : { cp2_sync: { lastRemote: V1 }, cp2_sync_base: donnees }, o.appareil || {});
   const G2 = { porte: null, absente: o.absente || null };
-  const avant = async (p) => {
+  const avant = async (p, ctx) => {
+    if (RALENTI > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: RALENTI });
     await p.route(/\/next-[a-z0-9-]+\.js/, async (x) => { const u = x.request().url(); if (G2.absente && G2.absente.test(u)) return x.fulfill({ status: 404, body: 'absent' }); if (G2.porte && G2.porte.re.test(u)) await G2.porte.attente; await x.continue().catch(() => null); });
     await p.addInitScript((L) => { if (!localStorage.getItem('__ak')) { localStorage.setItem('__ak', '1'); Object.entries(L).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))); }
       window.__imp = 0; window.print = function () { window.__imp++; }; }, local);
@@ -134,7 +136,8 @@ for (const [quoi, re] of [['next-emission.js pas encore chargée', /next-emissio
 });
 /* e) next-emission.js introuvable (404) : l'appli démarre, facturer reste refusé avec le message */
 essai(1, 'AK1e', async (O) => {
-  const A = await O('pc', { absente: /next-emission\.js/, attente: 2500 }); const a = await etat(A); const pret = await A.p.evaluate(() => nxStore.ready); A.dialogues.length = 0;
+  /* AF1-B1b, lot 4 : 2,5 s fixes ne suffisaient pas sur une machine lente (WebKit, PETITS-1 § 6) ; on attend que l'appli soit prête */
+  const A = await O('pc', { absente: /next-emission\.js/, attente: 1 }); await A.p.waitForFunction(() => document.readyState === 'complete' && window.nxStore && nxStore.ready && window.nxRenderDocs && document.querySelector('.view.active'), null, { timeout: 30000 }); await calme(A.S, A); const a = await etat(A); const pret = await A.p.evaluate(() => nxStore.ready); A.dialogues.length = 0;
   await menu(A, 'contrats'); const e = await clic(A, '[onclick*="facturerContrat(\'ctr-ak\')"]'); await A.p.waitForTimeout(500); const b = await etat(A);
   r('AK1e — next-emission.js en 404 : l\'appli démarre, facturer est refusé avec le message, rien n\'est numéroté', pret && !e && rien(a, b).length === 0 && j(messages(A)) === j([MSG_DEMARRE]), { pret, e, change: rien(a, b), m: messages(A) });
 });
