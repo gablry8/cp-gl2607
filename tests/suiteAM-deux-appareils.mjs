@@ -3,7 +3,7 @@
 //  la fusion (cpMergeArr) croyait tous les éléments modifiés ici, et « l'appareil actuel gagne ». Une seule règle maintenant (cpMemeFiche), partagée avec le compte « pas encore envoyé ».
 //  AM1 (Node) : cpMerge, fonctions EXTRAITES d'index.html au moment du test ; ce qui est ignoré, ce qui ne l'est pas, et le compte d'accord avec la fusion.
 //  AM2 à AM6 (banc deux appareils) : l'histoire de la relecture, avec et sans l'écran « Clients », dans les deux sens ; client supprimé ; devis neuf ; même client des deux côtés ; anciens _ca / _n.
-//  AM7 : tous les écrans ouverts, chaque liste comparée à la base. AM8 (lot 2) : le compte.
+//  AM7 : tous les écrans ouverts, chaque liste comparée à la base. AM8 (lot 2) : le compte. AM9 (lot 3) : la ligne de « À faire » suit la barre du haut.
 // Banc : tests/banc-appareils.mjs. Horloge : REF.horloge (tests/lib.mjs). Données fictives. Aucun réseau.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { rec, RES, REF, SEED } from './lib.mjs';
@@ -172,12 +172,30 @@ for (const tel of [true, false]) essai(7, 'AM7 — ' + (tel ? 'iPhone' : 'PC'), 
     for (const d of DEP.slice()) await ouvrir('intervention', () => openDep(d.id)); await ouvrir('location', () => openLoc('loc1')); await ouvrir('contrat', () => openCtr('ctr1')); await ouvrir('machine', () => openEquip('eq1')); await ouvrir('fiche fluide', () => openFlu('flu1')); return { n: L.length, ko }; }, K);
   const autres = Object.keys(m.ko).filter((k) => !CONNUS.includes(k)); console.log('INFO  AM7 — écrits seuls, connus : ' + Object.keys(m.ko).filter((k) => CONNUS.includes(k)).map((k) => k + ' (' + m.ko[k] + ')').join(', ')); r(`AM7 — ${tel ? 'iPhone' : 'PC'}, tous les écrans et toutes les fiches ouverts : aucun champ écrit seul par l'appli ne passe pour une modification (sauf ceux écrits dans le compte rendu)`, m.n >= 30 && autres.length === 0, { n: m.n, autres: autres.map((k) => k + ' (' + m.ko[k] + ')'), connus: Object.keys(m.ko).filter((k) => CONNUS.includes(k)) }); });
 
-/* ---------- AM8 (lot 2) : la barre du haut ---------- */
+/* ---------- AM8 (lot 2) et AM9 (lot 3) : la barre du haut et « À faire » ---------- */
 const lireDeux = () => { const b = document.getElementById('cpPanne'), T = document.getElementById('nxTasks'), l = [...document.querySelectorAll('#nxTasks .next-task')].find((x) => x.querySelector('[onclick*="auto-sync"]')); return { rang: !!l, barre: b ? b.innerText.replace(/\s+/g, ' ').replace(' ›', '').trim() : '', type: b ? b.className : '', ligne: l ? l.querySelector('b').textContent : '', vieille: /Données non synchronisées/.test(T ? T.innerText : ''), sale: !!localStorage.getItem('cp2_dirty'), badge: +(document.getElementById('nxTaskBadge') || {}).textContent, lignes: document.querySelectorAll('#nxTasks .next-task').length, faites: document.querySelectorAll('#nxTasks input:checked').length }; };
 const attendre = async (A, f, ms = 9000) => { const fin = Date.now() + ms; let e; do { e = await lire(A.S, A, lireDeux); if (f(e)) return e; await A.p.waitForTimeout(100); } while (Date.now() < fin); return e; };
 essai(8, 'AM8 — compte', async (O) => {
   const S = serveurCommun(REF.horloge), A = await O(S, 'tel', { tel: true }); await couper(S, A); await ecran(A, 'clients'); await modifClient(A, 'cA', 'notes', 'un seul geste'); const e = await attendre(A, (x) => x.barre);
   r('AM8 (lot 2) — écran « Clients » ouvert, UN client modifié sans réseau : « 1 modification »', e.barre === 'Hors ligne : 1 modification pas encore envoyée', e); });
+essai(9, 'AM9 — À faire', async (O) => {
+  const S = serveurCommun(REF.horloge), A = await O(S, 'tel', { tel: true }); await ecran(A, 'nx_tasks'); await couper(S, A);
+  /* l'appli a écrit seule : quelque chose à envoyer, mais rien de Gab */
+  await lire(S, A, () => { save(LS.clients, CLIENTS); save(LS.devis, DEVIS); }); await A.p.waitForTimeout(2600); await ecran(A, 'nx_tasks'); const e0 = await lire(S, A, lireDeux);
+  r('AM9 — l\'appli a écrit seule, sans réseau : ni barre, ni ligne dans « À faire »', e0.sale && !e0.barre && !e0.rang && !e0.ligne && !e0.vieille, e0);
+  await modifClient(A, 'cA', 'notes', 'un geste'); const e1 = await attendre(A, (x) => x.barre && x.ligne);
+  r('AM9 — un geste : la ligne apparaît d\'elle-même, écran « À faire » déjà ouvert, avec le texte et le nombre de la barre ; le compteur suit', e1.type === 'attente' && e1.barre === 'Hors ligne : 1 modification pas encore envoyée' && e1.ligne === e1.barre && !e1.vieille && e1.badge === e1.lignes - e1.faites, e1);
+  await modifClient(A, 'cB', 'notes', 'un autre'); const e2 = await attendre(A, (x) => /: 2 /.test(x.barre) && /: 2 /.test(x.ligne)); r('AM9 — deux gestes : « 2 » des deux côtés', /: 2 modifications/.test(e2.barre) && e2.ligne === e2.barre, e2);
+  const c = await lire(S, A, async () => { let n = 0; const f = window.cpNbAttente; window.cpNbAttente = function () { n++; return f.apply(this, arguments); }; await new Promise((z) => setTimeout(z, 2200)); _cpNonEnv.ecr = -1; n = 0; for (let i = 0; i < 20; i++) { updateBadges(); nxAFaireMaj(); } const r = n; window.cpNbAttente = f; return r; });
+  r('AM9 — vingt rafraîchissements du compteur « À faire » : aucun calcul de plus', c === 0, { c });
+  await A.p.locator('#nxTasks .next-task', { hasText: 'pas encore envoyée' }).locator('button').click({ timeout: 3000 }).catch((x) => console.log('INFO  ' + x.message.split('\n')[0])); const f = await lire(S, A, () => { const m = document.getElementById('mPanne'); const o = m && m.classList.contains('on') ? { t: document.getElementById('cpPanneTitre').textContent, d: [...document.querySelectorAll('#cpPanneDetail li')].map((x) => x.textContent) } : null; if (o) closeModal('mPanne'); return o; });
+  r('AM9 — la toucher ouvre la même fenêtre que la barre', !!f && f.t === 'Pas encore envoyé' && j(f.d) === j(['2 clients']), f);
+  await lire(S, A, (h) => { const s = JSON.parse(localStorage.getItem('cpnext_sante')); s.nonEnvoyeDepuis = Date.now() - h; localStorage.setItem('cpnext_sante', JSON.stringify(s)); }, 25 * HEURE); await A.p.clock.fastForward(35000); const e3 = await attendre(A, (x) => x.type === 'rouge' && /^Non envoyé/.test(x.ligne));
+  r('AM9 — barre rouge (plus de 24 h) : la ligne dit la même chose', e3.type === 'rouge' && /^Non envoyé depuis 1 jour/.test(e3.barre) && e3.ligne === e3.barre, e3);
+  await retablir(S, A); await envoyer(S, A); await ecran(A, 'nx_tasks'); const e4 = await attendre(A, (x) => !x.barre && !x.ligne); r('AM9 — tout est parti : ni barre, ni ligne', !e4.barre && !e4.rang && !e4.ligne && !e4.vieille && !e4.sale, e4); });
+essai(9, 'AM9 bis — part toute seule', async (O) => {
+  const S = serveurCommun(REF.horloge), A = await O(S, 'pc'); await couper(S, A); await ecran(A, 'nx_tasks'); await modifClient(A, 'cA', 'notes', 'un geste'); const e1 = await attendre(A, (x) => x.ligne); await retablir(S, A); const e2 = await attendre(A, (x) => !x.barre && !x.ligne && !x.sale);
+  r('AM9 bis — « À faire » ouvert, réseau revenu : la ligne part toute seule', !!e1.ligne && !e2.rang && !e2.ligne && !e2.barre && e2.badge === e2.lignes - e2.faites, { e1, e2 }); });
 
 const file = async () => { while (taches.length) await taches.shift()(); }; await Promise.all([file(), file(), file()]);
 await fermerNavigateur();
