@@ -76,6 +76,7 @@ if (nb && partie(2)) {
     ['article supprimé', { cp2_prix_custom: [{ id: 'x1', nom: 'V', cat: 'E' }] }, { cp2_prix_custom: [] }, 1],
     ['devis accepté à la main', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'accepte', acceptedAt: H, figEnv: { bill: 1 } })] }, 1],
     ['devis signé sur l\'écran de l\'appareil (sans lien en ligne)', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'accepte', signature: { at: REF.horloge, nom: 'M.' } })] }, 1],
+    ['signature changée seule, sans lien en ligne (PETITS-2, lot 4)', { cp2_devis: [D('a', { statut: 'accepte', signature: { at: REF.horloge, nom: 'M.' } })] }, { cp2_devis: [D('a', { statut: 'accepte', signature: { at: REF.horloge, nom: 'Mme' } })] }, 1],
     ['devis signé en ligne PUIS planifié', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'accepte', signature: SIG, datePlanif: REF.jour })] }, 1],
     ['devis refusé à la main', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'refuse' })] }, 1],
     ['facture du registre encaissée', { cp2_devis: [D('a', { facSolde: F() })], cp2_docs: DOC }, { cp2_devis: [D('a', { facSolde: F({ payeLe: REF.jour, mode: 'CB' }) })], cp2_docs: DOC }, 1],
