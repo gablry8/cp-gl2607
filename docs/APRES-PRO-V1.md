@@ -36,13 +36,14 @@
 | 7 | Fluides du froid commercial (R404A, R452A, R449A…) dans le catalogue pièces et l'équipement posé | T13 |
 | 8 | Livre des recettes par mois / trimestre ; pack comptable dans « Gestion » avec les PDF des factures | T15 |
 | 9 | État « facturé / soldé » dans la liste des devis | T16 |
-| 10 | Indicateur « hors ligne / à synchroniser » visible sur téléphone | T17 |
 | 11 | Suivi des relances de factures (dates, nombre, escalade) | T7 |
 | 12 | Contrôle de cohérence volume de chambre / groupe choisi | K8 |
 | 13 | Bons de commande par fournisseur, numéro unique par bon | K10 |
 | 14 | Rappel « fiche d'intervention » à la mise en service (obligation à vérifier d'abord) | J1 |
 | 15 | Signature tactile sur place sans réseau | J1 |
 | 16 | Date de début des travaux reprise sur le devis quand elle est connue | C9 |
+
+> **Retirée le 25/12/2026** : n° 10, indicateur « hors ligne / à synchroniser » (T17). Gab l'a mise dans l'exception au gel (mission AF1-B1b, question Q7) ; elle est faite sur la branche `correctif/af1b1b-attente`.
 
 ### Ajouts du 03/11/2026 (mission AF1, hors de sa liste — rien n'est codé)
 
