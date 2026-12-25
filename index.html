@@ -4108,16 +4108,17 @@ const WEB_MATOS=WM.map(r=>({"Nom":r[0],"Catégorie":r[1],"Unité":r[2],"Achat HT
 function cloudLbl(t,cls){const e=document.getElementById('cloudLbl');if(e){e.textContent=t;e.style.color=cls==='ok'?'#7de3a0':cls==='err'?'#ff9d9d':'#8fa3c8';}}
 var _cpEcritures=0; /* compteur d'enregistrements (voir « saisie en cours ») ; var : markDirty peut servir avant cette ligne */
 function markDirty(){if(window.__cpGel)return;_cpEcritures=(_cpEcritures||0)+1;try{localStorage.setItem('cp2_dirty','1');}catch(e){}
-  cpSanteMaj();if(!SESS)return;clearTimeout(_pushT);_pushT=setTimeout(cpEnvoiSiBesoin,4000);cloudLbl('☁ à synchroniser…');}
+  cpSanteMaj();cpAttentePlusTard();if(!SESS)return;clearTimeout(_pushT);_pushT=setTimeout(cpEnvoiSiBesoin,4000);cloudLbl('☁ à synchroniser…');}
 /* ============ CORRECTIF-PANNE (22/12/2026) — une panne de la synchro se voit sur tous les écrans ============
    Constat : la base réelle était en pause et rien ne le disait (l'état de la synchro n'est écrit que dans le pied du menu, caché sur téléphone).
    Un seul bandeau, dans la barre du haut : ROUGE (modifications non envoyées depuis plus de 24 h), sinon le bandeau « connexion fermée » de COMPTE,
+   sinon PDF d'une facture pas au serveur, sinon « PAS ENCORE ENVOYÉ » (gris, AF1-B1b : cpAttenteEtat),
    sinon ORANGE (aucun échange réussi depuis plus de 24 h). Dates gardées sur l'appareil, cpnext_sante {derniereSynchroOk, nonEnvoyeDepuis, et depuis
    PETITS-1 dernierEnvoiChange = dernier envoi réussi dont le CONTENU différait de la dernière version connue du serveur (bloc « Sauvegardes »)} :
    ni synchronisées, ni dans la sauvegarde (NX_BK_SKIP) ; rien n'est noté sur un appareil jamais connecté au cloud.
    Pas de fausse alerte : rien ne s'affiche tant qu'un essai de CETTE ouverture n'a pas échoué, ou n'est pas resté 30 s sans réponse. « Ouverture » =
    lancement, ou retour après plus de 2 minutes sans être à l'écran (appli en arrière-plan, ordinateur en veille) : les échecs d'avant sont oubliés. */
-var _cpPanne={vu:0,essai:0,echec:false,envoiKo:false,session:false,lu:false,minuteur:null},CP_JOUR=86400000;
+var _cpPanne={vu:0,debut:0,essai:0,echec:false,envoiKo:false,session:false,lu:false,minuteur:null},CP_JOUR=86400000;
 function cpSanteLire(){let s=null;try{s=JSON.parse(localStorage.getItem('cpnext_sante')||'null');}catch(e){console.warn('ClimPilot (panne) cpnext_sante illisible, repartie de zéro :',e);}
   const o={},n=Date.now();['derniereSynchroOk','nonEnvoyeDepuis','dernierEnvoiChange'].forEach(k=>{const v=s&&s[k];if(typeof v==='number'&&v>0)o[k]=Math.min(v,n);});return o;} /* horloge reculée : jamais de date dans le futur */
 /* met les dates en accord avec « à envoyer » (cp2_dirty) ; fait : 'echange' = le serveur a répondu, 'envoi' = tout ce qui attendait est parti ;
@@ -4132,7 +4133,7 @@ function cpSanteMaj(fait,change){if(!_cpPanne||window.__cpLectureSeule)return {}
     const apres=JSON.stringify(s);if(apres!==avant)localStorage.setItem('cpnext_sante',apres);return s;
   }catch(e){console.warn('ClimPilot (panne) dates de la synchro :',e);return {};}}
 function cpPanneOuverture(){if(document.visibilityState!=='visible')return;const P=_cpPanne,n=Date.now();
-  if(n-P.vu>120000){P.echec=false;P.envoiKo=false;P.essai=(_cpPulling||_cpPushing||_cpReprise)?n:0;}P.vu=n;}
+  if(n-P.vu>120000){P.debut=n;P.echec=false;P.envoiKo=false;P.essai=(_cpPulling||_cpPushing||_cpReprise)?n:0;}P.vu=n;}
 function cpSanteEssai(){cpPanneOuverture();if(!_cpPanne.essai)_cpPanne.essai=Date.now();}
 /* hors ligne (réseau pas encore revenu au réveil, cave) : l'essai reste « sans réponse », donc 30 s de patience ; sinon l'échec compte tout de suite */
 function cpSanteEchec(envoi){cpPanneOuverture();const P=_cpPanne;
@@ -4149,19 +4150,46 @@ function cpPanneEtat(){const P=_cpPanne;if(window.__cpLectureSeule)return {type:
   if(P.session)return {type:'session'};
   /* AF1-B1a (B5) : PDF d'une facture pas encore au serveur (next-emission.js : après un échec, ou 30 s sans réponse) */
   const pdf=window.nxEmisPdfEnAttente?nxEmisPdfEnAttente():{nums:[]};if(pdf.nums.length)return {type:'pdf',nums:pdf.nums,refus:pdf.refus,ecart:pdf.ecart};
+  const att=cpAttenteEtat(P,s,n,hors);if(att)return att;
   if(!hors&&rate&&s.derniereSynchroOk&&n-s.derniereSynchroOk>CP_JOUR)return {type:'orange',ok:s.derniereSynchroOk};
   return {type:''};}
+/* ============ AF1-B1b (T17, 25/12/2026) — « pas encore envoyé » : un état de plus du bandeau, gris (ce n'est pas une panne) ============
+   Affiché s'il y a quelque chose à envoyer (cp2_dirty) ET que le contenu diffère vraiment de la dernière version connue du serveur (cpNbAttente) ET que : pas connecté,
+   hors ligne, dernier envoi en échec, ou plus de 30 s d'attente DANS cette ouverture. Le compte n'est fait que dans ces cas : au plus une fois toutes les 2 s, jamais
+   pendant la frappe (2 s de pause), et pas refait si rien n'a été écrit. Appareil jamais connecté au cloud : rien. */
+var _cpNonEnv={res:null,ecr:-1,quand:0,frappe:0,minuteur:null,base:undefined,pareil:{}}; /* base : dernière version du serveur, déjà lue ; pareil : {clé : texte} déjà vu identique au serveur */
+function cpAttentePlusTard(){const A=_cpNonEnv;if(!A||A.minuteur)return;const n=Date.now(),d=Math.max(A.quand,A.frappe)+2000-n;
+  A.minuteur=setTimeout(()=>{A.minuteur=null;cpPanneAfficher();},Math.min(2000,Math.max(300,d)));}
+function cpAttenteCompte(){const A=_cpNonEnv,n=Date.now();if(A.res&&A.ecr===_cpEcritures)return A.res;
+  if(Math.abs(n-A.quand)<2000||Math.abs(n-A.frappe)<2000||(window.nxStore&&!nxStore.ready)){cpAttentePlusTard();return A.res;}
+  if(A.base===undefined){A.base=null;try{A.base=JSON.parse(localStorage.getItem('cp2_sync_base')||'null');}catch(e){console.warn('ClimPilot (AF1-B1b) dernière version du serveur illisible :',e);}
+    cpAttentePlusTard();return A.res;} /* en deux temps (lecture, puis comparaison) : jamais un long blocage */
+  /* seules les données qui diffèrent sont relues et comparées élément par élément (une clé absente de L n'est pas comptée) ; le registre des documents est toujours lu */
+  const L={};SYNC_KEYS.forEach(k=>{const t=localStorage.getItem(k);if(t==null||A.pareil[k]===t&&k!=='cp2_docs')return;
+    try{const v=JSON.parse(t);if(A.base&&k!=='cp2_docs'&&cpMemeContenu(v,A.base[k]))A.pareil[k]=t;else L[k]=v;}catch(e){console.warn('ClimPilot (AF1-B1b) '+k+' illisible :',e);}});
+  A.res=cpNbAttente(A.base,L,n);A.ecr=_cpEcritures;A.quand=Date.now();return A.res;}
+function cpAttenteEtat(P,s,n,hors){if(!localStorage.getItem('cp2_dirty')||!SESS&&!s.derniereSynchroOk)return null;
+  const attend=Math.max(s.nonEnvoyeDepuis||n,P.debut),cas=hors?'horsco':navigator.onLine===false?'hors':P.envoiKo||P.echec?'echec':n-attend>=30000||P.essai&&n-P.essai>=30000?'delai':'';if(!cas)return null;
+  const c=cpAttenteCompte();return c&&c.n?{type:'attente',cas,n:c.n,jamais:c.jamais,detail:c.detail}:null;}
+function cpAttenteTexte(e){const s=e.n>1?'s':'',t={hors:'Hors ligne : ',echec:'Envoi en échec : ',horsco:'Pas connecté : ',delai:''}[e.cas];
+  if(e.jamais)return t+(t?'d':'D')+'onnées jamais envoyées au serveur';
+  return t+e.n+' modification'+s+(e.cas==='horsco'?' seulement sur cet appareil':' pas encore envoyée'+s);}
+/* ce qui attend, ligne par ligne : par sorte, puis les deux files de next-emission.js (demandes de numéro sans réponse, paiements à noter au journal du serveur) */
+function cpAttenteLignes(e){const L=(e.detail||[]).slice(),lire=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(x){console.warn('ClimPilot (AF1-B1b) '+k+' illisible :',x);return null;}};
+  const a=lire('cpnext_emission_attente')||{},f=Object.keys(a).filter(k=>a[k]&&!a[k].vu).length,q=lire('cpnext_events_attente'),v=Array.isArray(q)?q.length:0;
+  if(f)L.push(f+' facture'+(f>1?'s':'')+' ou avoir'+(f>1?'s':'')+' en attente d\'émission');if(v)L.push(v+' paiement'+(v>1?'s':'')+' pas encore au journal du serveur');return L;}
 function cpPanneAfficher(){if(document.visibilityState!=='visible')return; /* rien ne se décide en arrière-plan : c'est revu au retour */
   try{
-  const e=cpPanneEtat(),alerte=e.type==='rouge'||e.type==='orange'||e.type==='pdf';let b=document.getElementById('cpPanne');
+  const e=cpPanneEtat(),alerte=e.type==='rouge'||e.type==='orange'||e.type==='pdf'||e.type==='attente';let b=document.getElementById('cpPanne');
   document.body.classList.toggle('cp-non-envoye',e.type==='rouge'); /* « Ma journée » : pas de « Tu peux décrocher » (next-theme.css) */
   if(!alerte){if(b)b.parentNode.remove();}
   else{
-    if(!b){const barre=document.querySelector('.topbar');if(!barre)return;const l=document.createElement('div');l.className='cp-panne-ligne';l.setAttribute('role','alert');
+    if(!b){const barre=document.querySelector('.topbar');if(!barre)return;const l=document.createElement('div');l.className='cp-panne-ligne';
       b=document.createElement('button');b.type='button';b.id='cpPanne';b.addEventListener('click',cpPanneExpliquer);l.appendChild(b);barre.appendChild(l);}
     const t=e.type==='rouge'?'Non envoyé depuis '+e.jours+' jour'+(e.jours>1?'s':'')+' : ces données ne sont que sur cet appareil'
-      :e.type==='pdf'?cpPannePdf(e)
+      :e.type==='pdf'?cpPannePdf(e):e.type==='attente'?cpAttenteTexte(e)
       :'Serveur injoignable depuis le '+new Date(e.ok).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
+    const role=e.type==='attente'?'status':'alert';if(b.parentNode.getAttribute('role')!==role)b.parentNode.setAttribute('role',role);
     if(b.className!==e.type)b.className=e.type;if(b.textContent!==t)b.textContent=t;}
   cpBandeauSessionDessin(e.type==='session');
   if(document.getElementById('mPanne'))cpPanneTexte(e);
@@ -4181,12 +4209,20 @@ function cpPanneTexte(e){const q=(i,t)=>{const x=document.getElementById(i);if(x
     if(e.refus.length)T.push(e.refus.join(', ')+' : bien enregistrée sur le serveur, mais il a refusé son PDF et son XML, qui ne sont que sur cet appareil. L\'appli réessaiera à la prochaine ouverture. Si l\'alerte revient, enregistre le PDF (« Imprimer ») et signale-le.');
     if(e.ecart.length)T.push(e.ecart.join(', ')+' : bien enregistrée sur le serveur, mais la réponse s\'était perdue, et le chantier ou tes Paramètres ont changé depuis. L\'appli n\'a donc pas fait le PDF : il serait différent. C\'est la facture enregistrée qui fait foi. Pour la corriger, fais un avoir.');
     q('cpPanneFait',T.join(' '));}
-  else{q('cpPanneTitre','Synchronisation');q('cpPanneFait','Plus d\'alerte.');q('cpPanneMsg',e.type==='session'?'Connexion à refaire.':'✓ Le serveur répond de nouveau.');}}
+  else if(e.type==='attente'){q('cpPanneTitre','Pas encore envoyé');
+    q('cpPanneFait',{hors:'Cet appareil n\'a pas de réseau. Tout est gardé ici et partira tout seul au retour du réseau.',
+      echec:'Le dernier envoi n\'a pas abouti. Tout est gardé ici ; l\'appli réessaie toute seule.',
+      horsco:'Cet appareil n\'est pas connecté à ton compte : rien ne partira avant ta reconnexion (« Réessayer » ouvre l\'écran de connexion).',
+      delai:'L\'envoi n\'est pas encore fini. Tout est gardé ici ; l\'appli s\'en occupe toute seule.'}[e.cas]
+      +' Tes autres appareils ne voient pas encore ces changements. N\'efface pas ClimPilot avant l\'envoi.');}
+  else{q('cpPanneTitre','Synchronisation');q('cpPanneFait','Plus d\'alerte.');q('cpPanneMsg',e.type==='session'?'Connexion à refaire.':'✓ Le serveur répond de nouveau.');}
+  const D=document.getElementById('cpPanneDetail');if(D){const L=e.type==='attente'?cpAttenteLignes(e):[],t=L.join('\n');D.style.display=L.length?'':'none';
+    if(D.dataset.t!==t){D.dataset.t=t;D.textContent='';L.forEach(x=>{const i=document.createElement('li');i.textContent=x;D.appendChild(i);});}}}
 function cpPanneExpliquer(){let m=document.getElementById('mPanne');
   if(!m){const el=(t,p,o)=>{const x=document.createElement(t);Object.assign(x,o||{});if(p)p.appendChild(x);return x;};
     m=el('div',null,{className:'modal',id:'mPanne'});const box=el('div',m,{className:'box'}),hd=el('div',box,{className:'hd'}),bd=el('div',box,{className:'bd'});box.style.maxWidth='560px';
     el('b',hd,{id:'cpPanneTitre'});const f=el('button',hd,{className:'iconbtn',textContent:'✕',type:'button'});f.setAttribute('aria-label','Fermer');f.addEventListener('click',()=>closeModal('mPanne'));
-    el('p',bd,{id:'cpPanneFait'});el('p',bd,{textContent:'Les causes possibles, dans l\'ordre :'});const ol=el('ol',bd);
+    el('p',bd,{id:'cpPanneFait'});el('ul',bd,{id:'cpPanneDetail'}).setAttribute('aria-label','Ce qui attend l\'envoi');el('p',bd,{textContent:'Les causes possibles, dans l\'ordre :'});const ol=el('ol',bd);
     ['Pas de réseau : vérifie le Wi-Fi ou la 4G, puis touche « Réessayer ».',
      'Connexion à refaire : touche « Réessayer », l\'écran de connexion s\'ouvre s\'il le faut.',
      'Projet Supabase en pause (après environ une semaine sans utilisation) : sur supabase.com, ouvre le tableau de bord, le projet ClimPilot, puis « Resume project ». Attends quelques minutes et touche « Réessayer ».'
@@ -4204,6 +4240,7 @@ async function cpPanneReessayer(){const msg=t=>{const e=document.getElementById(
   msg('Essai en cours…');
   try{if(!SESS)await cpCloudReprendre();else if(localStorage.getItem('cp2_dirty'))await pushState(true);else await pullState();if(window.nxEmisReprendre)await nxEmisReprendre(); /* AF1-B1a : les PDF en attente aussi */}catch(e){console.warn('ClimPilot (panne) nouvel essai :',e);}
   const t=cpPanneEtat().type;cpPanneAfficher();if(t==='rouge'||t==='orange')msg('Toujours pas de réponse. L\'appli réessaie toute seule ; tes données restent sur cet appareil.');
+  else if(t==='attente')msg('Pas encore envoyé. L\'appli réessaie toute seule ; tes données restent sur cet appareil.');
   else if(t==='pdf')msg('Le PDF n\'est toujours pas sur le serveur.');}
 /* envoi automatique : seulement s'il reste une modification à envoyer (un envoi sans rien de neuf change la date du serveur
    et recharge l'autre appareil pour rien). Le bouton « Synchroniser » appelle pushState directement. */
@@ -4273,6 +4310,76 @@ function cpMerge(B,L,R){ /* B peut être null (premier passage) */
     if(f&&f.arbitrages&&f.arbitrages.length)Object.defineProperty(out,'cpArbitrages',{value:f.arbitrages,enumerable:false,configurable:true,writable:true});}
   catch(e){console.warn('ClimPilot (P3) seconde passe de la fusion :',e);try{if(typeof cpJournal==='function')cpJournal({type:'fusion_erreur',message:String(e&&e.message||e).slice(0,200)});}catch(e2){console.warn('ClimPilot (P3) journal :',e2);}}
   return out;}
+/* ============ AF1-B1b (T17, 25/12/2026) — combien de modifications ne sont pas encore au serveur ============
+   cpNbAttente(base = dernière version connue du serveur, local = cet appareil) → {n, jamais, detail}. Fonction pure (tests/suiteAL-attente.mjs l'essaie dans Node).
+   n = éléments à identifiant ajoutés, modifiés ou supprimés, plus 1 par autre clé modifiée ; detail = les mêmes, par sorte, en mots simples ; pas de base → jamais:true.
+   Une clé de la base absente d'ici n'est pas comptée : elle repart telle quelle (cpGarderAbsentes).
+
+   CE QUE L'APPLI ÉCRIT SEULE, sans geste de Gab, ne compte pas (sinon la pastille s'allume sans qu'il ait rien fait). Tout ce qui n'est pas dans cette liste COMPTE.
+    1. cles     : copies calculées par l'appli — tarif de départ (syncNotion), catalogue de l'assistant (publishCatalog), positions des adresses (saveGeo) ;
+    2. ajout    : relevé mensuel « hist: » (noteHistorique), articles de départ jamais retouchés (seedPieces, seedAdiaArticles, K.seed, seed du gainable), contrat et
+                  tâche créés d'après un devis accepté (syncContracts), document déjà au registre du serveur (rapprocher : « sid ») ;
+    3. retrait  : corbeille arrivée à échéance (nxCleanTrash), copie d'un article en double (nxDedupPrix), vieux relevé mensuel ;
+    4. champ    : montant envoyé retenu (stampFig), contrat déjà créé (markDone), devis remplacé (cpReparerAvenants), réponse du client signée en ligne (applySig, remises :
+                  elle vient du serveur), facture du registre remise dans son chantier (restaurer), anciens états « à vérifier » / « prêt » (migrateAll), calcul figé d'une
+                  ancienne facture (guardDepFreeze), ancien numéro classé « ESSAI- » (classerInconnus), identifiant réparé (cpIdsValider), prix indicatif d'un article gainable resté à 0 €, et les champs absents complétés en mémoire (normalize, nxEnsureQuote) ;
+    5. objet    : repère « articles de départ ajoutés » (cpnext_d2_defaults.seeded), point de départ déduit de l'adresse de l'entreprise (cpnext_home),
+                  liste des anciens numéros classés en essais (cp2_facturation). */
+const CP_ATT_CLES=/^(cp2_tarif_cache2?|cp2_agent_catalog|cpnext_geo)$/;
+const CP_ATT_MOTS={cp2_devis:['devis','devis'],cp2_clients:['client','clients'],cp2_dep:['intervention','interventions'],cp2_loc:['location','locations'],cp2_contrats:['contrat','contrats'],
+  cp2_equip:['machine','machines'],cp2_fluides:['fiche fluide','fiches fluides'],cp2_prix_custom:['article de la base de prix','articles de la base de prix'],cp2_avoirs:['avoir','avoirs'],
+  cp2_docs:['ligne du registre des documents','lignes du registre des documents'],cpnext_tasks:['tâche','tâches'],cpnext_trash:['élément de la corbeille','éléments de la corbeille'],
+  cpnext_objsuivi:['repère des objectifs','repères des objectifs'],cp2_params_over:'les paramètres',cp2_stock:'le stock',cp2_cmd:'la liste « À commander »',cp2_machlib:'les machines mémorisées',
+  cpnext_pointages:'les pointages',cp2_facseq:'les compteurs de numéros',cp2_locseq:'les compteurs de numéros',cp2_fluseq:'les compteurs de numéros',cp2_avseq:'les compteurs de numéros',cp2_testseq:'les compteurs de numéros'};
+function cpNbAttente(base,local,maintenant){
+  const jamais=!base||typeof base!=='object',B=jamais?{}:base,L=local||{},quand=maintenant||Date.now(),par={},ordre=[];let n=0;
+  const vide=v=>v==null||v===''||typeof v==='object'&&!Object.keys(v).length,vu=v=>v===undefined?null:v,jeton=x=>!!(x&&(x.signature&&x.signature.token||x.signatureEnAttente&&x.signatureEnAttente.token));
+  const sid={};(Array.isArray(L.cp2_docs)?L.cp2_docs:[]).forEach(d=>{if(d&&d.sid)sid[d.num]=1;});
+  const elec={elecMode:'auto',breakerManual:'Disjoncteur 20A',differential:false,diffQte:1,proximity:false};
+  const defaut=(k,c,v,o)=>vide(v)||k==='cp2_fluides'&&v===0||k==='cp2_clients'&&c==='type'&&v==='Particulier'||k==='cp2_devis'&&(elec[c]===v||c==='breakerQte'&&v===Math.max(1,Number(o.nbMach)||1));
+  const machines=v=>(Array.isArray(v)?v:[]).map(m=>{const o=Object.assign({},m);if(vide(o.breaker))delete o.breaker;if(!o.maxCurrent)delete o.maxCurrent;return o;});
+  const ident=x=>{const i=x.id!=null?x.id:x.trashId;return i==null||CP_ID_OK.test(String(i))?i:cpIdDerive(i);};
+  const essai=v=>JSON.parse(JSON.stringify(v).replace(/"ESSAI-(F|AV)-/g,'"$1-'));
+  const liste=a=>{const vus=new Set();return Array.isArray(a)&&a.every(x=>{if(!x||typeof x!=='object')return false;const i=ident(x);if(i==null||vus.has(String(i)))return false;vus.add(String(i));return true;});};
+  const compte=(k,liste)=>{n++;const m=CP_ATT_MOTS[k],cle=liste?(Array.isArray(m)?m:['autre élément','autres éléments']):(typeof m==='string'?m:Array.isArray(m)?'les '+m[1]:'les réglages'),i=String(cle);
+    if(!par[i]){par[i]={m:cle,n:0};ordre.push(i);}par[i].n++;};
+  const ajoutSeul=(k,y)=>k==='cpnext_objsuivi'?/^hist:/.test(y.id)
+    :k==='cp2_prix_custom'?y.verif===true&&y.src==='local'&&/^((pd|adia|gai|chambre|fluides|split)_|rep[0-9a-z]+$)/.test(y.id)
+    :k==='cp2_contrats'?!!y.devisId&&!!y.lotId&&/^CTR-/.test(y.id)&&!(y.facs||[]).length
+    :k==='cpnext_tasks'?/^T-L2151-/.test(y.id)&&!y.done
+    :k==='cp2_docs'&&!!y.sid;
+  const retraitSeul=(k,x,l)=>k==='cpnext_trash'?x.expiresAt<=quand:k==='cpnext_objsuivi'?/^hist:/.test(x.id):k==='cp2_prix_custom'&&l.some(y=>y.nom===x.nom&&(y.cat||'')===(x.cat||''));
+  const champSeul=(k,c,x,y)=>{
+    if(k==='cp2_devis'){
+      if(c==='figEnv'||c==='ctrFaits')return true;
+      if(c==='signature'||c==='signatureEnAttente'||c==='acceptedAt')return jeton(y);
+      if(c==='conclusion')return jeton(y)&&!!y.conclusion&&!!y.conclusion.preuve&&!(x.conclusion&&x.conclusion.preuve)&&(y.conclusion.mode==='a_preciser'||cpMemeContenu(y.conclusion.mode,(x.conclusion||{}).mode));
+      if(c==='refus')return true;
+      if(c==='machines')return cpMemeContenu(machines(x[c]),machines(y[c]));
+      if(c==='remplacePar')return y.statut==='remplace';
+      if(c==='statut')return y.statut==='remplace'&&!!y.remplacePar||y.statut==='accepte'&&jeton(y)&&!jeton(x)||y.statut==='refuse'&&!!y.refus&&!x.refus||y.statut==='brouillon'&&(x.statut==='verifier'||x.statut==='pret');
+      return (c==='facAcompte'||c==='facSolde')&&vide(x[c])&&!!y[c]&&!!sid[y[c].num]&&!y[c].payeLe;}
+    if(k==='cp2_dep'){if(c==='facFig')return !!y.facFig&&(!!y.facFig.migre||!!sid[y.facNum]&&!x.facNum);
+      return !!sid[y.facNum]&&!x.facNum&&(c==='facNum'||c==='facDate'||c==='statut'&&y.statut==='facturee');}
+    if(k==='cp2_loc')return c==='fac'&&vide(x.fac)&&!!y.fac&&!!sid[y.fac.num]&&!y.fac.payeLe;
+    if(k==='cp2_contrats'){if(c!=='facs')return false;const a=x.facs||[],d=y.facs||[];return cpMemeContenu(d.filter(f=>!(f&&sid[f.num]&&!f.payeLe&&!a.some(g=>g&&g.num===f.num))),a);}
+    if(k==='cp2_fluides')return c==='sigDetenteur'||c==='refusDetenteur';
+    if(k==='cp2_prix_custom')return (c==='achat'||c==='web'||c==='verif')&&/^gai_/.test(y.id)&&!(Number(x.achat)>0)&&y.verif===true&&x.web!==y.web&&!y.catFour;
+    return false;};
+  const memes=(k,x,y)=>{const un=c=>c==='id'||cpMemeContenu(vu(x[c]),vu(y[c]))||defaut(k,c,x[c],x)&&defaut(k,c,y[c],y)||champSeul(k,c,x,y);
+    for(const c in y)if(x[c]!==y[c]&&!un(c))return false;for(const c in x)if(y[c]===undefined&&!un(c))return false;return true;};
+  const memeElement=(k,x,y)=>k==='cpnext_objsuivi'&&/^hist:/.test(y.id)||k==='cp2_docs'&&!!y.sid||memes(k,x,y)
+    ||/^cp2_(devis|dep|loc|contrats|avoirs)$/.test(k)&&JSON.stringify(y).indexOf('"ESSAI-')>=0&&memes(k,essai(x),essai(y));
+  const objetSeul=(k,b,l)=>{if(k==='cpnext_home')return !!l&&l.source==='entreprise';
+    if(k==='cp2_facturation'){const f=o=>{const q=Object.assign({},o),a={};Object.keys(q.anciens||{}).forEach(m=>{if(q.anciens[m]!=='essai')a[m]=q.anciens[m];});q.anciens=a;delete q.renommes;return q;};return !!b&&cpMemeContenu(f(b),f(l));}
+    if(k!=='cpnext_d2_defaults')return false;
+    const net=o=>{const r={};Object.keys(o||{}).forEach(m=>{const q=Object.assign({},o[m]);delete q.seeded;if(Object.keys(q).length)r[m]=q;});return r;};return cpMemeContenu(net(b),net(l));};
+  Object.keys(L).forEach(k=>{if(CP_ATT_CLES.test(k))return;const l=L[k],b=B[k];if(l===undefined||cpMemeContenu(l,b)||vide(l)&&vide(b))return;
+    if(!liste(l)||b!=null&&!liste(b)){if(!objetSeul(k,b,l))compte(k,false);return;}
+    const avant=new Map((b||[]).map(x=>[String(ident(x)),x]));
+    l.forEach(y=>{const i=String(ident(y)),x=avant.get(i);avant.delete(i);if(x?!memeElement(k,x,y):!ajoutSeul(k,y))compte(k,true);});
+    avant.forEach(x=>{if(!retraitSeul(k,x,l))compte(k,true);});});
+  return {n,jamais,detail:ordre.map(i=>{const p=par[i];return Array.isArray(p.m)?p.n+' '+p.m[p.n>1?1:0]:p.m;})};}
 /* P3 (06/11/2026) — seconde passe de la fusion : les états terminaux gagnent, quel que soit l'appareil qui envoie (docs/MISSION-P3.md § 3.2).
    Fonction PURE (ni lecture ni écriture : la suite U l'exécute dans Node). B = base (dernier état synchronisé, ou null), L = cet appareil, R = serveur,
    out = résultat de la première passe (objet par objet : l'appareil actuel gagne). Rend {out, arbitrages} : out = les seules clés réécrites (listes neuves,
@@ -4434,7 +4541,7 @@ function cpGardeImport(all){try{if(!all||typeof all!=='object')return {all,arbit
 function cpLocalData(){const d={};SYNC_KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!=null){try{d[k]=JSON.parse(v);}catch(e){}}});return d;}
 function cpWriteLocal(d){const g=!!(window.__cpGel&&window.nxStore&&nxStore.geler);if(g)nxStore.geler(null);
   try{SYNC_KEYS.forEach(k=>{if(d&&d[k]!==undefined)localStorage.setItem(k,JSON.stringify(d[k]));});}finally{if(g)nxStore.geler(k=>SYNC_KEYS.indexOf(k)>=0);}}
-function cpSetBase(d,ts){try{localStorage.setItem('cp2_sync_base',JSON.stringify(d));}catch(e){}localStorage.setItem('cp2_sync',JSON.stringify({lastRemote:ts}));}
+function cpSetBase(d,ts){_cpNonEnv.ecr=-1;_cpNonEnv.base=undefined;_cpNonEnv.pareil={};try{localStorage.setItem('cp2_sync_base',JSON.stringify(d));}catch(e){}localStorage.setItem('cp2_sync',JSON.stringify({lastRemote:ts}));}
 /* 1.12 (14/10 au soir) — saisie en cours : une mise à jour reçue (ou une fusion) recharge l'appli, ce qui effacerait ce qui
    est tapé mais pas encore enregistré (Paramètres, fiche client, texte copié depuis une autre appli…). Les champs où
    l'utilisateur tape sont suivis (hors recherche) ; tant que l'un d'eux, encore à l'écran, diffère de sa valeur d'affichage,
@@ -4444,7 +4551,7 @@ const _cpChamps=new Set();
 /* pas une saisie : recherches et filtres d'affichage (ils ne font que réafficher une liste, rien à enregistrer) */
 function cpChampFiltre(t){try{if(t.closest('.next-command,#loginScreen,[data-cp-filtre]')||t.type==='search')return true;
   return /^(render[A-Za-z0-9]*|climSirenSearch)\(/.test(String(t.getAttribute('oninput')||t.getAttribute('onchange')||'').trim());}catch(e){return false;}}
-document.addEventListener('input',e=>{try{if(!e.isTrusted)return;const t=e.target;if(!t||!t.closest||!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||cpChampFiltre(t))return;_cpChamps.add(t);}catch(x){}},true);
+document.addEventListener('input',e=>{try{if(!e.isTrusted)return;_cpNonEnv.frappe=Date.now();const t=e.target;if(!t||!t.closest||!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||cpChampFiltre(t))return;_cpChamps.add(t);}catch(x){}},true);
 /* un enregistrement fait par un geste (bouton, case, champ quitté) clôt la saisie du bloc où il a eu lieu (carte, fenêtre,
    formulaire) ; un bouton hors de tout bloc (« Enregistrer les paramètres ») clôt celle de l'écran. L'enregistrement doit
    avoir lieu PENDANT le traitement du geste (vu en fin de propagation, sur window) : un champ quitté au moment où l'on
@@ -4614,7 +4721,7 @@ async function cloudLogout(){if(!confirm('Se déconnecter du cloud sur cet appar
    elle effaçait la session et l'écran de connexion recouvrait l'appli. La même réponse lui est rendue en 503 (« réessaie plus tard ») ; les autres ne sont pas touchées. */
 async function cpFetchPause(url,opts){const r=await fetch(url,opts);return r.status===540?new Response(r.body,{status:503,statusText:'Projet en pause (540)',headers:r.headers}):r;}
 async function initCloud(){
-  if(!_cpPanne.minuteur){_cpPanne.minuteur=setInterval(cpPanneAfficher,10000);document.addEventListener('visibilitychange',cpPanneAfficher);}
+  if(!_cpPanne.minuteur){_cpPanne.minuteur=setInterval(cpPanneAfficher,10000);window.addEventListener('offline',cpPanneAfficher);document.addEventListener('visibilitychange',cpPanneAfficher);}
   if(!(window.supabase&&window.supabase.createClient)){cloudLbl('⚠ cloud non chargé — mode local','err');cpSanteEchec();cpCompteAfficher();return;}
   sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:cpFetchPause}});
   /* COMPTE : la session est tenue à jour (jeton renouvelé, session fermée par un autre appareil) ; les 9 couches qui lisent SESS suivent sans changement */
@@ -4873,7 +4980,7 @@ function cpBandeauSessionDessin(montrer){let b=document.getElementById('cpBandea
     document.body.appendChild(b);}
   /* sous la barre d'état de l'iPhone (appli posée sur l'écran d'accueil : contenu sous la barre) et sous la bande rouge de la copie d'essai si elle existe */
   const bandeEssai=document.getElementById('cpEssaiBandeau');b.style.top=bandeEssai?(Math.round(bandeEssai.getBoundingClientRect().bottom)+8)+'px':'calc(env(safe-area-inset-top, 0px) + 10px)';
-  /* pas de nombre : le compteur des écritures est en mémoire et repart à zéro à chaque lancement (le compteur fiable viendra avec AF1-B) */
+  /* pas de nombre ici : il est dans le bandeau « Pas connecté » (AF1-B1b), qui prend la place de celui-ci après « Plus tard » */
   let d=false;try{d=!!localStorage.getItem('cp2_dirty');}catch(e){console.warn('ClimPilot (COMPTE) lecture de « à envoyer » :',e);}
   const t='Ta connexion au cloud a été fermée (mot de passe changé, appareils déconnectés, ou double authentification activée ailleurs). Tes données sont sur cet appareil ; '
     +(d?'des modifications attendent l\'envoi : elles partiront après ta reconnexion.':'ce que tu modifies maintenant partira après ta reconnexion.');
