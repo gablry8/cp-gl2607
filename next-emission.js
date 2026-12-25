@@ -594,8 +594,10 @@
     return {nums:L,refus:L.filter(function(x){ return !!(DEPOT[x]&&DEPOT[x].refus); }),ecart:E};
   };
   /* pour le registre des documents (next-addons.js) : {numéro : 'ici' = le PDF attend sur cet appareil, 'ecart' = réponse perdue puis contenu modifié (B6), 'ailleurs' =
-     émise sur un autre appareil}. En mémoire, d'après le registre du serveur (rapprocher) ; relu à l'ouverture de l'écran tant qu'il en reste. */
-  window.nxEmisSansPdf=function(){ var o={}, all=fichiers(); Object.keys(SANS).forEach(function(n){ o[n]='ailleurs'; }); aFaire(all).forEach(function(n){ o[n]='ici'; }); ecarts(all).forEach(function(n){ o[n]='ecart'; }); return o; };
+     émise sur un autre appareil, 'perdue' = émise d'ICI, réponse perdue (demande gardée avec « vu », voir rapprocher) : le PDF est refait à la prochaine ouverture ;
+     émission encore en cours : 'ici'}. En mémoire, d'après le registre du serveur (rapprocher) ; relu à l'ouverture de l'écran tant qu'il en reste. */
+  window.nxEmisSansPdf=function(){ var o={}, all=fichiers(); Object.keys(SANS).forEach(function(n){ o[n]='ailleurs'; });
+    var a=attentes(); Object.keys(a).forEach(function(k){ var v=a[k]&&a[k].vu; if(v&&SANS[v]) o[v]=BUSY?'ici':'perdue'; }); aFaire(all).forEach(function(n){ o[n]='ici'; }); ecarts(all).forEach(function(n){ o[n]='ecart'; }); return o; };
   window.nxEmisSansPdfRelire=function(){
     if(!Object.keys(SANS).length||!cloud()||Date.now()-SANS_LU<20000) return; SANS_LU=Date.now();
     window.sb.from('climpilot_documents').select('num,fichiers_hash').in('num',Object.keys(SANS)).then(function(r){

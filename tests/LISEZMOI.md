@@ -420,3 +420,13 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
 - **suiteAJ-fluides.mjs** (118 contrôles) : AJ4 bis, fiche existante, client effacé puis « Enregistrer » en « Tout afficher ».
 - **suiteR-fiabilite.mjs** : le contrôle du rappel d'export lisait un texte présent dans la page mais jamais affiché ; il exige maintenant qu'il soit vu, sur une largeur de téléphone.
 - Machine sans Chromium 141 (téléchargement bloqué) : Chrome 159 avec `CP_SANS_NETNS=1` donne sur `main` exactement les chiffres de la CI (2 213 / 0 / 2 SKIP connus), suites I et N comprises.
+
+## AF1-B1b (25/12/2026)
+- **suiteAL-attente.mjs** (≈ 60 s, 3 essais de front ; banc `banc-appareils.mjs`, horloge figée sur `REF`, données fictives) : « pas encore envoyé » visible sans ouvrir le menu (T17), et plus de
+  sauvegarde partielle proposée à un appareil connecté. Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAL.json`) et la liste WebKit (AL13 n'y est pas joué : il demande Chromium).
+  `CP_AL_PARTIES=3,10` ne joue que ces parties. AL1 et AL2 chargent `cpNbAttente` seule dans Node ; AL3 à AL8 = N14 à N18 et B3 du dossier ; AL10 = ouvrir et parcourir l'appli sans rien toucher ;
+  AL11 = ordre des alertes ; AL12 = rythme et frappe ; AL13 = vitesse (jugée sur le meilleur de 9 calculs, médiane et maximum affichés) ; AL14 = N19 ; AL20 à AL22 = export complet.
+- **Ralentir le processeur sous `faketime` bloque Chromium** (reproduit sur des pages vides) : AL13 joue alors à vitesse normale et l'écrit au journal. Ne pas combiner `CP_AK_RALENTI` et `faketime`.
+- **Une nouvelle écriture faite par l'appli toute seule** (sans geste de Gab) doit entrer dans la liste « CE QUE L'APPLI ÉCRIT SEULE », au-dessus de `cpNbAttente` (`index.html`), avec une ligne dans AL2.
+  Sinon la pastille s'allume pour rien ; AL10 le voit si l'écriture a lieu à l'ouverture ou en changeant d'écran.
+- **suiteAK-factures.mjs** : AK4a vérifie « réponse perdue » au registre avant la réouverture ; AK1e attend que l'appli soit prête au lieu de 2,5 s ; `CP_AK_RALENTI=4` ralentit le processeur.
