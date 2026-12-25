@@ -47,11 +47,14 @@ export function regleSource(docs, p) {
 
 /* ---------------- serveur commun ---------------- */
 export function serveurCommun(debutISO, opts = {}) {
-  const S = { etat: null, etatBloque: {}, n: 0, docs: [], seq: {}, events: [], coupe: {}, latence: {}, journal: [], enCours: {}, ecritures: 0, conflits: 0, historique: [] };
+  /* AF1-B1a (24/12/2026) : S.fichiers[dev] = ce qui arrive à cp_document_fichiers pour cet appareil : 'pendu' (jamais de réponse), 'reseau' (échec réseau,
+     comme supabase-js : {error, status:0}), 'refus' (refus du serveur) ; S.perdreEmission[dev] : la facture est enregistrée, la réponse n'arrive pas ;
+     S.depots = tous les appels à cp_document_fichiers. */
+  const S = { fichiers: {}, perdreEmission: {}, depots: [], etat: null, etatBloque: {}, n: 0, docs: [], seq: {}, events: [], coupe: {}, latence: {}, journal: [], enCours: {}, ecritures: 0, conflits: 0, historique: [] };
   const t0 = Date.parse(debutISO || '2027-09-15T06:30:00Z');
   const horodatage = () => new Date(t0 + ++S.n * 1000).toISOString();
   const pub = (d) => ({ id: d.id, request_id: d.request_id, serie: d.serie, annee: d.annee, numero: d.numero, num: d.num, type: d.type, origine: d.origine,
-    date_doc: d.date_doc, payload: c(d.payload), payload_hash: 'h' + d.id, fichiers_hash: d.fichiers_hash || null, cree_le: d.cree_le });
+    date_doc: d.date_doc, payload: jsonb(c(d.payload)) /* comme le vrai serveur : clés d'un jsonb rangées autrement qu'à l'envoi */, payload_hash: 'h' + d.id, fichiers_hash: d.fichiers_hash || null, cree_le: d.cree_le });
   function rpc(dev, nom, p) {
     if (nom === 'cp_serveur_info') return { data: { documents: true, version: '1.10' } };
     if (nom === 'cp_state_push') {
@@ -94,7 +97,7 @@ export function serveurCommun(debutISO, opts = {}) {
     if (q.t === 'climpilot_documents') {
       let L = S.docs.slice(); (q.eq || []).forEach(([k, v]) => { L = L.filter((d) => String(d[k]) === String(v)); });
       if (q.lim) L = L.slice(0, q.lim);
-      if (un) { const d = L[0]; return { data: d ? { html: d.html || null, xml: d.xml || null } : null }; }
+      if (un) { const d = L[0]; return { data: d ? { html: d.html || null, xml: d.xml || null, fichiers_hash: d.fichiers_hash || null } : null }; }
       /* sélection d'un champ JSON (PostgREST : « alias:colonne->clé ») */
       const chemins = [...String(q.sel || '').matchAll(/(\w+):payload((?:->\w+)+)/g)];
       if (chemins.length) return { data: L.map((d) => { const o = pub(d); delete o.payload; chemins.forEach((m) => { let v = d.payload; m[2].split('->').filter(Boolean).forEach((k) => { v = v == null ? undefined : v[k]; }); o[m[1]] = v === undefined ? null : c(v); }); return o; }) };
@@ -124,6 +127,11 @@ export function serveurCommun(debutISO, opts = {}) {
       if (sorte === 'auth') return S.auth ? S.auth.appel(dev, a, b || {}, jt) : { error: { name: 'AuthApiError', status: 404, code: 'not_found', message: 'auth non simulée' } };
       /* sans session (jeton absent), les données sont refusées comme pour un visiteur non connecté (droits retirés par P6) */
       if (S.auth && S.auth.exigerJeton && (sorte === 'rpc' || sorte === 'from') && !jt) return { data: null, error: { message: 'permission denied (visiteur non connecté)', code: '42501' } };
+      if (sorte === 'rpc' && a === 'cp_document_fichiers') { const f = S.fichiers[dev]; S.depots.push({ dev, id: b && b.p_id, cas: f || 'ok' });
+        if (f === 'pendu') { S.enCours[dev]--; await new Promise(() => {}); }
+        if (f === 'reseau') return { error: { message: 'TypeError: Failed to fetch' }, status: 0 };
+        if (f === 'refus') return { error: { message: 'fichier refusé (essai)', code: '42501' }, status: 403 }; }
+      if (sorte === 'rpc' && a === 'cp_emettre_document' && S.perdreEmission[dev]) { rpc(dev, a, b || {}); return { error: { message: 'TypeError: Failed to fetch' }, status: 0 }; }
       return sorte === 'rpc' ? rpc(dev, a, b || {}) : from(a || {});
     } finally { S.enCours[dev]--; }
   };
@@ -176,8 +184,9 @@ export async function appareil(S, dev, opts = {}) {
   if (!NAV) NAV = lancerNavigateur();
   const navigateur = await NAV;
   const mobile = opts.mobile !== false;
-  const ctx = await navigateur.newContext(mobile ? { ...devices['iPhone 13'], locale: 'fr-FR', timezoneId: 'Europe/Paris' }
-    : { viewport: { width: 1300, height: 900 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  /* AF1-B1a (24/12/2026) : opts.contexte complète le contexte (écran 390 × 664, service worker bloqué quand l'essai retient un fichier) */
+  const ctx = await navigateur.newContext(Object.assign(mobile ? { ...devices['iPhone 13'], locale: 'fr-FR', timezoneId: 'Europe/Paris' }
+    : { viewport: { width: 1300, height: 900 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' }, opts.contexte || {}));
   await sansBibliothequesCloud(ctx);
   const p = await ctx.newPage();
   const A = { dev, p, ctx, mobile, errs: [], dialogues: [], reponses: [], chargements: 0, derniereNav: 0, recharges: [] };
@@ -204,6 +213,8 @@ export async function appareil(S, dev, opts = {}) {
      voulus par l'essai ; { verifMinute: true } pour l'essayer (suite Q, parties 9 et 10) */
   if (!opts.verifMinute) await p.addInitScript(() => { window.__cpSansVerifMinute = true; });
   if (opts.horloge) await p.clock.install({ time: new Date(opts.horloge) });
+  /* AF1-B1a (24/12/2026) : préparation avant la première ouverture (routes, données déjà sur l'appareil) */
+  if (opts.avant) await opts.avant(p, ctx, A);
   await p.goto(URL_LOCALE + 'index.html' + (opts.adresse || ''));
   if (opts.horloge) await p.clock.resume();
   await p.waitForTimeout(opts.attente || 2200);
@@ -223,12 +234,14 @@ export async function seConnecter(S, A, mdp) {
 }
 
 /* attendre que l'appareil ait fini de parler au serveur (synchro, émission) et d'éventuels rechargements */
+/* AF1-B1a (24/12/2026) : et que l'émission soit BRANCHÉE (facturerDevis._nxem) — avant, « Facturer » pouvait être appelé pendant la fin du démarrage et
+   sortait un numéro local (Q7, docs/OUTILLAGE-5-COMPTE-RENDU.md § 1.2) ; l'appli le refuse maintenant (suite AK, AK1), le banc attend donc comme un utilisateur */
 export async function calme(S, A, max = 10000, opts = {}) {
   const fin = Date.now() + max; let tranquille = 0;
   while (Date.now() < fin) {
     let occupe = (S.enCours[A.dev] || 0) > 0;
     if (!occupe) occupe = Date.now() - (A.derniereNav || 0) < 900;
-    if (!occupe) occupe = await A.p.evaluate(() => { try { return !!window.__rechargeEnCours || document.readyState !== 'complete' || !!_cpPushing || !(window.nxStore && nxStore.ready); } catch (e) { return true; } }).catch(() => true);
+    if (!occupe) occupe = await A.p.evaluate(() => { try { return !!window.__rechargeEnCours || document.readyState !== 'complete' || !!_cpPushing || !(window.nxStore && nxStore.ready) || facturerDevis._nxem !== true; } catch (e) { return true; } }).catch(() => true);
     /* envoi automatique en attente (4 s après une modification) : fait tout de suite, comme si les 4 s étaient passées,
        pour qu'aucun rechargement ne tombe plus tard au milieu de l'action suivante */
     if (!occupe && !opts.garderEnAttente && !S.coupe[A.dev] && !(S.etatBloque && S.etatBloque[A.dev])) occupe = await A.p.evaluate(() => { try { if (!localStorage.getItem('cp2_dirty') || !window.SESS || !navigator.onLine || _cpPendingReload) return false; clearTimeout(_pushT); pushState(); return true; } catch (e) { return false; } }).catch(() => false);

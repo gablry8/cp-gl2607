@@ -2369,13 +2369,14 @@ function devisFromDim(type,kit){
 }
 
 /* ============ DEPANNAGES ============ */
-function nextFacNum(){
-  const y=new Date().getFullYear();
-  let sq=load(LS.facseq,{year:y,seq:0});
-  if(sq.year!==y)sq={year:y,seq:0};
-  sq.seq++;save(LS.facseq,sq);
-  return 'F-'+y+'-'+String(sq.seq).padStart(3,'0');
-}
+/* AF1-B1a (Q7, 24/12/2026) — « Facturer » cliqué PENDANT le démarrage : tant que next-emission.js n'a pas branché l'émission (window.cpEmissionBranchee, posé
+   à la fin de son envelopper()), les fonctions ci-dessous numérotaient sur l'appareil (F-AAAA-001 jamais arrivé au registre) et, sans next-devis2.js, à un mauvais
+   montant. cpFactureAttend() est appelée en PREMIÈRE ligne des quatre fonctions de facturation (et par next-devis2.js avant son enregistrement) : elle rend le
+   message (affiché) tant que ce n'est pas branché, sinon ''. L'essai à blanc de next-emission.js rejoue ces fonctions APRÈS le branchement : elle le laisse passer. */
+const CP_DEMARRE_MSG='ClimPilot finit de démarrer : aucune facture n\'a été émise. Réessaie dans quelques secondes. Si ce message revient, ferme complètement l\'appli et rouvre-la.';
+function cpFactureAttend(muet){if(window.cpEmissionBranchee===true)return '';if(!muet)alert(CP_DEMARRE_MSG);return CP_DEMARRE_MSG;}
+/* dernière défense : le cœur ne donne plus jamais de numéro de facture (next-emission.js le fait : série TEST sur l'appareil, série F par le serveur) */
+function nextFacNum(){throw new Error('Numéro de facture non attribué : l\'émission n\'est pas branchée (AF1-B1a).');}
 function depRate(d){return d.rateChoice==='custom'?(Number(d.rateCustom)||0):(Number(d.rateChoice)||P.dep.taux);}
 /* minimum facturé quand on se déplace (client absent, dépannage impossible) : réglage, sinon ½ h au taux dépannage */
 function depMin(){const v=Number(P.dep&&P.dep.minDepart);return v>0?v:Math.round((Number(P.dep&&P.dep.taux)||0)*0.5*100)/100;}
@@ -2544,7 +2545,7 @@ function saveDep(){formToDep();
   const i=DEP.findIndex(x=>x.id===curDep.id);if(i>=0)DEP[i]=curDep;else DEP.push(curDep);
   save(LS.dep,DEP);updateBadges();toast('💾 Intervention enregistrée');
 }
-function factureDep(){formToDep();
+function factureDep(){if(cpFactureAttend())return;formToDep();
   if(!curDep.cNom){alert('Renseigne le client avant de facturer.');return;}
   if(!curDep.facNum){curDep.facNum=nextFacNum();curDep.facDate=todayISO();}
   if(curDep.statut==='brouillon')curDep.statut='facturee';
@@ -2633,7 +2634,7 @@ const IC_HAND='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" strok
 const IC_CUBE='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>';
 function printFacture(){
   formToDep();
-  if(!curDep.facNum){if(confirm('Pas encore de n° de facture. En attribuer un maintenant ? (numérotation continue F-'+new Date().getFullYear()+'-XXX)')){factureDep();}else{return;}}
+  if(!curDep.facNum){if(confirm('Pas encore de n° de facture. En attribuer un maintenant ? (numérotation continue F-'+new Date().getFullYear()+'-XXX)')){factureDep();if(!curDep.facNum)return;}else{return;}} /* AF1-B1a : aucun numéro = rien d'imprimé */
   const d=curDep,c=computeDep(d),E=P.entreprise||{};
   const OR='#121417';
   const today=new Date().toLocaleDateString('fr-FR');
@@ -3277,7 +3278,7 @@ function askMode(){const r=prompt('Mode de règlement ?\nVirement / Chèque / Es
 const NX_ENC_ANNULE='Encaissement non enregistré (annulé)';
 /* trace d'un encaissement annulé : on garde la date, le mode et le moment de l'annulation (rien ne disparaît sans trace) */
 function nxTraceEncaissement(o,payeLe,mode){(o.encaissementsAnnules=o.encaissementsAnnules||[]).push({payeLe:payeLe||null,mode:mode||'',annuleLe:new Date().toISOString()});}
-function facturerDevis(id,which){
+function facturerDevis(id,which){if(cpFactureAttend())return;
   const d=DEVIS.find(x=>x.id===id);if(!d)return;
   const refus=cpRefusFacture(d);if(refus){toast(refus);return;} /* AF1-bis / AF1-ter : remplacé, annulé, ou une autre facture vivante dans la famille */
   const c=compute(d);const today=todayISO();
@@ -3340,7 +3341,7 @@ function annulerEncaissement(kind,id,which){
   updateBadges();if(window._curView==='dash')renderDash();if(window._curView==='recettes')renderRecettes();
   toast('↺ Encaissement annulé : la facture repasse « en attente » (trace gardée). S\'il a déjà été déclaré, vois la correction avec ta comptable.');
 }
-function facturerLoc(id){const l=LOC.find(x=>x.id===id);if(!l)return;
+function facturerLoc(id){if(cpFactureAttend())return;const l=LOC.find(x=>x.id===id);if(!l)return;
   if(l.fac){toast('Déjà facturée ('+l.fac.num+')');return;}
   const c=computeLoc(l);
   if(!(c.totalHT>0.005)){toast('Rien à facturer : montant nul (complète la location)');return;}
@@ -3621,7 +3622,7 @@ function ctrPeriod(c,todayS){
   const y=Number(t.slice(0,4));return {key:y,du:y+'-01-01',au:y+'-12-31',anniv:false};
 }
 function ctrPeriodLbl(f){return f&&f.du&&f.au?'période du '+new Date(f.du+'T00:00:00').toLocaleDateString('fr-FR')+' au '+new Date(f.au+'T00:00:00').toLocaleDateString('fr-FR'):'année '+(f?f.annee:'');}
-function facturerContrat(id){const c=CTR.find(x=>x.id===id);if(!c)return;
+function facturerContrat(id){if(cpFactureAttend())return;const c=CTR.find(x=>x.id===id);if(!c)return;
   const p=ctrPeriod(c),y=p.key;
   c.facs=c.facs||[];
   if(c.facs.some(f=>f.annee===y)){toast((p.anniv?'Période':'Année')+' '+y+' déjà facturée ('+c.facs.find(f=>f.annee===y).num+')');return;}
@@ -4142,22 +4143,28 @@ function cpPanneEtat(){const P=_cpPanne;if(window.__cpLectureSeule)return {type:
   const rate=P.echec||!!P.essai&&n-P.essai>=30000;
   if(s.nonEnvoyeDepuis&&n-s.nonEnvoyeDepuis>CP_JOUR&&(hors||rate||P.envoiKo))return {type:'rouge',depuis:s.nonEnvoyeDepuis,ok:s.derniereSynchroOk,jours:Math.floor((n-s.nonEnvoyeDepuis)/CP_JOUR)};
   if(P.session)return {type:'session'};
+  /* AF1-B1a (B5) : PDF d'une facture pas encore au serveur (next-emission.js : après un échec, ou 30 s sans réponse) */
+  const pdf=window.nxEmisPdfEnAttente?nxEmisPdfEnAttente():{nums:[]};if(pdf.nums.length)return {type:'pdf',nums:pdf.nums,refus:pdf.refus,ecart:pdf.ecart};
   if(!hors&&rate&&s.derniereSynchroOk&&n-s.derniereSynchroOk>CP_JOUR)return {type:'orange',ok:s.derniereSynchroOk};
   return {type:''};}
 function cpPanneAfficher(){if(document.visibilityState!=='visible')return; /* rien ne se décide en arrière-plan : c'est revu au retour */
   try{
-  const e=cpPanneEtat(),alerte=e.type==='rouge'||e.type==='orange';let b=document.getElementById('cpPanne');
+  const e=cpPanneEtat(),alerte=e.type==='rouge'||e.type==='orange'||e.type==='pdf';let b=document.getElementById('cpPanne');
   document.body.classList.toggle('cp-non-envoye',e.type==='rouge'); /* « Ma journée » : pas de « Tu peux décrocher » (next-theme.css) */
   if(!alerte){if(b)b.parentNode.remove();}
   else{
     if(!b){const barre=document.querySelector('.topbar');if(!barre)return;const l=document.createElement('div');l.className='cp-panne-ligne';l.setAttribute('role','alert');
       b=document.createElement('button');b.type='button';b.id='cpPanne';b.addEventListener('click',cpPanneExpliquer);l.appendChild(b);barre.appendChild(l);}
     const t=e.type==='rouge'?'Non envoyé depuis '+e.jours+' jour'+(e.jours>1?'s':'')+' : ces données ne sont que sur cet appareil'
+      :e.type==='pdf'?cpPannePdf(e)
       :'Serveur injoignable depuis le '+new Date(e.ok).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
     if(b.className!==e.type)b.className=e.type;if(b.textContent!==t)b.textContent=t;}
   cpBandeauSessionDessin(e.type==='session');
   if(document.getElementById('mPanne'))cpPanneTexte(e);
 }catch(x){console.warn('ClimPilot (panne) bandeau :',x);}}
+function cpPannePdf(e){const n=e.nums.length,quoi=e.nums.every(x=>/^F-/.test(x))?'factures':'documents';
+  if(e.refus.length)return (e.refus.length===1?e.refus[0]:e.refus.length+' '+quoi)+' : PDF refusé'+(e.refus.length>1?'s':'')+' par le serveur';
+  return (n===1?e.nums[0]:n+' '+quoi)+' : PDF pas encore sauvegardé'+(n>1?'s':'')+' sur le serveur';}
 /* explication en mots simples (touché du bandeau) : réseau, connexion à refaire, projet Supabase en pause */
 function cpPanneTexte(e){const q=(i,t)=>{const x=document.getElementById(i);if(x&&x.textContent!==t)x.textContent=t;};
   const quand=t=>t?new Date(t).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+' à '+new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'date inconnue';
@@ -4165,6 +4172,11 @@ function cpPanneTexte(e){const q=(i,t)=>{const x=document.getElementById(i);if(x
     q('cpPanneFait','Des modifications faites ici attendent depuis le '+quand(e.depuis)+'. Tes autres appareils ne les voient pas. N\'efface pas ClimPilot et ne vide pas les données du navigateur avant l\'envoi.');}
   else if(e.type==='orange'){q('cpPanneTitre','Le serveur ne répond pas');
     q('cpPanneFait','Dernier échange réussi : '+quand(e.ok)+'. Tu peux continuer à travailler : tout est gardé sur cet appareil et partira au retour du serveur.');}
+  else if(e.type==='pdf'){const mal=e.ecart.concat(e.refus),l=e.nums.filter(x=>!mal.includes(x)),T=[];q('cpPanneTitre','PDF pas encore sauvegardé');
+    if(l.length)T.push(l.join(', ')+' : bien enregistrée sur le serveur, mais son PDF et son XML ne sont que sur cet appareil. Garde-le et reconnecte-le : l\'envoi repart tout seul (au retour du réseau, puis toutes les 2 minutes). N\'efface pas ClimPilot avant.');
+    if(e.refus.length)T.push(e.refus.join(', ')+' : bien enregistrée sur le serveur, mais il a refusé son PDF et son XML, qui ne sont que sur cet appareil. L\'appli réessaiera à la prochaine ouverture. Si l\'alerte revient, enregistre le PDF (« Imprimer ») et signale-le.');
+    if(e.ecart.length)T.push(e.ecart.join(', ')+' : bien enregistrée sur le serveur, mais la réponse s\'était perdue, et le chantier ou tes Paramètres ont changé depuis. L\'appli n\'a donc pas fait le PDF : il serait différent. C\'est la facture enregistrée qui fait foi. Pour la corriger, fais un avoir.');
+    q('cpPanneFait',T.join(' '));}
   else{q('cpPanneTitre','Synchronisation');q('cpPanneFait','Plus d\'alerte.');q('cpPanneMsg',e.type==='session'?'Connexion à refaire.':'✓ Le serveur répond de nouveau.');}}
 function cpPanneExpliquer(){let m=document.getElementById('mPanne');
   if(!m){const el=(t,p,o)=>{const x=document.createElement(t);Object.assign(x,o||{});if(p)p.appendChild(x);return x;};
@@ -4186,8 +4198,9 @@ async function cpPanneReessayer(){const msg=t=>{const e=document.getElementById(
   if(!sb){msg('La connexion au cloud n\'est pas chargée : ferme complètement l\'appli et rouvre-la.');return;}
   if(!SESS&&_cpCloud!=='attente'){closeModal('mPanne');showLogin();return;}
   msg('Essai en cours…');
-  try{if(!SESS)await cpCloudReprendre();else if(localStorage.getItem('cp2_dirty'))await pushState(true);else await pullState();}catch(e){console.warn('ClimPilot (panne) nouvel essai :',e);}
-  const t=cpPanneEtat().type;cpPanneAfficher();if(t==='rouge'||t==='orange')msg('Toujours pas de réponse. L\'appli réessaie toute seule ; tes données restent sur cet appareil.');}
+  try{if(!SESS)await cpCloudReprendre();else if(localStorage.getItem('cp2_dirty'))await pushState(true);else await pullState();if(window.nxEmisReprendre)await nxEmisReprendre(); /* AF1-B1a : les PDF en attente aussi */}catch(e){console.warn('ClimPilot (panne) nouvel essai :',e);}
+  const t=cpPanneEtat().type;cpPanneAfficher();if(t==='rouge'||t==='orange')msg('Toujours pas de réponse. L\'appli réessaie toute seule ; tes données restent sur cet appareil.');
+  else if(t==='pdf')msg('Le PDF n\'est toujours pas sur le serveur.');}
 /* envoi automatique : seulement s'il reste une modification à envoyer (un envoi sans rien de neuf change la date du serveur
    et recharge l'autre appareil pour rien). Le bouton « Synchroniser » appelle pushState directement. */
 function cpEnvoiSiBesoin(){try{if(localStorage.getItem('cp2_dirty'))pushState();}catch(e){}}
@@ -4568,7 +4581,7 @@ function afterLogin(){
   _cpCloud='connecte';cpCloudFinAttente();cpBandeauSession(false);
   const ue=document.getElementById('cloudUser');if(ue&&SESS&&SESS.user)ue.textContent=SESS.user.email;
   cloudLbl('☁ connexion…');
-  pullState();
+  pullState();if(window.nxEmisConnexion)nxEmisConnexion(); /* AF1-B1a : PDF en attente et rapprochement avec le registre, une fois par connexion */
   if(!window.__cpVerif){window.__cpVerif=1;setInterval(()=>{if(!window.__cpSansVerifMinute)cpVerifierDistant();},60000); /* __cpSansVerifMinute : banc d'essai seulement */
     window.addEventListener('focus',()=>cpVerifierDistant());}
   /* COMPTE : afterLogin sert aussi après une reconnexion (bandeau, 2e étape, retour du réseau) : ces écouteurs ne sont posés qu'une fois */

@@ -393,3 +393,15 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
   Un contrôle de la fiche = `nxcControles()` (`next-cerfa.js`), lue par le récapitulatif guidé et par l'enregistrement : y ajouter une règle suffit pour les deux modes.
 - **suiteAD-af1-pertes.mjs**, T10 : une ligne ajoutée à deux enregistrements (la réponse au contrôle d'étanchéité est devenue obligatoire) ; aucun attendu changé.
 - Chrome plus récent que le 141 (vu avec le 159) : les suites I et N plantent, l'appli se croit hors ligne sous `unshare -n`. Même passage avec Chrome for Testing 141 : vertes. Mettre son chemin dans `CHROMIUM_PATH`.
+
+## AF1-B1a (24/12/2026)
+- **suiteAK-factures.mjs** (≈ 3 min, 3 essais de front ; banc `banc-appareils.mjs`, serveur commun simulé, clics par l'écran, horloge figée sur `REF`, données fictives) : « aucune fausse
+  facture, aucun PDF perdu ». Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAK.json`) et la liste WebKit. `CP_AK_PARTIES=1,3` ne joue que ces parties (débogage).
+  AK1 (« Facturer » et « Avoir » pendant le démarrage : une couche `next-*.js` est **retenue par une route**, `A.rechargerEnRetenant(re)` puis `A.lacher()`), AK2 (pas connecté, SIRET manquant,
+  décision introuvable, avoir d'un document d'essai, confirmation avant un document TEST ; témoins N8 à N13), AK3 (PDF et XML : marque avant l'envoi, reprises, refus, bandeau, registre,
+  réponse perdue). Pour B6, les PDF et XML refabriqués sont comparés **au caractère près** à ceux de quatre émissions normales.
+- **banc-appareils.mjs** : `S.fichiers[dev]` = ce qui arrive au dépôt du PDF (`'pendu'`, `'reseau'`, `'refus'`), `S.perdreEmission[dev]` = facture enregistrée mais réponse perdue, `S.depots` =
+  journal des dépôts ; `opts.contexte` et `opts.avant` (préparation avant la première ouverture).
+  Le contenu d'un document est maintenant rendu **comme le vrai serveur** : clés rangées par PostgreSQL (`jsonb`), pas dans l'ordre d'envoi. Avant, un défaut de comparaison ne se voyait pas ici.
+- `calme()` attend aussi que l'émission soit **branchée** (`facturerDevis._nxem`) : la suite Q, partie 7, pouvait facturer pendant la fin du démarrage, ce que l'appli refuse maintenant.
+- **suiteH-superpdp.mjs** : le document de démonstration est fabriqué **avant** le démarrage de la facturation réelle (vider le SIRET ne remet plus l'appli en démonstration). Attendus inchangés.

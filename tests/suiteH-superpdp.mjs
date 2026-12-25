@@ -38,6 +38,10 @@ async function setup(env,opts={}){
   const {p,ctx,errs}=await page({mobile:opts.mobile!==false?true:false});
   await p.evaluate(MOCK+'('+JSON.stringify(env)+')');
   await seed(p);
+  /* AF1-B1a (24/12/2026) : le document de démonstration est fait AVANT le démarrage de la facturation réelle ; avant, l'essai vidait le SIRET en plein mode réel,
+     ce que l'appli refuse maintenant (suite AK, AK2c). Ce que le contrôle « bloqué en compte réel » vérifie ne change pas. */
+  const demo=env==='sandbox'?null:await p.evaluate(async()=>{ const acc=DEVIS.filter(x=>x.statut==='accepte'&&compute(x).totalHT>0), pro=acc.find(d=>d.cType==='Professionnel'), part=acc.find(d=>d.cType!=='Professionnel')||acc[1];
+    const d=acc.find(x=>x!==pro&&x!==part&&!x.facSolde); d.cType='Professionnel'; d.cSiren='552100554'; await facturerDevis(d.id,'solde'); await new Promise(r=>setTimeout(r,150)); const c=document.getElementById('nx-pdf-close'); if(c) c.click(); return d.facSolde&&d.facSolde.num; });
   if(env!=='sandbox') await p.evaluate(()=>{ localStorage.setItem('cp2_facturation',JSON.stringify({debut:todayISO(),decideLe:'test',anciens:{},renommes:{},v:1})); /* 1.10 : facturation réelle démarrée explicitement */ Object.assign(P.entreprise,{nom:'Gabriel Leroy',siret:'12345678900012',adresse:'12 rue A',cp:'60000',ville:'Beauvais',natureChantier:'S',assurance:'Assureur Test n° 0001',assuranceZone:'France métropolitaine' /* 1.10 : mentions exigées en mode réel (suite L) */}); });
   /* une facture pro (SIREN) et une facture particulier */
   const nums=await p.evaluate(async()=>{
@@ -49,7 +53,7 @@ async function setup(env,opts={}){
     await facturerDevis(part.id,'solde'); await new Promise(r=>setTimeout(r,150)); const c2=document.getElementById('nx-pdf-close'); if(c2) c2.click();
     return {pro:pro.facSolde.num,part:part.facSolde.num};
   });
-  return {p,ctx,errs,nums};
+  nums.demo=demo; return {p,ctx,errs,nums};
 }
 const T=(p)=>p.evaluate(()=>((document.getElementById('mPdp')||{}).innerText||''));
 const V=(p)=>p.evaluate(()=>((document.getElementById('nxpdp')||{}).innerText||''));
@@ -158,8 +162,7 @@ const wait=(p,ms=250)=>p.waitForTimeout(ms);
   m=await T(p);
   rec('Super PDP','Refusée par le client (fr:210) : pas de renvoi, « à confirmer »',/refusée par le client/i.test(m)&&/à confirmer/.test(m)&&!(await p.$('#nxpdpGo')),m.slice(0,200));
   /* document de démonstration : jamais sur la plateforme réelle */
-  const tnum=await p.evaluate(async()=>{ closeModal('mPdp'); const s=P.entreprise.siret; P.entreprise.siret=''; const d=DEVIS.find(x=>x.statut==='accepte'&&!x.facSolde&&compute(x).totalHT>0); d.cType='Professionnel'; d.cSiren='552100554';
-    await facturerDevis(d.id,'solde'); const c=document.getElementById('nx-pdf-close'); if(c) c.click(); P.entreprise.siret=s; return d.facSolde&&d.facSolde.num; });
+  const tnum=nums.demo; await p.evaluate(()=>closeModal('mPdp')); /* fait avant le démarrage (setup) */
   await p.evaluate(n=>nxPdpSend(n),tnum); await wait(p,400);
   m=await T(p);
   rec('Super PDP','Document de démonstration (TEST) bloqué en compte réel',/^TEST-/.test(tnum||'')&&/démonstration/.test(m)&&!(await p.$('#nxpdpGo')),tnum+' '+m.slice(0,160));

@@ -296,7 +296,7 @@
   ['facturerDevis','payerFacture'].forEach(function(fn){
     var o=window[fn]; if(typeof o!=='function') return;
     window[fn]=function(){
-      if(fn==='facturerDevis'&&!avantFacture(arguments[0])) return;
+      if(fn==='facturerDevis'&&(cpFactureAttend()||!avantFacture(arguments[0]))) return; /* AF1-B1a : pendant le démarrage, refus AVANT l'enregistrement du devis ouvert */
       var r=o.apply(this,arguments); try{ syncCurFromStore(); if(typeof renderFBloc==='function') renderFBloc(); if(window._curView===VIEW) refreshLive(); }catch(e){} return r; };
   });
 

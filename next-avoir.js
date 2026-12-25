@@ -147,6 +147,7 @@
   window.nxAvoirBuild=buildAvoir;
   window.nxAvoirCommit=commitAvoir;
   function createAvoir(o){
+    var attend=cpFactureAttend(true); if(attend) return {err:attend};   /* AF1-B1a : pendant le démarrage, aucun numéro d'avoir */
     var b=buildAvoir(o,null); if(b.err) return b;
     b.av.num=nextAvNum();                       /* numéro pris seulement si tout est valable, comme avant */
     return commitAvoir(b,o);

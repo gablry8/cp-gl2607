@@ -151,9 +151,12 @@
     return {gaps,dups};
   }
   const NX_DOCS_PAGE=200;
+  /* AF1-B1a : facture dont le serveur n'a pas encore le PDF (d'après son registre, lu par next-emission.js, gardé en mémoire) */
+  function nxSansPdf(o){return o?'<div class="sub2">⚠ PDF pas encore sur le serveur'+({ailleurs:' (émise sur un autre appareil)',ecart:' (contenu modifié depuis l\'émission)'}[o]||'')+'</div>':'';}
   function nxRenderDocs(){
     const box=document.getElementById('nxDocs');if(!box)return;
-    const docs=nxAllDocs();
+    if(typeof window.nxEmisSansPdfRelire==='function')window.nxEmisSansPdfRelire();
+    const docs=nxAllDocs(), sansPdf=typeof window.nxEmisSansPdf==='function'?window.nxEmisSansPdf():{};
     const years=[...new Set(docs.map(d=>(d.date||'').slice(0,4)).filter(Boolean))].sort().reverse();
     const y=(document.getElementById('nxDocsYear')||{}).value||years[0]||String(new Date().getFullYear());
     const ty=(document.getElementById('nxDocsType')||{}).value||'';
@@ -190,7 +193,7 @@
      +'<button class="btn-ghost btn-sm" onclick="nxExportDocsCSV()">📊 Export CSV du registre</button></div>'
      +'<div class="sub" id="nxDocsCompte" style="margin-bottom:6px">'+rows.length+' document(s)'+(rows.length>vus.length?' — '+vus.length+' affichés':'')+(ailleurs?' · '+ailleurs+' autre(s) résultat(s) dans d\'autres années : choisis « Toutes les années »':'')+'</div>'
      +(rows.length?'<div class="scroll"><table><thead><tr><th class="l">N°</th><th class="l">Type</th><th class="l">Date</th><th class="l">Client</th><th>Montant HT</th><th class="l">Statut</th></tr></thead><tbody>'
-       +vus.map(d=>'<tr style="cursor:pointer" onclick="'+d.open+'"><td class="l"><b>'+nxEsc(d.num||'—')+'</b></td><td class="l">'+nxEsc(d.stype||d.type)+'</td><td class="l">'+(d.date?nxDate(d.date):'—')+'</td><td class="l">'+nxEsc(d.client)+'</td><td>'+(d.montant!=null?eur(d.montant):'—')+'</td><td class="l">'+nxEsc(d.statut)+'</td></tr>').join('')
+       +vus.map(d=>'<tr style="cursor:pointer" onclick="'+d.open+'"><td class="l"><b>'+nxEsc(d.num||'—')+'</b></td><td class="l">'+nxEsc(d.stype||d.type)+'</td><td class="l">'+(d.date?nxDate(d.date):'—')+'</td><td class="l">'+nxEsc(d.client)+'</td><td>'+(d.montant!=null?eur(d.montant):'—')+'</td><td class="l">'+nxEsc(d.statut)+nxSansPdf(sansPdf[d.num])+'</td></tr>').join('')
        +'</tbody></table></div>'
        +(rows.length>vus.length?'<div class="row-actions" style="justify-content:center;margin:12px 0"><button class="btn-ghost" id="nxDocsPlus" onclick="window._nxDocsMax='+(vus.length+NX_DOCS_PAGE)+';nxRenderDocs()">Afficher plus ('+(rows.length-vus.length)+' autres)</button></div>':'')
        +'<div class="sub" style="margin-top:8px">Clique une ligne pour ouvrir le document. Astuce classement PC : enregistre chaque PDF sous « N°_Client.pdf » (ex. F-2026-012_GarageMartin.pdf) dans le dossier GL_Entreprise correspondant.</div>'
