@@ -225,7 +225,10 @@ for (const [cas, o] of [['hors ligne', { hl: true, tel: true }], ['serveur en pa
   r(`AL10 — ${cas}, puis UN geste (note d'un client) : la pastille compte 1, pas ce que l'appli a écrit`, /: 1 modification pas encore envoyée/.test(f.txt), f); });
 essai(10, 'AL10 — identique', async (O) => {
   const A = await O('pc', { hl: true, local: { cp2_dirty: '1' } }); await A.p.waitForTimeout(2500); await A.p.evaluate(() => markDirty()); await A.p.clock.runFor(45000); await A.p.waitForTimeout(400); const e = await etat(A);
-  r('AL10 — « à envoyer » posé, mais mêmes données qu\'au serveur (clés rangées autrement) : aucune pastille', !e.txt && e.sale && (await vus(A)).length === 0, { e, k: await ecrites(A) }); });
+  r('AL10 — « à envoyer » posé, mais mêmes données qu\'au serveur (clés rangées autrement) : aucune pastille', !e.txt && e.sale && (await vus(A)).length === 0, { e, k: await ecrites(A) });
+  /* contenu différent mais plus rien à envoyer (drapeau baissé par un envoi réussi) */
+  await A.p.evaluate(() => { CLIENTS[0].notes = 'x'; save(LS.clients, CLIENTS); }); const e1 = await attendre(A, (x) => x.txt); await A.p.evaluate(() => { localStorage.removeItem('cp2_dirty'); cpPanneAfficher(); }); const e2 = await etat(A);
+  r('AL10 — drapeau « à envoyer » baissé : la pastille part', e1.type === 'attente' && !e2.txt, { e1: e1.txt, e2: e2.txt }); });
 
 /* ---------- AL11 : ordre des alertes ---------- */
 essai(11, 'AL11', async (O) => {
