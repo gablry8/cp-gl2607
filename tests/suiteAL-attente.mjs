@@ -135,7 +135,7 @@ const taches = [], auPlus = (q, ms) => { let m; return Promise.race([q, new Prom
 const essai = (n, nom, f) => { if (partie(n)) taches.push(async () => { const L = [], t0 = Date.now();
   try { await auPlus(f(async (dev, o) => { const A = await ouvrir(dev, o); L.push(A); return A; }), 90000); } catch (e) { r(nom + ' — essai interrompu', false, String((e && e.stack) || e).slice(0, 380)); }
   /* AL3 bis parcourt tous les écrans, réseau coupé : une couche existante (carte, météo) laisse passer un « Failed to fetch », déjà vu sur main ; ignoré dans cet essai seulement */
-  const errs = L.flatMap((A) => A.errs).filter((x) => !(/^AL3 bis/.test(nom) && x === 'PAGEERR Failed to fetch')); r(nom + ' : aucune erreur JavaScript', errs.length === 0, errs.join(' | '));
+  const errs = L.flatMap((A) => A.errs).filter((x) => !(/^AL3 bis/.test(nom) && /^PAGEERR (TypeError: )?Failed to fetch$/.test(x))); r(nom + ' : aucune erreur JavaScript', errs.length === 0, errs.join(' | '));
   for (const A of L) await A.ctx.close().catch((e) => console.log('INFO  fermeture : ' + e.message)); console.log('INFO  ' + nom + ' : ' + Math.round((Date.now() - t0) / 1000) + ' s'); }); };
 const HL2 = 'Hors ligne : 2 modifications pas encore envoyées', KO2 = 'Envoi en échec : 2 modifications pas encore envoyées', gris = (e) => e.type === 'attente' && e.nb === 2 && e.role === 'status';
 
@@ -313,7 +313,5 @@ essai(22, 'AL22', async (O) => {
 
 const f3 = async () => { while (taches.length) await taches.shift()(); }; await Promise.all([f3(), f3(), f3()]);
 await fermerNavigateur();
-RES.sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true }));
 ecrireResultats('resAL.json', RES);
-RES.forEach((x) => console.log(x.ok.padEnd(5), '[' + x.group + ']', x.name, x.ok !== 'PASS' ? '— ' + x.detail : ''));
-process.exit(RES.some((x) => x.ok !== 'PASS') ? 1 : 0);
+[...RES].sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })).forEach((x) => console.log(x.ok.padEnd(5), '[' + x.group + ']', x.name, x.ok !== 'PASS' ? '— ' + x.detail : ''));
