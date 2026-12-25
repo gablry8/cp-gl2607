@@ -3263,13 +3263,18 @@ function pinRemove(){if(!pinActive()){toast('Aucun code actif');return;}
   localStorage.removeItem(LS.pin);document.getElementById('pin_cur').value='';renderSecu();toast('Code désactivé');}
 function renderSecu(){const el=document.getElementById('secuStatus');if(el)el.innerHTML=pinActive()?'<span style="color:var(--green)">🔐 code actif</span>':'<span style="color:var(--orange)">déverrouillé — aucun code défini</span>';}
 /* ===== RAPPEL DE SAUVEGARDE ===== */
+/* AF1-B1b (25/12/2026) : session pas encore lue, ou gardée en attendant le réseau. La sauvegarde de l'appareil seul n'est pas proposée à un appareil connecté.
+   Cloud non chargé : pas de session à attendre, comme avant. */
+function cpCloudInconnu(){return _cpCloud==='attente'||_cpCloud==='demarrage'&&!!(window.supabase&&window.supabase.createClient);}
+/* l'état de la connexion vient de changer : bandeau de sauvegarde et liste « À faire » remis à jour */
+function cpSauvegardeMaj(){checkBackup();if(window.nxAFaireMaj)nxAFaireMaj();}
 function checkBackup(){const b=document.getElementById('bkbanner');if(!b)return;
   const has=DEVIS.length||DEP.length||LOC.length||CLIENTS.length;
   if(!has){b.className='syncbanner warn';
     b.innerHTML='👋 <b>Appareil vide.</b> Tes devis et clients sont dans l\'ancien ClimPilot ? Là-bas : <b>⤓ Sauvegarde</b> → ici : <b>⤒ Importer</b> (boutons en haut). Tout partira ensuite automatiquement dans le cloud. <span class="sub">Si le cloud contient déjà tes données, connecte-toi et elles arrivent toutes seules.</span>';
     return;}
   const last=load(LS.lastbk,null);const days=last?Math.floor((Date.now()-last)/86400000):null;
-  if(last&&days<7){b.className='syncbanner';b.innerHTML='';return;}
+  if(cpCloudInconnu()||last&&days<7){b.className='syncbanner';b.innerHTML='';return;}
   b.className='syncbanner warn';
   b.innerHTML='💾 <b>Sauvegarde :</b> '+(last?('dernière il y a '+days+' jours'):'jamais faite')+' — tes devis, factures et contrats ne vivent que sur cet ordinateur. <button class="btn-dark btn-sm" style="margin-left:8px" onclick="exportJSON()">⤓ Sauvegarder maintenant (JSON)</button>';}
 
@@ -4651,7 +4656,7 @@ async function pushState(manual,force){
   try{if(_cpPendingReload&&v!=='wizard'&&v!=='depform'){_cpPendingReload=false;setTimeout(()=>{if(localStorage.getItem('cp2_dirty'))pushState();else pullState();},30);}}catch(e){}return r;};})();
 function showLogin(){const L=document.getElementById('loginScreen');L.style.display='flex';
   /* COMPTE : 2e étape gardée si un code est attendu ; « Continuer sans connexion » seulement sur un appareil déjà synchronisé (Q8) */
-  if(_cpCloud!=='code'){cpLoginEtape(1);_cpCloud='login';cpCloudFinAttente();}cpLoginSansCoMaj();
+  if(_cpCloud!=='code'){cpLoginEtape(1);_cpCloud='login';cpCloudFinAttente();}cpLoginSansCoMaj();cpSauvegardeMaj();
   setTimeout(()=>{try{document.getElementById(_cpCloud==='code'?'logCode':'logEmail').focus();}catch(e){console.warn('ClimPilot (COMPTE) focus de l\'écran de connexion :',e);}},80);}
 async function doLogin(){
   const em=document.getElementById('logEmail').value.trim(),pw=document.getElementById('logPass').value;
@@ -4969,7 +4974,7 @@ async function cpCodeValider(){const id='acc_mfa_msg';if(!cpCompteCo(id))return;
 
 /* ---------- session fermée pendant l'usage (§ 3.6) : bandeau NON bloquant, jamais d'écran plein au milieu d'un formulaire ---------- */
 /* CORRECTIF-PANNE : une seule alerte à la fois, l'ordre est décidé dans cpPanneEtat */
-function cpBandeauSession(montrer){_cpPanne.session=!!montrer;cpPanneAfficher();}
+function cpBandeauSession(montrer){_cpPanne.session=!!montrer;cpPanneAfficher();cpSauvegardeMaj();}
 function cpBandeauSessionDessin(montrer){let b=document.getElementById('cpBandeauSession');
   if(!montrer){if(b)b.remove();return;}
   if(!b){b=document.createElement('div');b.id='cpBandeauSession';b.setAttribute('role','alert');

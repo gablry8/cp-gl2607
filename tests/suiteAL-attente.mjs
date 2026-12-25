@@ -2,6 +2,7 @@
 //  AL1 (Node) : cpNbAttente (§ 4.4). AL2 (Node) : ce que l'appli écrit seule ne compte pas, et le geste voisin compte. Fonction EXTRAITE d'index.html au moment du test.
 //  AL3 à AL9 : N14 à N19 et B3 du dossier — hors ligne, envoi en échec, réouverture, pas connecté, envoi réussi, plus de 30 s, deux appareils.
 //  AL10 : aucune fausse pastille (ouverture sans rien toucher, données pareilles qu'au serveur). AL11 : ordre des alertes. AL12 : frappe et rythme. AL13 : temps de calcul.
+//  AL20 à AL22 (lot 2) : export complet au lieu de la sauvegarde JSON partielle. Lot 3 (« réponse perdue » au registre des documents) : suite AK, partie 4.
 // Banc : tests/banc-appareils.mjs (vrai démarrage, serveur commun simulé). Horloge : REF.horloge (tests/lib.mjs), avancée par p.clock. Données fictives. Aucun réseau.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { rec, RES, REF, SEED } from './lib.mjs';
@@ -268,6 +269,39 @@ else essai(13, 'AL13', async (O) => {
 essai(14, 'AL14', async (O) => {
   const A = await O('pc', {}); await calme(A.S, A); const k = await A.p.evaluate(() => ({ n: SYNC_KEYS.length, sante: SYNC_KEYS.some((x) => /sante|attente/.test(x)), envoye: Object.keys(cpLocalData()).some((x) => /sante|attente|__/.test(x)) }));
   r('AL14 (N19) — aucune clé synchronisée nouvelle (51), rien de local n\'est envoyé', k.n === 51 && !k.sante && !k.envoye, k); });
+
+/* ================= lot 2 : sauvegarde partielle (JSON) et export complet ================= */
+/* session : 'lente' (jamais lue tant que window.__lacher n'est pas appelé) ou 'reseau' (jeton expiré, serveur injoignable : « connexion au retour du réseau ») */
+const sessionQui = (quoi) => async (p) => { await p.addInitScript((q) => { const a = window.supabase.createClient().auth, vrai = a.getSession; let tenue = q === 'lente' ? new Promise((z) => { window.__lacher = z; }) : null;
+  a.getSession = () => q === 'reseau' && !window.__retour ? Promise.resolve({ data: { session: null }, error: { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' } }) : tenue ? tenue.then(() => vrai()) : vrai(); }, quoi); };
+/* toute apparition du bandeau « Sauvegarde », même brève */
+const guet = (suite) => async (p) => { await p.addInitScript(() => { const noter = () => { const b = document.getElementById('bkbanner'); if (b && b.getClientRects().length && /Sauvegarder maintenant/.test(b.textContent)) sessionStorage.setItem('__bandeau', '1'); };
+  new MutationObserver(noter).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] }); }); if (suite) await suite(p); };
+const sauv = (A, v = 'nx_tasks') => lire(A.S, A, (x) => { if (window._curView !== x) go(x); const b = document.getElementById('bkbanner'), T = document.getElementById('nxTasks').innerText; return { cloud: _cpCloud, bandeau: b.getClientRects().length ? b.innerText.replace(/\s+/g, ' ').trim() : '', bref: !!sessionStorage.getItem('__bandeau'), json: /Faire une sauvegarde JSON/.test(T), complet: /Faire l.export complet/.test(T), detail: (T.match(/Jamais fait[^\n]*|Dernier export[^\n]*/) || [''])[0] }; }, v);
+const lancer = async (A, titre) => { await A.p.evaluate(() => { window.__lance = ''; window.nxaExportComplet = () => { window.__lance += 'complet'; }; window.exportJSON = () => { window.__lance += 'json'; }; }); await A.p.locator('#nxTasks :is(.next-row,.next-task,div)', { hasText: titre }).last().locator('xpath=ancestor-or-self::*[.//button][1]').locator('button').first().click({ timeout: 3000 }); return A.p.evaluate(() => window.__lance); };
+const exporte = (at) => ({ cpnext_dernier_export: { at: new Date(at).toISOString(), octets: 5 } }), VIEUX = { cp2_lastbackup: H - 9 * JOUR };
+essai(20, 'AL20 — connecté', async (O) => {
+  const a = await O('pc', { local: VIEUX }); await calme(a.S, a); const e = await sauv(a); r('AL20 — connecté, export jamais fait : « Faire l\'export complet » dans « À faire », plus de « sauvegarde JSON »', e.complet && !e.json && /^Jamais fait/.test(e.detail), e);
+  const l = await lancer(a, 'export complet'); r('AL20 — la ligne lance l\'export complet', l === 'complet', { l }); });
+essai(20, 'AL20 — connecté, dates', async (O) => {
+  const a = await O('pc', { local: Object.assign({}, VIEUX, exporte(H - 8 * JOUR)) }), b = await O('tel', { tel: true, local: Object.assign({}, VIEUX, exporte(H - 6 * JOUR)) }); await calme(a.S, a); await calme(b.S, b); const ea = await sauv(a), eb = await sauv(b);
+  r('AL20 — connecté, export de 8 jours : proposé ; de 6 jours : rien, même si la sauvegarde JSON est ancienne', ea.complet && !ea.json && /plus de 7 jours/.test(ea.detail) && !eb.complet && !eb.json, { ea, eb }); });
+essai(20, 'AL20 — pas connecté', async (O) => {
+  const a = await O('pc', { connecte: false, local: VIEUX }), b = await O('tel', { tel: true, connecte: false, local: { cp2_lastbackup: H - JOUR } }); await a.p.evaluate(() => cpLoginSansConnexion()); await b.p.evaluate(() => cpLoginSansConnexion()); const ea = await sauv(a), eb = await sauv(b);
+  r('AL20 — pas connecté : comme avant (« Faire une sauvegarde JSON » après 7 jours, rien avant)', ea.json && !ea.complet && !eb.json && !eb.complet, { ea, eb }); const l = await lancer(a, 'sauvegarde JSON'); r('AL20 — pas connecté : la ligne lance la sauvegarde JSON', l === 'json', { l }); });
+essai(21, 'AL21 — session longue à lire', async (O) => {
+  const a = await O('tel', { tel: true, local: VIEUX, avant: guet(sessionQui('lente')) }); await a.p.waitForTimeout(1500); const e0 = await sauv(a), d0 = await sauv(a, 'dash'); await a.p.evaluate(() => { go('nx_tasks'); window.__lacher(); }); await attendre(a, (x) => /✓/.test(x.lbl)); const e1 = await a.p.evaluate(() => document.getElementById('nxTasks').innerText), e2 = await sauv(a, 'dash');
+  r('AL21 — session pas encore lue : ni bandeau « Sauvegarde », ni ligne dans « À faire »', e0.cloud === 'demarrage' && !e0.bandeau && !d0.bandeau && !e0.json && !e0.complet, { e0, d0 });
+  r('AL21 — session lue : « À faire » déjà ouvert se met à jour seul, le bandeau « Sauvegarde » n\'est pas apparu, pas même une seconde', /Faire l.export complet/.test(e1) && !/sauvegarde JSON/.test(e1) && !e2.bref && !/Sauvegarder maintenant/.test(e2.bandeau), { e1: e1.slice(-300), e2 }); });
+essai(21, 'AL21 — attente du réseau', async (O) => {
+  const a = await O('pc', { local: VIEUX, avant: guet(sessionQui('reseau')) }); await a.p.waitForTimeout(800); const d = await sauv(a, 'dash'); await a.p.clock.fastForward(45000); await a.p.waitForTimeout(500); const e = await sauv(a);
+  r('AL21 — connexion en attente du réseau, même après 45 s : rien, ni bandeau, ni ligne', d.cloud === 'attente' && !d.bandeau && e.cloud === 'attente' && !e.bandeau && !e.bref && !e.json && !e.complet, { d, e }); });
+essai(21, 'AL21 — pas connecté', async (O) => {
+  const a = await O('pc', { connecte: false, local: VIEUX, avant: guet() }); await a.p.evaluate(() => cpLoginSansConnexion()); const e = await sauv(a, 'dash'); r('AL21 — pas connecté : le bandeau « Sauvegarde » est là tout de suite, comme avant', e.cloud === 'local' && /^(💾 )?Sauvegarde : dernière il y a 9 jours/.test(e.bandeau) && /Sauvegarder maintenant/.test(e.bandeau), e);
+  const b = await O('tel', { tel: true, connecte: false, vide: true, jamais: true, serveurVide: true }), eb = await sauv(b, 'dash'); r('AL21 — appareil neuf : « Appareil vide » ne change pas', /^👋 Appareil vide\. Tes devis et clients/.test(eb.bandeau), eb); });
+essai(22, 'AL22', async (O) => {
+  const a = await O('pc', {}); await calme(a.S, a); const t = await a.p.evaluate(() => { go('nx_help'); const L = []; for (const k of ['security', 'trouble']) { const n = [...document.querySelectorAll('#nxHelp [onclick]')].find((x) => x.getAttribute('onclick').includes(k)); if (n) n.click(); L.push(document.getElementById('nxHelp').textContent); } return L; });
+  r('AL22 — aide « Sécurité et sauvegardes » et « En cas de problème » : export complet (Réglages › Sécurité & corbeille), plus de « sauvegarde JSON »', t.every((x) => /export complet \(Réglages › Sécurité & corbeille\)/.test(x) && !/sauvegarde JSON/.test(x)), t.map((x) => (x.match(/.{60}(JSON|export complet).{60}/g) || []))); });
 
 const f3 = async () => { while (taches.length) await taches.shift()(); }; await Promise.all([f3(), f3(), f3()]);
 await fermerNavigateur();
