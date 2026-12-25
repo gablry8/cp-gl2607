@@ -477,7 +477,9 @@
     return {v:1,app:VERSION,src:d.src,type:d.type,date:d.date,fac:remplacer(d.fac,d.prov,''),model:model?remplacer(model,d.prov,''):null,vendeur:vendeur()};
   }
   function demanderServeur(d,serie,type){
-    var cle=srcCle(d.src), a=attentes()[cle], r0=(a&&a.rid)||rid();
+    var cle=srcCle(d.src), a=attentes()[cle];
+    if(a&&a.vu&&annuleIci(d.src,a.vu)) a=null;   /* PETITS-1 : demande déjà servie par une facture annulée depuis (avoir total) : la rejouer rendrait le numéro annulé */
+    var r0=(a&&a.rid)||rid();
     var pl=payloadDe(d), mini=maxLocal(serie,d.date);
     /* AF1-B1a (B6) : empreintes du contenu envoyé et du PDF tel qu'il sortirait maintenant (sans le numéro) : si la réponse se perd et que l'appli est
        rouverte, le PDF n'est refabriqué que si les deux sont inchangées (refabriquer) */
@@ -561,6 +563,14 @@
       var f=fichiers()[num]; if(f){ delete f.aDeposer; f.depose=true; fichiersPut(num,f); } delete DEPOT[num]; delete SANS[num]; suiteDepot(true); return true;
     },function(e){ D.q=null; D.ko=true; console.warn('ClimPilot (AF1-B1a) PDF de '+num+' : pas de réponse du serveur',e); suiteDepot(); return false; });
     return D.q;
+  }
+  /* PETITS-1 (25/12/2026) : le serveur a déjà les fichiers de cette facture : sa copie remplace celle de l'appareil, marque « à déposer » comprise. Rien n'est
+     touché ici tant que cette copie n'est pas arrivée (coupure, copie vide) : ce sera refait au prochain rapprochement. */
+  function reprendreCopie(id,num){
+    window.sb.from('climpilot_documents').select('html,xml').eq('id',id).maybeSingle().then(function(r){
+      var d=r&&r.data; if(!d||!d.html){ console.warn('ClimPilot (PETITS-1) copie du serveur non lue pour '+num+' :',r&&r.error&&r.error.message); return; }
+      fichiersPut(num,{html:d.html,xml:d.xml||null,at:Date.now(),mode:'reel',depose:true}); delete DEPOT[num]; suiteDepot(true);
+    },function(e){ console.warn('ClimPilot (PETITS-1) copie du serveur non lue pour '+num+' :',e); });
   }
   /* bandeau, minuteur et registre affiché remis à jour après un dépôt */
   function suiteDepot(fait){
@@ -762,8 +772,13 @@
           var a=attentes(), f=fichiers()[doc.num], mien=null;
           /* AF1-B1a : un avoir dont la réponse s'est perdue n'existe pas encore sur cet appareil : sa demande RESTE en attente, le même formulaire la reprendra
              (avant, elle était oubliée ici et le même formulaire créait un 2e avoir au serveur) */
-          Object.keys(a).forEach(function(k){ if(a[k]&&a[k].rid===doc.request_id){ mien=a[k]; if(doc.type!=='avoir'||(window.nxAvoirs?nxAvoirs():[]).some(function(v){ return v.num===doc.num; })) attentePut(k,null); } });
-          if(doc.fichiers_hash){ if(f&&f.ecart){ var all=fichiers(); delete all[doc.num]; localStorage.setItem(FIL,JSON.stringify(all)); } }
+          /* PETITS-1 (25/12/2026) : pendant une émission (BUSY), la demande d'une facture RESTE aussi, avec le numéro vu au registre : si la réponse se perd ensuite,
+             le prochain rapprochement refabrique le PDF. Avant, elle était oubliée ici et le PDF n'était fait nulle part. Réponse reçue : finir() la retire. */
+          Object.keys(a).forEach(function(k){ if(a[k]&&a[k].rid===doc.request_id){ mien=a[k]; if(BUSY&&doc.type!=='avoir') attentePut(k,Object.assign({},mien,{vu:doc.num}));
+            else if(doc.type!=='avoir'||(window.nxAvoirs?nxAvoirs():[]).some(function(v){ return v.num===doc.num; })) attentePut(k,null); } });
+          /* PETITS-1 : le serveur a déjà des fichiers et cet appareil porte encore « à déposer » (dépôt refusé à chaque ouverture, bandeau sans fin) : la marque part,
+             et la copie du serveur, la seule qui fait foi, remplace celle d'ici */
+          if(doc.fichiers_hash){ if(f&&f.ecart){ var all=fichiers(); delete all[doc.num]; localStorage.setItem(FIL,JSON.stringify(all)); } else if(f&&f.aDeposer&&!f.depose) reprendreCopie(doc.id,doc.num); }
           else { SANS[doc.num]=1;
             /* ancienne copie sans marque, ou marquée à tort : le serveur n'a pas les fichiers, cet appareil les a → à déposer */
             if(f&&f.html&&f.xml){ if(!f.aDeposer||f.depose){ f.aDeposer=doc.id; delete f.depose; fichiersPut(doc.num,f); } }
@@ -983,7 +998,7 @@
   function badge(){
     var foot=document.querySelector('.side .foot'); if(!foot) return;
     var b=document.getElementById('nxEmisBadge'); if(!b){ b=document.createElement('div'); b.id='nxEmisBadge'; b.style.cssText='margin-top:6px;font-size:11px;line-height:1.4'; foot.insertBefore(b,foot.firstChild); }
-    var m=mode(), n=Object.keys(attentes()).length, dbl=Object.keys(doublons());
+    var m=mode(), at=attentes(), n=Object.keys(at).filter(function(k){ return !(at[k]&&at[k].vu); }).length /* PETITS-1 : « vu » = déjà émise, au registre du serveur */, dbl=Object.keys(doublons());
     b.innerHTML=(m==='reel'?'<span style="color:#7de3a0">● Facturation réelle (numéros du serveur)</span>':m==='bloque'?'<span style="color:#ff9d9d">● Facturation bloquée : '+esc(RAISON[raisonBlocage()||INFO.raison]||'serveur')+'</span>':'<span style="color:#ffd58a">● Mode démonstration : numéros TEST'+(siretOk()?(decision()?' — facturation réelle à partir du '+esc(fr(decision().debut)):' — facturation réelle à démarrer (Paramètres)'):'')+'</span>')+
       (n?'<br><span style="color:#ffd58a">'+n+' facture(s) en attente d\'émission</span>':'')+(dbl.length?'<br><span style="color:#ff9d9d">Numéros en double : '+esc(dbl.join(', '))+'</span>':'');
   }
