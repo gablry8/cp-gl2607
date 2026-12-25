@@ -65,6 +65,7 @@ async function ouvrir(o = {}) {
     new MutationObserver(noter).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
   }, cles);
   const p = A.p = await ctx.newPage();
+  if (RALENTI > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: RALENTI });
   p.on('pageerror', (e) => A.errs.push('PAGEERR ' + e.message));
   p.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) A.errs.push('CSP ' + m.text().slice(0, 160)); });
   p.on('dialog', (d) => d.accept().catch((e) => A.errs.push('DIALOG ' + e.message)));
@@ -108,7 +109,9 @@ const BTN_EXPORT = '#nxaCarteExport button[data-action="exporter"]', BTN_TARD = 
 
 const taches = [];
 const auPlus = (q, ms) => { let m; return Promise.race([q, new Promise((_, ko) => { m = setTimeout(() => ko(new Error('bloqué plus de ' + ms / 1000 + ' s')), ms); })]).finally(() => clearTimeout(m)); };
-const essai = (nom, f) => taches.push(async () => { const L = [], t0 = Date.now(); try { await auPlus(f(async (o) => { const A = await ouvrir(o); L.push(A); return A; }), 120000); } catch (e) { r(nom + ' — essai interrompu', false, String((e && e.stack) || e).slice(0, 300)); }
+/* débogage (PETITS-1) : CP_AG_ESSAIS=« bout de nom » ne joue que ces essais ; CP_AG_RALENTI=4 ralentit le processeur de chaque page (Chromium) */
+const CHOIX = process.env.CP_AG_ESSAIS || '', RALENTI = +(process.env.CP_AG_RALENTI || 1);
+const essai = (nom, f) => (!CHOIX || nom.includes(CHOIX)) && taches.push(async () => { const L = [], t0 = Date.now(); try { await auPlus(f(async (o) => { const A = await ouvrir(o); L.push(A); return A; }), 120000); } catch (e) { r(nom + ' — essai interrompu', false, String((e && e.stack) || e).slice(0, 300)); }
   const errs = L.flatMap((A) => A.errs); r(nom + ' : aucune erreur JavaScript ni refus de la CSP', errs.length === 0, errs.slice(0, 4).join(' | '));
   for (const A of L) await auPlus(A.ctx.close(), 10000).catch((e) => console.log('INFO  fermeture : ' + nom + ' ' + e.message));
   console.log('INFO  ' + nom + ' : ' + Math.round((Date.now() - t0) / 1000) + ' s'); });
@@ -144,9 +147,9 @@ essai('AG2 — Plus tard', async (O) => {
   await a.rouvrir(H + JOUR); const e3 = { ...(await releve(a)), ...(await garde()) }; r('AG2 — « Plus tard », appli rouverte le lendemain : la carte revient', c === true && e3.la && e3.s < 10 && e3.jour > REF.jour && e3.reporte === REF.jour, e3); });
 essai('AG2 — heure corrigée en arrière', async (O) => {
   /* l'ordinateur recale son heure de 5 s pendant la première lecture ; appli ROUVERTE, sans rien à envoyer : un seul échange, donc aucun rattrapage par l'envoi suivant */
-  const S = serveur(), a = await O({ S }); await aLa(a); await a.rouvrir(H + HEURE); await attendre(a, carte, (x) => /✓/.test(x.lbl)); await a.p.waitForTimeout(6000); const n = S.envois.length; S.latence = 1500;
+  const S = serveur(), a = await O({ S }); await aLa(a); await a.rouvrir(H + HEURE); await attendre(a, carte, (x) => /✓/.test(x.lbl)); const f0 = await envoisFinis(a), n = S.envois.length; S.latence = 1500;
   await a.rouvrir(H + 2 * HEURE); await a.p.clock.setSystemTime(new Date(H + 2 * HEURE - 5000)); const e = await releve(a);
-  r('AG2 — heure de l\'ordinateur corrigée en arrière pendant la première lecture : la carte vient quand même', e.la && e.s < 10 && S.envois.length === n, { ...e, envois: S.envois.length - n }); });
+  r('AG2 — heure de l\'ordinateur corrigée en arrière pendant la première lecture : la carte vient quand même', f0.fini && e.la && e.s < 10 && S.envois.length === n, { ...e, f0, envois: S.envois.length - n }); });
 essai('AG2 — appli laissée ouverte', async (O) => {
   const a = await O(); await aLa(a); await cliquer(a, BTN_TARD); await a.p.clock.fastForward(JOUR); await lire(a, () => { document.dispatchEvent(new Event('visibilitychange')); }); const e = await aLa(a);
   r('AG2 — « Plus tard », PC resté allumé : la carte revient le lendemain au retour sur l\'appli', e.la, e); });
