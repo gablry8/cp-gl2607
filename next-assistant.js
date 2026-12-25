@@ -786,15 +786,16 @@
       var indispo=function(raison){ if(n===SAUV_N) copies.textContent='Indisponible : '+raison+'.'; };
       if(!cloudOk()) return indispo('pas connecté au cloud');
       if(navigator.onLine===false) return indispo('pas de réseau');
-      var ecrit=Date.parse((lsGet('cp2_sync',{})||{}).lastRemote||''), echange=cpSanteLire().derniereSynchroOk||0; /* lus AVANT la demande : un envoi fini entre-temps ne donne pas de fausse alerte */
+      var sante=cpSanteLire(), change=sante.dernierEnvoiChange||0, echange=sante.derniereSynchroOk||0; /* lus AVANT la demande : un envoi fini entre-temps ne donne pas de fausse alerte */
       sb.from('climpilot_backups').select('created_at,raison').order('created_at',{ascending:false}).limit(1000).then(function(r){
         if(n!==SAUV_N) return;
         if(!r||r.error){ console.warn('ClimPilot (P11) lecture des copies :',r&&r.error&&(r.error.code||r.error.message)); return indispo('le serveur ne répond pas'); }
         var rows=r.data||[], q=rows.filter(function(b){ return b.raison==='quotidienne'; })[0], t=q?Date.parse(q.created_at):NaN;
         copies.textContent=(q?'Dernière copie quotidienne : le '+quand(q.created_at):'Aucune copie quotidienne pour l\'instant')+(rows.length?' ; '+rows.length+' copie'+(rows.length>1?'s':'')+' en tout':'')+'. Elles sont dans la même base : elles ne protègent ni d\'une suppression du projet, ni le registre des factures.';
         /* le serveur copie l'état au premier changement reçu, au plus toutes les 20 h. Alerte si la dernière copie a plus de 48 h, que cet appareil a parlé au serveur
-           depuis moins de 24 h, ET que des données ont été écrites plus de 24 h après cette copie : sans ce dernier point, quelques jours sans travailler donnaient une fausse alerte. */
-        if(q&&Date.now()-t>48*3600000&&Date.now()-echange<86400000&&ecrit-t>86400000){
+           depuis moins de 24 h, ET qu'un contenu CHANGÉ est parti d'ici plus de 24 h après cette copie : sans ce dernier point, quelques jours sans travailler donnaient une fausse alerte.
+           PETITS-1 (25/12/2026) : dernierEnvoiChange (index.html, pushState) remplace la date de l'état au serveur, qui avance aussi pour un envoi identique. Date inconnue : pas d'alerte. */
+        if(q&&change&&Date.now()-t>48*3600000&&Date.now()-echange<86400000&&change-t>86400000){
           var al=elt('div',copies.parentNode,{className:'nxa-state warn',textContent:'⚠ Des données ont été envoyées depuis, mais aucune nouvelle copie quotidienne n\'a été faite : à vérifier avec Claude. En attendant, fais un export complet.'}); al.dataset.alerte='1'; }
       }).then(null,function(x){ console.warn('ClimPilot (P11) lecture des copies :',x); indispo('le serveur ne répond pas'); });
     }catch(x){ console.warn('ClimPilot (P11) bloc Sauvegardes :',x); }
