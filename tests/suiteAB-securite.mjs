@@ -582,9 +582,9 @@ await bloc('AB10', async () => {
 /* ============================ AB12 — références golden inchangées sur la branche ============================ */
 await bloc('AB12', async () => {
   const g = G('AB12 golden');
-  /* empreintes des références figées (main du 10/11/2026, après P3 ; enveloppes.json : régénération approuvée par Gab le 12-13/12/2026, OUTILLAGE-6). Une régénération voulue par Gab se fait en changeant ces valeurs, en toute conscience. */
+  /* empreintes des références figées (main du 10/11/2026, après P3 ; enveloppes.json : régénération approuvée par Gab le 12-13/12/2026, OUTILLAGE-6 ; fusion-empreinte.txt : régénération approuvée par Gab le 25/12/2026, PETITS-2). Une régénération voulue par Gab se fait en changeant ces valeurs, en toute conscience. */
   const EMPREINTES = {
-    'calculs.json': '36b5bde0d8aaed79f733062a1a1fe00a512a070af1500d8fdcef870e9778bf18', 'enveloppes.json': 'b5d83e5473d17dc21cd37b9c952ae9c5515e3ec593c65cde2d2630584fd2d184', 'fusion-empreinte.txt': 'e5ce83cda99c7fc7b0d8ef4bf92cca9c03f43da6f139dc2a395892055e56b127',
+    'calculs.json': '36b5bde0d8aaed79f733062a1a1fe00a512a070af1500d8fdcef870e9778bf18', 'enveloppes.json': 'b5d83e5473d17dc21cd37b9c952ae9c5515e3ec593c65cde2d2630584fd2d184', 'fusion-empreinte.txt': '99ff3aa825f766aca688ba039fdc707e5b7c78cae0c4f13c54be2c9f5a0646a0',
     'documents/avoir-partiel.html': '5875a383f2afb553055b225de7511e3e19ce82de5b40f758d9d356836907dff0', 'documents/avoir-total.html': 'f72a025621964dbace037aab97e1a3c13050dc9b2203bdd9d40e75c4d7910fe8', 'documents/devis-v2.html': 'bf7acbde0180b0d7c3ed815f01adb1b90334370fc8c0a975d4255e1b68124b1b',
     'documents/facture-acompte.html': '58ffd424e69969d1c12f55e11c52f4a0fec0cdbdaaac39edde3d0da736e885c5', 'documents/facture-depannage.html': 'f0b47b88493806bffcc800e8d18ade49be3cc0fe8ddb11ae4828c6f203c19acc', 'documents/facture-solde-apres-acompte.html': '1f79aa3b5020ac157d0ac9a000a4b974514cc5f61703bda1e65ecd8ea2850b45',
     'documents/facture-solde-assujetti.html': '9d0a054b5c27bae3e91d48cb2373c11e8aac2a8d1f72bda6b3daa13b5dc32a13', 'documents/facture-solde-pro.html': 'd869f952d2345d61f3a652c0e3d35db3d7f6b2125cba0fd5f781faf5b9bb1c38',
