@@ -553,6 +553,7 @@
     var t='La facture '+doc.num+' avait déjà été émise et enregistrée sur le serveur (réponse perdue).\n\nLe document a été modifié depuis : c\'est la facture ENREGISTRÉE qui fait foi'+(fac&&fac.montant!=null?' (montant '+fac.montant+' €)':'')+', elle n\'est pas recalculée. Pour corriger le montant, fais un avoir.';
     try{ alert(t); }catch(e){ say(t); }
     if(!doc.fichiers_hash) ecartPut(doc.num,1);   /* AF1-B1a (B6) : le serveur n'a pas son PDF, et l'appareil en ferait un différent */
+    else if(fic&&fic.html) rangerFic(doc.num,fic);   /* AF1-B2 : le serveur a rangé son PDF avec son numéro : c'est celui-là */
     try{ window.nxEmisAssurerFichiers(doc.num).then(function(ok){ var f=fichiers()[doc.num]; if(ok&&f&&f.html) montrer(f.html,doc.date_doc); }); }catch(e){}
     return {num:doc.num,mode:'reel',repris:true,restaure:res};
   }
@@ -635,8 +636,8 @@
   };
   /* pour le registre des documents (next-addons.js) : {numéro : 'ici' = le PDF attend sur cet appareil, 'ecart' = réponse perdue puis contenu modifié (B6), 'ailleurs' =
      émise sur un autre appareil, 'perdue' = émise d'ICI, réponse perdue (demande gardée avec « vu », voir rapprocher) : le PDF est refait à la prochaine ouverture ;
-     émission encore en cours : 'ici'}. En mémoire, d'après le registre du serveur (rapprocher) ; relu à l'ouverture de l'écran tant qu'il en reste. */
-  window.nxEmisSansPdf=function(){ var o={}, all=fichiers(); Object.keys(SANS).forEach(function(n){ o[n]='ailleurs'; });
+     émission encore en cours : 'ici' ; 'avoir' = avoir demandé d'ICI, réponse perdue : le même formulaire le reprendra (AF1-B2)}. En mémoire, d'après le registre du serveur (rapprocher) ; relu à l'ouverture de l'écran tant qu'il en reste. */
+  window.nxEmisSansPdf=function(){ var o={}, all=fichiers(); Object.keys(SANS).forEach(function(n){ o[n]=SANS[n]!=='avoir'?'ailleurs':BUSY?'ici':'avoir'; });
     var a=attentes(); Object.keys(a).forEach(function(k){ var v=a[k]&&a[k].vu; if(v&&SANS[v]) o[v]=BUSY?'ici':'perdue'; }); aFaire(all).forEach(function(n){ o[n]='ici'; }); ecarts(all).forEach(function(n){ o[n]='ecart'; }); return o; };
   window.nxEmisSansPdfRelire=function(){
     if(!Object.keys(SANS).length||!cloud()||Date.now()-SANS_LU<20000) return; SANS_LU=Date.now();
@@ -828,8 +829,8 @@
             else if(doc.type!=='avoir'||(window.nxAvoirs?nxAvoirs():[]).some(function(v){ return v.num===doc.num; })) attentePut(k,null); } });
           /* PETITS-1 : le serveur a déjà des fichiers et cet appareil porte encore « à déposer » (dépôt refusé à chaque ouverture, bandeau sans fin) : la marque part,
              et la copie du serveur, la seule qui fait foi, remplace celle d'ici */
-          if(doc.fichiers_hash){ if(f&&f.ecart){ var all=fichiers(); delete all[doc.num]; localStorage.setItem(FIL,JSON.stringify(all)); } else if(f&&f.aDeposer&&!f.depose) reprendreCopie(doc.id,doc.num); }
-          else { SANS[doc.num]=1;
+          if(doc.fichiers_hash){ if(f&&f.ecart){ var all=fichiers(); delete all[doc.num]; localStorage.setItem(FIL,JSON.stringify(all)); } else if((f&&f.aDeposer&&!f.depose)||(mien&&!f&&!BUSY&&doc.type!=='avoir')) reprendreCopie(doc.id,doc.num); }   /* AF1-B2 : réponse perdue, le PDF est déjà au serveur */
+          else { SANS[doc.num]=mien&&doc.type==='avoir'?'avoir':1;   /* AF1-B2 : avoir demandé d'ici, pas d'un autre appareil */
             /* ancienne copie sans marque, ou marquée à tort : le serveur n'a pas les fichiers, cet appareil les a → à déposer */
             if(f&&f.html&&f.xml){ if(!f.aDeposer||f.depose){ f.aDeposer=doc.id; delete f.depose; fichiersPut(doc.num,f); } }
             else if(f&&f.ecart){ if(f.ecart===1&&annulees[doc.num]) ecartPut(doc.num,2); }

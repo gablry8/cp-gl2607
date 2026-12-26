@@ -177,6 +177,37 @@ for (const q of ['facture', 'avoir']) essai(11, 'AN11 — ' + q, async (O) => {
   r(`AN11 — ${q}, texte raccourci : ${av ? 'avoir' : 'facture'} n° 001, aucun trou`, S.docs.length === n0 + 1 && S.docs[n0].num === (av ? AV1 : F1) && complet(S.docs[n0]), S.docs.map((d) => d.num));
 });
 
+/* ================= AN12 — lot 3 : réponse perdue, puis chantier modifié ================= */
+const modifier = (A) => lire(A.S, A, () => { CTR.find((x) => x.id === 'ctr-an').notes = 'Note ajoutée après l\'émission'; save('cp2_contrats', CTR); });
+essai(12, 'AN12a', async (O) => {
+  const A = await O('tel', { tel: true }), S = A.S; S.perdreEmission.tel = true; await facturer(A, 'contrat'); S.perdreEmission.tel = false; const h = (S.docs[0] || {}).html; await modifier(A); await calme(S, A); await rouvrir(S, A); await A.p.waitForTimeout(1800); await calme(S, A);
+  const f = (await FIC(A))[F1] || {}, b = await bandeau(A), l = await ligneDocs(A, F1), x = await reimprimer(A, F1), att = await attentes(A);
+  r('AN12a — réponse perdue, note imprimée modifiée, appli rouverte : la facture est là avec le PDF du SERVEUR (celui d\'avant la modification), aucune alerte, rien en attente', !!h && f.html === h && f.depose === true && x === h && !x.includes('Note ajoutée') && b === '' && l.includes(F1) && !/PDF pas encore/.test(l) && att === '0|false' && S.docs.length === 1 && S.docs[0].html === h && DEP2(S) === 0, { f: Object.keys(f), memePdf: x === h, b, l, att });
+});
+essai(12, 'AN12b', async (O) => {
+  const A = await O('pc'), S = A.S; S.perdreEmission.pc = true; await facturer(A, 'contrat'); S.perdreEmission.pc = false; const h = (S.docs[0] || {}).html; await lire(S, A, () => { const c = CTR.find((x) => x.id === 'ctr-an'); c.prix = 180; c.notes = 'Autre note'; save('cp2_contrats', CTR); }); A.dialogues.length = 0; await noterImpressions(A); await facturer(A, 'contrat');
+  const imp = await imprimees(A), f = (await FIC(A))[F1] || {}, b = await bandeau(A), m = messages(A);
+  r('AN12b — réponse perdue, prix changé, même clic : la facture enregistrée est reprise (message d\'aujourd\'hui) et SON PDF s\'affiche ; aucune alerte', m.some((x) => /Le document a été modifié depuis/.test(x)) && imp.pop() === h && f.html === h && f.depose === true && b === '' && S.docs.length === 1 && DEP2(S) === 0, { m, f: Object.keys(f), b });
+  const v = await A.p.evaluate(() => CTR.find((c) => c.id === 'ctr-an').facs.map((x) => x.num + ' ' + x.montant).join()); r('AN12b — montant de la facture : celui du serveur (150 €)', v === F1 + ' 150', v);
+});
+essai(12, 'AN12c', async (O) => {
+  const A = await O('pc'), S = A.S; let lacher; S.retenirEmission.pc = new Promise((x) => { lacher = x; }); S.perdreEmission.pc = true; const e = await SORTES.contrat(A); for (let i = 0; i < 60 && !S.docs.length; i++) await A.p.waitForTimeout(100);
+  const n = () => S.journal.filter((x) => x.nom === 'climpilot_documents').length, l0 = n(); await A.p.evaluate(() => nxEmisConnexion()); for (let i = 0; i < 80 && n() === l0; i++) await A.p.waitForTimeout(100); await A.p.waitForTimeout(500); lacher(); await fini(A); S.retenirEmission.pc = null; S.perdreEmission.pc = false;
+  await rouvrir(S, A); await A.p.waitForTimeout(1800); await calme(S, A); const f = (await FIC(A))[F1] || {}, att = await attentes(A);
+  r('AN12c — rapprochement passé pendant l\'appel, réponse perdue, appli rouverte : une facture, son PDF repris du serveur, rien en attente', !e && S.docs.length === 1 && f.html === S.docs[0].html && f.depose === true && att === '0|false' && (await bandeau(A)) === '', { e, f: Object.keys(f), att });
+});
+
+/* ================= AN13 — lot 3 : avoir dont la réponse s'est perdue ================= */
+essai(13, 'AN13', async (O) => {
+  const A = await O('pc', { sansComplet: true }), S = A.S; await facturer(A, 'contrat'); await fermerPdf(A); S.perdreEmission.pc = true; await avoir(A, F1); S.perdreEmission.pc = false; await A.p.evaluate(() => closeModal('mAvoir')); await rouvrir(S, A); await A.p.waitForTimeout(1800); await calme(S, A);
+  /* l'avoir n'est pas encore dans les données de l'appareil : sa ligne est posée ici pour lire le texte que le registre lui donne */
+  let dansLesDonnees = null; const lireLigne = async () => { dansLesDonnees = await A.p.evaluate((n) => nxAvoirs().some((a) => a.num === n), AV1); await A.p.evaluate((n) => { const L = nxAvoirs(); if (!L.some((a) => a.num === n)) { window.__faux = { id: 'av-lecture', num: n, facNum: 'x', date: todayISO(), montant: 1, cli: {} }; L.push(window.__faux); } }, AV1); const t = await ligneDocs(A, AV1); await A.p.evaluate(() => { const L = nxAvoirs(), i = L.indexOf(window.__faux); if (i >= 0) L.splice(i, 1); }); return t; };
+  const o = await A.p.evaluate(() => nxEmisSansPdf()), l = await lireLigne();
+  r('AN13 — avoir demandé d\'ici, réponse perdue, ancien serveur : le registre ne dit plus « émise sur un autre appareil », il dit quoi faire', S.docs.length === 2 && !S.docs[1].fichiers_hash && l.includes('PDF pas encore sur le serveur (réponse perdue : refais le même avoir sur cet appareil, il reprendra celui-ci)') && !/autre appareil/.test(l), { o, l, dansLesDonnees });
+  await avoir(A, F1); await fermerPdf(A); const o2 = await A.p.evaluate(() => nxEmisSansPdf()), l2 = await ligneDocs(A, AV1); r('AN13 — même formulaire : le même avoir est repris avec son PDF, plus de ligne', S.docs.length === 2 && complet(S.docs[1]) && !o2[AV1] && l2.includes(AV1) && !/PDF pas encore/.test(l2), { o2, l2 });
+  const T = await O('tel', { S, tel: true }); S.docs[1].fichiers_hash = null; await T.p.evaluate(() => nxEmisRapprocher()); await calme(S, T); const o3 = await T.p.evaluate(() => nxEmisSansPdf()); r('AN13 — témoin : sur l\'AUTRE appareil, le même avoir sans PDF reste « émise sur un autre appareil »', o3[AV1] === 'ailleurs', o3);
+});
+
 /* ================= AN14 — PDF ou XML impossible à fabriquer avant l'appel ================= */
 for (const [cas, q] of [['PDF', 'contrat'], ['XML', 'contrat'], ['PDF', 'avoir'], ['XML', 'avoir']]) essai(14, `AN14 — ${cas}, ${q}`, async (O) => {
   const A = await O('pc'), S = A.S, av = q === 'avoir', num = av ? AV1 : F1; if (av) { await facturer(A, 'contrat'); await fermerPdf(A); } const n0 = S.demandes.length; S.fichiers.pc = 'reseau';
