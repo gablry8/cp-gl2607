@@ -155,6 +155,14 @@ Chaque correction a d'abord un test qui échoue sur l'ancien code (suite R), pui
 - Tests : suite R (R4, 5 contrôles), 3 échecs sur l'ancien code. Batterie complète : 526 réussis, 0 échec, 0 SKIP.
 
 ## Pas encore essayé
+- **AF1-B2 — le PDF et le XML rangés dans la même opération que le numéro (26/12/2026, branche `correctif/af1b2-fichiers`)** :
+  migration `supabase/migrations/20261226120000_emission_avec_fichiers.sql` : **une fonction de plus**, `cp_emettre_document_complet`, qui appelle
+  `cp_emettre_document` puis `cp_document_fichiers`. Fichiers refusés (erreur `CPF01`) : ni facture, ni numéro consommé. Rien d'existant ne change.
+  Script à coller sur TEST : `tests/supabase-test/9-emission-avec-fichiers-TEST.sql` (verrou par marqueur, **8 « OK »**) ; sur le réel, après l'essai :
+  `9-REEL-emission-avec-fichiers.sql` (refuse le projet TEST, mêmes 8 « OK ») ; retour arrière : `9-emission-avec-fichiers-retour-arriere.sql` (3 « OK »).
+  Les scripts s'arrêtent si `cp_emettre_document` ou `cp_document_fichiers` n'est pas celle du dépôt (comparée sans commentaires ni espaces).
+  Vérifié hors ligne seulement : PostgreSQL 16 local (49 tests), banc deux appareils (suite AN). L'appli marche avec ou sans le script.
+  Essai par Gabriel : `docs/ESSAI-REGROUPE-TEST.md`.
 - **PREUVE-SIGNATURE — signature : verrouillage complet d'une demande, création comprise (15/11/2026, branche `correctif/preuve-signature`)** :
   migration `supabase/migrations/20261115120000_preuve_signature.sql` (remplace seulement le code des fonctions de contrôle
   `cp_sig_guard` et `cp_sig_insert`). Le compte connecté ne peut plus rien modifier d'une demande de signature, sauf annuler une
