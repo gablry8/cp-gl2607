@@ -430,3 +430,13 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
 - **Une nouvelle écriture faite par l'appli toute seule** (sans geste de Gab) doit entrer dans la liste « CE QUE L'APPLI ÉCRIT SEULE », au-dessus de `cpNbAttente` (`index.html`), avec une ligne dans AL2.
   Sinon la pastille s'allume pour rien ; AL10 le voit si l'écriture a lieu à l'ouverture ou en changeant d'écran.
 - **suiteAK-factures.mjs** : AK4a vérifie « réponse perdue » au registre avant la réouverture ; AK1e attend que l'appli soit prête au lieu de 2,5 s ; `CP_AK_RALENTI=4` ralentit le processeur.
+
+## CORRECTIF-PETITS-2 (25/12/2026)
+- **suiteAM-deux-appareils.mjs** (≈ 35 s, 3 essais de front ; banc `banc-appareils.mjs`, horloge figée sur `REF`, données fictives) : une modification faite sur un appareil n'est plus effacée
+  par un autre qui n'y a pas touché. Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAM.json`) et la liste WebKit. `CP_AM_PARTIES=1,2` ne joue que ces parties.
+  AM1 charge la fusion et le compte seuls dans Node ; AM2 = l'histoire de la relecture, dans les deux sens (avec un témoin qui est vert aussi sur l'ancien code) ; AM3 suppression ; AM4 devis neuf ;
+  AM5 même client changé des deux côtés ; AM6 anciens `_ca` / `_n` et ancienne sauvegarde importée ; AM7 tous les écrans ouverts ; AM8 le compte ; AM9 la ligne de « À faire ».
+- **Un champ que l'appli complète seule** se déclare dans `cpChampCalcule` ou `cpChampDefaut` (`index.html`) : la fusion et le compte « pas encore envoyé » s'en servent tous les deux (`cpMemeFiche`).
+  AM7 devient rouge si un écran écrit seul un champ inconnu. La liste `CONNUS` de cet essai (`figEnv`, `facFig`, `ctrFaits`) est expliquée dans `docs/PETITS-2-COMPTE-RENDU.md` § 1.4 : ne pas l'allonger pour faire passer l'essai.
+- **suiteU-fusion.mjs** : `golden/fusion-empreinte.txt` régénéré avec l'accord de Gab (le texte des fonctions a changé, pas les résultats des cas).
+- **Lancer une suite à deux appareils à la main** : poser `CP_DANS_NETNS=1` dans l'espace réseau isolé, comme `run-all.sh`. Sans lui, les pages se croient hors ligne et rien ne part au serveur simulé.

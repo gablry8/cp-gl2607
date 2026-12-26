@@ -17,7 +17,7 @@ const H = Date.parse(REF.horloge), HEURE = 3600000, JOUR = 24 * HEURE, V1 = new 
 /* ================= AL1 / AL2 — la fonction pure, dans Node ================= */
 const src = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
 const bloc = (debut, fin) => { const a = src.indexOf(debut); if (a < 0) return ''; const b = src.indexOf(fin, a); return src.slice(a, b < 0 ? undefined : b); };
-let nb = null; try { const code = [bloc('\nconst CP_ID_OK', '\n/* S : texte venu'), bloc('\nfunction cpIdDerive(', '\nfunction cpIdsValider('), bloc('\nfunction cpMemeContenu(', '\nfunction cpEnvoiChange('), bloc('\nconst CP_ATT_CLES', '\n/* P3 (06/11/2026) — seconde passe')].join('\n');
+let nb = null; try { const code = [bloc('\nconst CP_ID_OK', '\n/* S : texte venu'), bloc('\nfunction cpIdDerive(', '\nfunction cpIdsValider('), bloc('\nfunction cpMemeContenu(', '\nfunction cpEnvoiChange('), bloc('\nfunction cpChampCalcule(', '\nfunction cpMergeArr('), bloc('\nconst CP_ATT_CLES', '\n/* P3 (06/11/2026) — seconde passe')].join('\n');
   nb = new Function(code + '\nreturn cpNbAttente;')(); } catch (e) { r('AL1 — cpNbAttente existe dans index.html et se charge seule dans Node', false, String(e.message)); }
 const DERIVE = (t) => { let h = 5381; for (const c of t) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return 'rep' + h.toString(36); };
 const NB = (b, l) => { try { return nb ? nb(b, l, H) : { n: 'cpNbAttente absente' }; } catch (e) { return { n: 'erreur ' + e.message }; } };
@@ -76,6 +76,7 @@ if (nb && partie(2)) {
     ['article supprimé', { cp2_prix_custom: [{ id: 'x1', nom: 'V', cat: 'E' }] }, { cp2_prix_custom: [] }, 1],
     ['devis accepté à la main', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'accepte', acceptedAt: H, figEnv: { bill: 1 } })] }, 1],
     ['devis signé sur l\'écran de l\'appareil (sans lien en ligne)', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'accepte', signature: { at: REF.horloge, nom: 'M.' } })] }, 1],
+    ['signature changée seule, sans lien en ligne (PETITS-2, lot 4)', { cp2_devis: [D('a', { statut: 'accepte', signature: { at: REF.horloge, nom: 'M.' } })] }, { cp2_devis: [D('a', { statut: 'accepte', signature: { at: REF.horloge, nom: 'Mme' } })] }, 1],
     ['devis signé en ligne PUIS planifié', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'accepte', signature: SIG, datePlanif: REF.jour })] }, 1],
     ['devis refusé à la main', { cp2_devis: [D('a')] }, { cp2_devis: [D('a', { statut: 'refuse' })] }, 1],
     ['facture du registre encaissée', { cp2_devis: [D('a', { facSolde: F() })], cp2_docs: DOC }, { cp2_devis: [D('a', { facSolde: F({ payeLe: REF.jour, mode: 'CB' }) })], cp2_docs: DOC }, 1],

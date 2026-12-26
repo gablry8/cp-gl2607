@@ -22,7 +22,7 @@ export const NON_RETENUES = {
 export const RETENUES = ['suiteA', 'suiteB', 'suiteC', 'suiteD-memoire', 'suiteE-avoirs', 'suiteG-virgule', 'suiteH-superpdp', 'suiteI-emission',
   'suiteJ-particuliers', 'suiteK-fiscal', 'suiteL-documents', 'suiteM-adresse-copie', 'suiteN-passage-reel', 'suiteO-objectifs', 'suiteP-ameliorations',
   'suiteR-fiabilite', 'suiteS-planning', 'suiteT-terrain', 'suiteU-fusion', 'suiteV-numerotation', 'suiteW-enveloppes', 'suiteY-golden-docs', 'suiteZ-golden',
-  'suiteAC-articles-absents', 'suiteAD-af1-pertes', 'suiteAE-p3-fusion', 'suiteAB-securite', 'suiteAI-panne', 'suiteAG-p11-sante', 'suiteAJ-fluides', 'suiteAK-factures', 'suiteAL-attente'];
+  'suiteAC-articles-absents', 'suiteAD-af1-pertes', 'suiteAE-p3-fusion', 'suiteAB-securite', 'suiteAI-panne', 'suiteAG-p11-sante', 'suiteAJ-fluides', 'suiteAK-factures', 'suiteAL-attente', 'suiteAM-deux-appareils'];
 
 /* message de WebKit (« Fetch API cannot load https://data.geopf.fr/… due to access control checks. ») pour une requête de géocodage ou
    d'itinéraire coupée par le banc (route abort de tests/lib.mjs et tests/banc-appareils.mjs) : la promesse est rattrapée par l'appli
@@ -50,6 +50,7 @@ export const CONNUS = [
   ...['suiteQ-recette', 'suiteAA-registre-illisible', 'suiteAE-p3-fusion'].map((suite) => ({ suite, nom: /^Aucune erreur JavaScript/, parties: true, detail: GEOPF_COUPE, cause: 'banc', raison: BRUIT_GEOPF })),
   { suite: 'suiteAK-factures', nom: /^AK\d[a-z]?.* : aucune erreur JavaScript$/, parties: true, detail: GEOPF_COUPE, cause: 'banc', raison: BRUIT_GEOPF }, // AF1-B1a (24/12/2026) : la suite garde toutes ses erreurs
   { suite: 'suiteAL-attente', nom: /^AL\d.* : aucune erreur JavaScript$/, parties: true, detail: GEOPF_COUPE, cause: 'banc', raison: BRUIT_GEOPF }, // AF1-B1b (25/12/2026)
+  { suite: 'suiteAM-deux-appareils', nom: /^AM\d.* : aucune erreur JavaScript$/, parties: true, detail: GEOPF_COUPE, cause: 'banc', raison: BRUIT_GEOPF }, // PETITS-2 (25/12/2026)
   { suite: 'suiteB', nom: /^Aucune erreur$/, parties: true, plafondParties: 6, detail: GEOPF_COUPE, cause: 'banc', raison: BRUIT_GEOPF },
   { suite: 'suiteQ-recette', nom: /^Demande d’avis faite depuis le téléphone \(message copié avec le lien Google\) : le client n’est plus proposé sur le PC$/, detail: /^\{"tel":\["M\. \\"Jojo\\" Martin","Boulangerie Dupré"\],"pc":\["Boulangerie Dupré"\],"lien":""\}$/, cause: 'banc', // valeur observée le 20/12 (données fictives du banc)
     raison: "le test relit le lien copié dans le presse-papiers : impossible sans les permissions clipboard, refusées par le WebKit de Playwright ; classé seulement pour la valeur observée exacte" },

@@ -13,7 +13,7 @@ function extraire(nom) {
 }
 /* P3 (06/11/2026) : la seconde passe (cpFusionEtats, états terminaux) est extraite si elle existe — sur l'ancien code, elle manque et les cas P3 sont rouges */
 const extraireOpt = (nom) => (src.indexOf('\nfunction ' + nom + '(') < 0 ? '' : extraire(nom));
-const code = ['cpStable', 'cpSame', 'cpIdArr', 'cpMergeArr', 'cpMerge'].map(extraire).concat([extraireOpt('cpFusionEtats'), extraireOpt('cpFusionLibelle')]).join('\n');
+const code = ['cpStable', 'cpSame', 'cpIdArr', 'cpMergeArr', 'cpMerge'].map(extraire).concat(['cpMemeContenu', 'cpChampCalcule', 'cpChampVide', 'cpChampDefaut', 'cpMemeFiche'].map(extraireOpt) /* PETITS-2 (25/12/2026) : « la même fiche ? », règle appelée par cpMergeArr */, [extraireOpt('cpFusionEtats'), extraireOpt('cpFusionLibelle')]).join('\n');
 const { cpMerge, cpMergeArr, cpFusionEtats, cpFusionLibelle } = new Function(code + '\nreturn {cpMerge, cpMergeArr, cpSame, cpIdArr, cpFusionEtats: typeof cpFusionEtats === "function" ? cpFusionEtats : null, cpFusionLibelle: typeof cpFusionLibelle === "function" ? cpFusionLibelle : null};')();
 const RES = []; const rec = (g, n, ok, d) => { RES.push({ group: g, name: n, ok: ok ? 'PASS' : 'FAIL', detail: d == null ? '' : (typeof d === 'string' ? d : JSON.stringify(d)) }); };
 const j = (o) => JSON.stringify(o);

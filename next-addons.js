@@ -248,7 +248,8 @@
        jamais été fait ; session pas encore lue ou en attente du réseau : rien ; pas connecté : comme avant. */
     if(SESS&&typeof window.nxaExportComplet==='function'){const t=Date.parse((nxaExportInfo()||{}).at||'');if(!(now-t<=7*86400000))out.push({id:'auto-bk',auto:true,priority:'medium',cat:'Sécurité',title:'Faire l’export complet',detail:isNaN(t)?'Jamais fait : garde un fichier hors de Supabase':'Dernier export complet il y a plus de 7 jours',action:()=>nxaExportComplet()});}
     else if(!cpCloudInconnu()){const lastBk=Number(localStorage.getItem('cp2_lastbackup')||0);if(!lastBk||now-lastBk>7*86400000)out.push({id:'auto-bk',auto:true,priority:'medium',cat:'Sécurité',title:'Faire une sauvegarde JSON',detail:'Dernière sauvegarde il y a plus de 7 jours',action:()=>exportJSON()});}
-    if(localStorage.getItem('cp2_dirty'))out.push({id:'auto-sync',auto:true,priority:'high',cat:'Cloud',title:'Données non synchronisées',detail:'Appuie sur “Synchroniser” quand le réseau est disponible',action:()=>pushState(true)});
+    /* PETITS-2 (25/12/2026) : même texte et même nombre que la barre du haut, grise ou rouge (cpPanneAfficher, index.html) ; rien si l'appli a seulement écrit seule */
+    if(_cpPanne.ligne)out.push({id:'auto-sync',auto:true,priority:'high',cat:'Cloud',title:_cpPanne.ligne,detail:'Touche › pour voir ce qui attend',action:()=>cpPanneExpliquer()});
     try{
       const need={};(DEVIS||[]).filter(d=>d.statut==='accepte').forEach(d=>compute(d).mat.forEach(m=>{need[m.nom]=(need[m.nom]||0)+Number(m.qte||0);}));
       const shortages=Object.keys(need).filter(n=>need[n]>Number((STOCK||{})[n]||0));
