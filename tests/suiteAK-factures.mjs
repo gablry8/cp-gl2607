@@ -43,7 +43,7 @@ r('Mise en place : données fabriquées (devis de 273 €, intervention, locatio
 /* o : reel (décision de démarrage prise), tel, connecte (défaut : oui), cles (clés posées en plus ; null = retirée), retenir (couche retenue dès l'ouverture), S (serveur déjà ouvert) */
 async function ouvrir(nom, o = {}) {
   const donnees = JSON.parse(j(o.reel === false ? K.sans : K.avec)); Object.entries(o.cles || {}).forEach(([k, v]) => { if (v === null) delete donnees[k]; else donnees[k] = v; });
-  const S = o.S || serveurCommun(REF.horloge); if (!S.etat) S.etat = { data: jsonb(donnees), updated_at: V1 };
+  const S = o.S || serveurCommun(REF.horloge); if (!S.etat) S.etat = { data: jsonb(donnees), updated_at: V1 }; if (o.sansComplet) S.sansComplet = true;
   const local = Object.assign({}, donnees, o.jamaisConnecte ? {} : { cp2_sync: { lastRemote: V1 }, cp2_sync_base: donnees }, o.appareil || {});
   const G2 = { porte: null, absente: o.absente || null };
   const avant = async (p, ctx) => {
@@ -76,7 +76,7 @@ const messages = (A) => A.dialogues.map((d) => d.msg);
 /* essais indépendants (un appareil et un serveur chacun), joués 3 à la fois ; bloqué plus de 90 s (temps réel) = échec */
 const taches = [], auPlus = (q, ms) => { let m; return Promise.race([q, new Promise((_, ko) => { m = setTimeout(() => ko(new Error('bloqué plus de ' + ms / 1000 + ' s')), ms); })]).finally(() => clearTimeout(m)); };
 const essai = (n, nom, f) => { if (partie(n)) taches.push(async () => { const L = [], t0 = Date.now();
-  try { await auPlus(f(async (dev, o) => { const A = await ouvrir(dev, o); L.push(A); return A; }), 90000); } catch (e) { r(nom + ' — essai interrompu', false, String((e && e.stack) || e).slice(0, 380)); }
+  try { await auPlus(f(async (dev, o) => { const A = await ouvrir(dev, Object.assign({ sansComplet: n >= 3 /* AF1-B2 : AK3 et AK4 vérifient le chemin en deux appels */ }, o)); L.push(A); return A; }), 90000); } catch (e) { r(nom + ' — essai interrompu', false, String((e && e.stack) || e).slice(0, 380)); }
   const errs = L.flatMap((A) => A.errs); r(nom + ' : aucune erreur JavaScript', errs.length === 0, errs.join(' | '));
   for (const A of L) await A.ctx.close().catch((e) => console.log('INFO  fermeture : ' + e.message)); console.log('INFO  ' + nom + ' : ' + Math.round((Date.now() - t0) / 1000) + ' s'); }); };
 async function jouerTout() { const f = async () => { while (taches.length) await taches.shift()(); }; await Promise.all([f(), f(), f()]); }
@@ -145,7 +145,7 @@ essai(1, 'AK1e', async (O) => {
 /* ================= AK2 — appareil pas connecté, SIRET manquant, décision introuvable (C-N3) ================= */
 const MSG_CLOUD = 'Facture NON émise : cet appareil n\'est pas connecté au cloud. La facturation réelle a démarré sur ce compte : une facture ne peut pas sortir d\'un appareil déconnecté. Connecte-toi au cloud, puis refais « Facturer ». Rien n\'a été facturé.';
 const F1 = 'F-' + AN + '-001', F2 = 'F-' + AN + '-002', T1 = 'TEST-F-' + AN + '-001', plat = (t) => String(t).replace(/\s+/g, ' ').trim();
-const appels = (A, nom) => A.S.journal.filter((x) => x.nom === nom).length;
+const appels = (A, nom) => A.S.journal.filter((x) => (nom === 'cp_emettre_document' ? /^cp_emettre_document/.test(x.nom) : x.nom === nom)).length;
 const modeDe = (A) => lire(A.S, A, () => { nxEmisBadge(); const m = nxEmisMode(), b = document.getElementById('nxEmisBadge'); return { mode: m.mode, raison: m.raison, badge: b ? b.innerText.split('\n')[0] : '' }; });
 const facturerContratEcran = async (A) => { await menu(A, 'contrats'); const e = await clic(A, '[onclick*="facturerContrat(\'ctr-ak\')"]'); await A.p.waitForTimeout(900); await calme(A.S, A); return e; };
 const avoirEcran = async (A, num) => { await A.p.evaluate((n) => nxavOpen(n), num); await A.p.waitForTimeout(200); const e = await clic(A, '#mAvoir button:has-text("Émettre")'); await A.p.waitForTimeout(900); await calme(A.S, A); return { e, txt: plat(await A.p.locator('#avErr').innerText().catch(() => '')) }; };

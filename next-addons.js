@@ -152,7 +152,7 @@
   }
   const NX_DOCS_PAGE=200;
   /* AF1-B1a : facture dont le serveur n'a pas encore le PDF (d'après son registre, lu par next-emission.js, gardé en mémoire) */
-  function nxSansPdf(o){return o?'<div class="sub2">⚠ PDF pas encore sur le serveur'+({ailleurs:' (émise sur un autre appareil)',ecart:' (contenu modifié depuis l\'émission)',perdue:' (réponse perdue : le PDF sera refait à la prochaine ouverture)'}[o]||'')+'</div>':'';}
+  function nxSansPdf(o){return o?'<div class="sub2">⚠ PDF pas encore sur le serveur'+({ailleurs:' (émise sur un autre appareil)',ecart:' (contenu modifié depuis l\'émission)',perdue:' (réponse perdue : le PDF sera refait à la prochaine ouverture)',avoir:' (réponse perdue : refais le même avoir sur cet appareil, il reprendra celui-ci)'}[o]||'')+'</div>':'';}
   function nxRenderDocs(){
     const box=document.getElementById('nxDocs');if(!box)return;
     if(typeof window.nxEmisSansPdfRelire==='function')window.nxEmisSansPdfRelire();

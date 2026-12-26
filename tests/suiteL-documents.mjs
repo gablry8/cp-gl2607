@@ -5,6 +5,7 @@ import { ecrireResultats } from './env.mjs';
 // sauvegarde au premier lancement de la 1.10, nouveaux champs des Paramètres.
 import {page,rec,RES,closeBrowser,seed} from './lib.mjs';
 import fs from 'fs';
+import { EMISSION_COMPLETE } from './emission-complete.mjs';
 const j=o=>JSON.stringify(o);
 const close=`(()=>{ const c=document.getElementById('nx-pdf-close'); if(c) c.click(); })()`;
 const PREP=`(function(){
@@ -16,11 +17,13 @@ const PREP=`(function(){
       d.id='L'+Math.random().toString(36).slice(2,8); d.num=src.num+'-'+d.id; delete d.facAcompte; delete d.facSolde; Object.assign(d,extra||{}); DEVIS.push(d); save(LS.devis,DEVIS); return d; },
     ent:o=>{ Object.assign(P.entreprise,o); } };
 })();`;
-const SRV=`(function(){ const srv={docs:[],appels:[],from:[]}; window.__srv=srv;
+const SRV=EMISSION_COMPLETE+`(function(){ const srv={docs:[],appels:[],from:[]}; window.__srv=srv;
+  const emission=a=>{ const an=+String(a.p_date).slice(0,4), k=srv.docs.length+1; const d={id:'doc'+k,request_id:a.p_request_id,serie:a.p_serie,annee:an,numero:k,num:a.p_serie+'-'+an+'-'+String(k).padStart(3,'0'),type:a.p_type,origine:'emis',date_doc:a.p_date,payload:JSON.parse(JSON.stringify(a.p_payload)),payload_hash:'h'};
+        srv.docs.push(d); return {data:{ok:true,deja:false,doc:d}}; };
   window.sb={rpc:(n,a)=>{ srv.appels.push(n);
       if(n==='cp_serveur_info') return Promise.resolve({data:{documents:true,version:'1.10'}});
-      if(n==='cp_emettre_document'){ const an=+String(a.p_date).slice(0,4), k=srv.docs.length+1; const d={id:'doc'+k,request_id:a.p_request_id,serie:a.p_serie,annee:an,numero:k,num:a.p_serie+'-'+an+'-'+String(k).padStart(3,'0'),type:a.p_type,origine:'emis',date_doc:a.p_date,payload:JSON.parse(JSON.stringify(a.p_payload)),payload_hash:'h'};
-        srv.docs.push(d); return Promise.resolve({data:{ok:true,deja:false,doc:d}}); }
+      if(n==='cp_emettre_document_complet') return Promise.resolve(cpEmissionComplete(a,emission,r=>srv.docs.find(d=>d.request_id===r)));
+      if(n==='cp_emettre_document') return Promise.resolve(emission(a));
       return Promise.resolve({data:{ok:true}}); },
     from:t=>{ srv.from.push(t); const q={select(){return q;},order(){return q;},eq(){return q;},or(){return q;},in(){return q;},gte(){return q;},lte(){return q;},limit(){return q;},insert(){ srv.from.push('insert:'+t); return q;},update(){return q;},single(){return Promise.resolve({data:null});},maybeSingle(){return Promise.resolve({data:null});},then(ok,ko){ return Promise.resolve({data:[]}).then(ok,ko); }}; return q; },
     auth:{getSession:()=>Promise.resolve({data:{session:null}})}};
@@ -141,7 +144,7 @@ await ctx.close();
 {
   const {p,ctx,errs}=await page({mobile:false});
   await seed(p); await p.evaluate(PREP); await p.evaluate(SRV);
-  const r=await p.evaluate(async c=>{ const out={}; const emis=()=>__srv.appels.filter(x=>x==='cp_emettre_document').length;
+  const r=await p.evaluate(async c=>{ const out={}; const emis=()=>__srv.appels.filter(x=>/^cp_emettre_document/.test(x)).length;
     L.ent({nom:'Entreprise Test',natureChantier:'a_confirmer',assurance:'',assuranceZone:'',decennale:'a_confirmer',mediateur:''});
     __dlg.length=0; let d=L.devis(); await facturerDevis(d.id,'solde'); eval(c); out.nature={emis:emis(),fac:!!DEVIS.find(x=>x.id===d.id).facSolde,msg:__dlg.some(m=>/nature de l.opération/.test(m))};
     L.ent({natureChantier:'S'}); __dlg.length=0; await facturerDevis(d.id,'solde'); eval(c); out.assur={emis:emis(),fac:!!DEVIS.find(x=>x.id===d.id).facSolde,msg:__dlg.some(m=>/NON émise/.test(m)&&/L132-1/.test(m))};
