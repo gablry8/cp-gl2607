@@ -1,7 +1,8 @@
 // Serveur Supabase SIMULÉ pour les suites I, N et R : mêmes règles que la migration SQL (cp_emettre_document & co),
 // testée, elle, sur un vrai PostgreSQL (tests/sql/test_migration.py). Injecté dans la page par p.evaluate(SERVEUR).
 /* serveur simulé, injecté dans la page (même règles que cp_emettre_document & co) */
-export const SERVEUR=`(function(){
+import { EMISSION_COMPLETE } from './emission-complete.mjs';
+export const SERVEUR=EMISSION_COMPLETE+`(function(){
   const srv={docs:[],seq:{},events:[],fichiers:{},appels:[],fail:{}};
   const jour=()=>todayISO();
   function doc(d){ return {id:d.id,request_id:d.request_id,serie:d.serie,annee:d.annee,numero:d.numero,num:d.num,type:d.type,origine:d.origine,date_doc:d.date_doc,payload:d.payload,payload_hash:'h'+d.id,fichiers_hash:d.fichiers_hash||null}; }
@@ -18,33 +19,44 @@ export const SERVEUR=`(function(){
   }
   /* forme exacte de supabase-js 2.117.3 (postgrest-js, fetch en échec, sans throwOnError) : promesse RÉSOLUE, status 0 */
   function erreurReseauBib(){ return {error:{message:'TypeError: Failed to fetch',details:'',hint:'',code:''},data:null,count:null,status:0,statusText:''}; }
+  /* règle de cp_emettre_document, sans attente : partagée avec cp_emettre_document_complet */
+  function emission(p){
+      if(!/^1\\.(1\\d|[2-9]\\d)/.test(p.p_client_version||'')) return {error:{message:'ClimPilot doit être mis à jour'}};
+      const ex=srv.docs.find(d=>d.request_id===p.p_request_id); if(ex) return {data:{ok:true,deja:true,doc:doc(ex)}};
+      /* C1 (21/10/2026) : une seule facture F vivante par source, solde cohérent avec l'acompte, pas d'acompte après le solde (migration une_facture_par_source) */
+      const refus=regleSource(p); if(refus) return {data:{ok:false,raison:refus.raison,doc:doc(refus.doc)}};
+      const an=+String(p.p_date).slice(0,4), k=p.p_serie+'|'+an;
+      const mx=Math.max(srv.seq[k]||0,...srv.docs.filter(d=>d.serie===p.p_serie&&d.annee===an).map(d=>d.numero),p.p_min_numero||0)+1; srv.seq[k]=mx;
+      const d={id:'doc'+(srv.docs.length+1),request_id:p.p_request_id,serie:p.p_serie,annee:an,numero:mx,num:p.p_serie+'-'+an+'-'+String(mx).padStart(3,'0'),type:p.p_type,origine:'emis',date_doc:p.p_date,payload:JSON.parse(JSON.stringify(p.p_payload))};
+      srv.docs.push(d); return {data:{ok:true,deja:false,doc:doc(d)}};
+  }
+  /* réponse d'une facture NEUVE perdue (elle EST enregistrée) */
+  function perdue(r){
+      if(!r.data||!r.data.ok||r.data.deja) return Promise.resolve(r);
+      if(srv.fail.perdreReponse){ srv.fail.perdreReponse=false; return Promise.reject(new Error('connexion coupée après l\\'enregistrement')); }
+      /* C1 (24/10/2026) : réponse perdue telle que la VRAIE bibliothèque la rend — supabase-js 2.117.3 (vendor) ne rejette pas
+         la promesse quand le réseau coupe : elle résout {error:{message:'TypeError: Failed to fetch'}, status:0}. Le document EST enregistré. */
+      if(srv.fail.perdreReponseBib){ srv.fail.perdreReponseBib=false; return Promise.resolve(erreurReseauBib()); }
+      return Promise.resolve(r);
+  }
   function rpc(name,p){ srv.appels.push(name);
     /* P0-suite (24/10/2026) : serveur « hors service » rendu comme la vraie bibliothèque — réponse RÉSOLUE {error, status:0}, pas une promesse rejetée
        (avant : Promise.reject(new Error('Failed to fetch')), forme que supabase-js 2.117.3 ne produit pas) */
     if(srv.fail.horsService) return Promise.resolve(erreurReseauBib());
     /* C1 (24/10/2026) : réseau coupé AVANT l'arrivée de la demande d'émission, rendu comme la vraie bibliothèque (rien d'enregistré) */
-    if(name==='cp_emettre_document'&&srv.fail.reseauCoupeBib){ srv.fail.reseauCoupeBib=false; return Promise.resolve(erreurReseauBib()); }
+    if(/^cp_emettre_document/.test(name)&&srv.fail.reseauCoupeBib){ srv.fail.reseauCoupeBib=false; return Promise.resolve(erreurReseauBib()); }
     if(name==='cp_serveur_info'){ if(srv.fail.migration) return Promise.resolve({error:{code:'PGRST202',message:'Could not find the function public.cp_serveur_info'}}); return Promise.resolve({data:{documents:true,version:'1.10'}}); }
     if(name==='cp_state_push'){ if(srv.fail.ancienServeur&&p.p_client_version) return Promise.resolve({error:{code:'PGRST202',message:'Could not find the function public.cp_state_push(p_client_version, ...)'}}); srv.dernierPush=p; return Promise.resolve({data:{ok:true,updated_at:new Date().toISOString()}}); }
+    /* AF1-B2 (26/12/2026) : numéro, PDF et XML dans la même opération ; srv.fail.sansComplet = serveur où cette fonction n'existe pas encore */
+    if(name==='cp_emettre_document_complet'){
+      if(srv.fail.migration||srv.fail.sansComplet) return Promise.resolve({error:{code:'PGRST202',message:'Could not find the function public.cp_emettre_document_complet'}});
+      return perdue(cpEmissionComplete(p,emission,r=>srv.docs.find(d=>d.request_id===r))); }
     if(name==='cp_emettre_document'){
       if(srv.fail.migration) return Promise.resolve({error:{code:'PGRST202',message:'Could not find the function'}});
-      if(!/^1\\.(1\\d|[2-9]\\d)/.test(p.p_client_version||'')) return Promise.resolve({error:{message:'ClimPilot doit être mis à jour'}});
-      const ex=srv.docs.find(d=>d.request_id===p.p_request_id); if(ex) return Promise.resolve({data:{ok:true,deja:true,doc:doc(ex)}});
-      /* C1 (21/10/2026) : une seule facture F vivante par source, solde cohérent avec l'acompte, pas d'acompte après le solde (migration une_facture_par_source) */
-      const refus=regleSource(p); if(refus) return Promise.resolve({data:{ok:false,raison:refus.raison,doc:doc(refus.doc)}});
-      const an=+String(p.p_date).slice(0,4), k=p.p_serie+'|'+an;
-      const mx=Math.max(srv.seq[k]||0,...srv.docs.filter(d=>d.serie===p.p_serie&&d.annee===an).map(d=>d.numero),p.p_min_numero||0)+1; srv.seq[k]=mx;
-      const d={id:'doc'+(srv.docs.length+1),request_id:p.p_request_id,serie:p.p_serie,annee:an,numero:mx,num:p.p_serie+'-'+an+'-'+String(mx).padStart(3,'0'),type:p.p_type,origine:'emis',date_doc:p.p_date,payload:JSON.parse(JSON.stringify(p.p_payload))};
-      srv.docs.push(d);
-      if(srv.fail.perdreReponse){ srv.fail.perdreReponse=false; return Promise.reject(new Error('connexion coupée après l\\'enregistrement')); }
-      /* C1 (24/10/2026) : réponse perdue telle que la VRAIE bibliothèque la rend — supabase-js 2.117.3 (vendor) ne rejette pas
-         la promesse quand le réseau coupe : elle résout {error:{message:'TypeError: Failed to fetch'}, status:0}. Le document EST enregistré. */
-      if(srv.fail.perdreReponseBib){ srv.fail.perdreReponseBib=false; return Promise.resolve(erreurReseauBib()); }
-      return Promise.resolve({data:{ok:true,deja:false,doc:doc(d)}});
-    }
+      return perdue(emission(p)); }
     if(name==='cp_document_fichiers'){ const d=srv.docs.find(x=>x.id===p.p_id); if(!d) return Promise.resolve({error:{message:'introuvable'}});
-      if(d.fichiers_hash&&d.fichiers_hash!==(p.p_html+'|'+p.p_xml).length+'') return Promise.resolve({error:{message:'déjà enregistrés'}});
-      d.html=p.p_html; d.xml=p.p_xml; d.fichiers_hash=(p.p_html+'|'+p.p_xml).length+''; return Promise.resolve({data:{ok:true}}); }
+      const h=cpEmpreinteFichiers(p.p_html,p.p_xml); if(d.fichiers_hash&&d.fichiers_hash!==h) return Promise.resolve({error:{message:'déjà enregistrés'}});
+      d.html=p.p_html; d.xml=p.p_xml; d.fichiers_hash=h; return Promise.resolve({data:{ok:true}}); }
     if(name==='cp_document_evenement'){ if(!srv.events.some(e=>e.rid===p.p_request_id)) srv.events.push({rid:p.p_request_id,doc:p.p_document_id,type:p.p_type,donnees:p.p_donnees}); return Promise.resolve({data:{ok:true}}); }
     if(name==='cp_importer_ancien'){ const ex=srv.docs.find(d=>d.request_id===p.p_request_id); if(ex) return Promise.resolve({data:{ok:true,deja:true,doc:doc(ex)}});
       const m=/^(F|AV)-(\\d{4})-(\\d+)$/.exec(p.p_num); const d={id:'doc'+(srv.docs.length+1),request_id:p.p_request_id,serie:m[1],annee:+m[2],numero:+m[3],num:p.p_num,type:p.p_type,origine:'reconstitue',date_doc:p.p_date,payload:p.p_payload};

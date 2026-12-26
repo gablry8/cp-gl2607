@@ -2,16 +2,19 @@ import { ecrireResultats } from './env.mjs';
 // Suite H — plateforme agréée SUPER PDP (écran « Facture électronique »), serveur simulé
 import {page,rec,RES,closeBrowser,seed} from './lib.mjs';
 import fs from 'fs';
+import { EMISSION_COMPLETE } from './emission-complete.mjs';
 
 /* faux serveur : remplace sb.functions.invoke ; mémorise les appels */
-const MOCK=`(function(env){
+const MOCK=`(function(env){ ${EMISSION_COMPLETE}
   const chain=()=>{ const f=function(){ return P; }; const P=new Proxy(f,{get(t,k){ if(k==='then') return (res)=>Promise.resolve({data:[],error:null}).then(res); return chain(); },apply(){ return P; }}); return P; };
   window.__calls=[]; window.__state={connecte:false,env:env,valid:true,sent:0};
   const docs=[], seq={};
-  const rpc=async(name,p)=>{ if(name==='cp_serveur_info') return {data:{documents:true}};
-    if(name==='cp_emettre_document'){ const ex=docs.find(d=>d.request_id===p.p_request_id); if(ex) return {data:{ok:true,deja:true,doc:ex}};
+  const emission=p=>{ const ex=docs.find(d=>d.request_id===p.p_request_id); if(ex) return {data:{ok:true,deja:true,doc:ex}};
       const an=+String(p.p_date).slice(0,4), k=p.p_serie+an, n=(seq[k]=Math.max(seq[k]||0,p.p_min_numero||0)+1);
-      const d={id:'d'+(docs.length+1),request_id:p.p_request_id,num:p.p_serie+'-'+an+'-'+String(n).padStart(3,'0'),type:p.p_type,origine:'emis',payload:p.p_payload,payload_hash:'h'}; docs.push(d); return {data:{ok:true,deja:false,doc:d}}; }
+      const d={id:'d'+(docs.length+1),request_id:p.p_request_id,num:p.p_serie+'-'+an+'-'+String(n).padStart(3,'0'),type:p.p_type,origine:'emis',payload:p.p_payload,payload_hash:'h'}; docs.push(d); return {data:{ok:true,deja:false,doc:d}}; };
+  const rpc=async(name,p)=>{ if(name==='cp_serveur_info') return {data:{documents:true}};
+    if(name==='cp_emettre_document_complet') return cpEmissionComplete(p,emission,r=>docs.find(d=>d.request_id===r));
+    if(name==='cp_emettre_document') return emission(p);
     if(name==='cp_document_fichiers'||name==='cp_document_evenement'||name==='cp_importer_ancien') return {data:{ok:true,doc:{id:'x'}}};
     if(name==='cp_state_push') return {data:{ok:true,updated_at:new Date().toISOString()}};
     return {data:null}; };

@@ -5,6 +5,7 @@ import { ecrireResultats } from './env.mjs';
 // rétractation selon le mode, contrat de dépannage avant travaux, remise de l'exemplaire avec preuve.
 import {page,rec,RES,closeBrowser,seed,getBrowser,sansBibliothequesCloud,REF} from './lib.mjs';
 import fs from 'fs';
+import { EMISSION_COMPLETE } from './emission-complete.mjs';
 
 /* boîtes de dialogue simulées dans la page + petites aides */
 const PREP=`(function(){
@@ -232,17 +233,19 @@ await ctx.close();
 {
   const {p,ctx,errs}=await page({mobile:false});
   await seed(p); await p.evaluate(PREP);
-  await p.evaluate(`(function(){ const srv={docs:[],appels:[]}; window.__srv=srv;
+  await p.evaluate(EMISSION_COMPLETE+`(function(){ const srv={docs:[],appels:[]}; window.__srv=srv;
+    const emission=a=>{ const ex=srv.docs.find(d=>d.request_id===a.p_request_id); const an=+String(a.p_date).slice(0,4);
+        const d=ex||{id:'doc'+(srv.docs.length+1),request_id:a.p_request_id,serie:a.p_serie,annee:an,numero:srv.docs.length+1,num:a.p_serie+'-'+an+'-'+String(srv.docs.length+1).padStart(3,'0'),type:a.p_type,origine:'emis',date_doc:a.p_date,payload:JSON.parse(JSON.stringify(a.p_payload))};
+        if(!ex) srv.docs.push(d); return {data:{ok:true,deja:!!ex,doc:Object.assign({payload_hash:'h'},d)}}; };
     window.sb={rpc:(n,a)=>{ srv.appels.push(n);
       if(n==='cp_serveur_info') return Promise.resolve({data:{documents:true,version:'1.10'}});
-      if(n==='cp_emettre_document'){ const ex=srv.docs.find(d=>d.request_id===a.p_request_id); const an=+String(a.p_date).slice(0,4);
-        const d=ex||{id:'doc'+(srv.docs.length+1),request_id:a.p_request_id,serie:a.p_serie,annee:an,numero:srv.docs.length+1,num:a.p_serie+'-'+an+'-'+String(srv.docs.length+1).padStart(3,'0'),type:a.p_type,origine:'emis',date_doc:a.p_date,payload:JSON.parse(JSON.stringify(a.p_payload))};
-        if(!ex) srv.docs.push(d); return Promise.resolve({data:{ok:true,deja:!!ex,doc:Object.assign({payload_hash:'h'},d)}}); }
+      if(n==='cp_emettre_document_complet') return Promise.resolve(cpEmissionComplete(a,emission,r=>srv.docs.find(d=>d.request_id===r)));
+      if(n==='cp_emettre_document') return Promise.resolve(emission(a));
       return Promise.resolve({data:{ok:true}}); },
       from:()=>{ const q={select(){return q;},order(){return q;},eq(){return q;},or(){return q;},in(){return q;},gte(){return q;},lte(){return q;},limit(){return q;},maybeSingle(){return Promise.resolve({data:null});},then(ok,ko){ return Promise.resolve({data:[]}).then(ok,ko); }}; return q; },
       auth:{getSession:()=>Promise.resolve({data:{session:null}})}};
     window.SESS={user:{id:'u1',email:'test@test'}}; localStorage.setItem('cp2_facturation',JSON.stringify({debut:todayISO(),decideLe:'test',anciens:{},renommes:{},v:1})); /* 1.10 : facturation réelle démarrée explicitement */ Object.assign(P.entreprise,{nom:'Entreprise Test',siret:'12345678900012',natureChantier:'S',assurance:'Assureur Test n° 0001',assuranceZone:'France métropolitaine' /* 1.10 : mentions exigées en mode réel (suite L) */}); })();`);
-  const r=await p.evaluate(async c=>{ J.reset(); const a=J.devis(null); await facturerDevis(a.id,'solde'); eval(c); const appels0=__srv.appels.filter(x=>x==='cp_emettre_document').length;
+  const r=await p.evaluate(async c=>{ J.reset(); const a=J.devis(null); await facturerDevis(a.id,'solde'); eval(c); const appels0=__srv.appels.filter(x=>/^cp_emettre_document/.test(x)).length;
     J.reset(); const b=J.devis({mode:'hors_etablissement',date:todayISO()}); await facturerDevis(b.id,'solde'); eval(c);
     const f=DEVIS.find(x=>x.id===b.id).facSolde, sd=__srv.docs[0];
     return {appels0,mode:nxEmisMode().mode,num:f&&f.num,srvExig:sd&&sd.payload&&sd.payload.fac&&sd.payload.fac.exigibleLe,modelEch:sd&&sd.payload&&sd.payload.model&&sd.payload.model.echeance,attendu:J.iso(8)}; },close);

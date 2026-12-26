@@ -13,6 +13,7 @@ import fs from 'fs';
 import { lancerNavigateur, devices, URL_LOCALE, out } from './env.mjs';
 import { sansBibliothequesCloud } from './lib.mjs';
 import { serveurAuth, FAUX_AUTH_PAGE } from './faux-auth.mjs';
+import { cpEmissionComplete, cpEmpreinteFichiers, ABSENTE } from './emission-complete.mjs';
 
 const c = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
 /* comme une colonne jsonb de PostgreSQL : l'ordre des clés d'un objet n'est pas gardé (clés triées par longueur, puis
@@ -51,7 +52,8 @@ export function serveurCommun(debutISO, opts = {}) {
      comme supabase-js : {error, status:0}), 'refus' (refus du serveur) ; S.perdreEmission[dev] : la facture est enregistrée, la réponse n'arrive pas ;
      S.depots = tous les appels à cp_document_fichiers.
      PETITS-1 (25/12/2026) : S.fichiers[dev] = '401' (jeton refusé) ou '503' (serveur en panne) ; S.retenirEmission[dev] = promesse : la facture est
-     enregistrée, et la réponse (la vraie, ou la perdue de S.perdreEmission) n'arrive qu'une fois la promesse tenue. */
+     enregistrée, et la réponse (la vraie, ou la perdue de S.perdreEmission) n'arrive qu'une fois la promesse tenue.
+     AF1-B2 (26/12/2026) : S.sansComplet = true : serveur où cp_emettre_document_complet n'existe pas encore (chemin en deux appels). */
   const S = { fichiers: {}, perdreEmission: {}, retenirEmission: {}, depots: [], etat: null, etatBloque: {}, n: 0, docs: [], seq: {}, events: [], coupe: {}, latence: {}, journal: [], enCours: {}, ecritures: 0, conflits: 0, historique: [] };
   const t0 = Date.parse(debutISO || '2027-09-15T06:30:00Z');
   const horodatage = () => new Date(t0 + ++S.n * 1000).toISOString();
@@ -66,6 +68,7 @@ export function serveurCommun(debutISO, opts = {}) {
       S.historique.push({ dev, ts, cles: Object.keys(p.p_data || {}).sort() });
       return { data: { ok: true, updated_at: ts } };
     }
+    if (nom === 'cp_emettre_document_complet') return cpEmissionComplete(p, (q) => rpc(dev, 'cp_emettre_document', q), (id) => S.docs.find((d) => d.request_id === id));
     if (nom === 'cp_emettre_document') {
       if (!/^1\.(1\d|[2-9]\d)/.test(p.p_client_version || '')) return { error: { message: 'ClimPilot doit être mis à jour' } };
       const ex = S.docs.find((d) => d.request_id === p.p_request_id); if (ex) return { data: { ok: true, deja: true, doc: pub(ex) } };
@@ -78,7 +81,7 @@ export function serveurCommun(debutISO, opts = {}) {
     }
     if (nom === 'cp_document_fichiers') {
       const d = S.docs.find((x) => x.id === p.p_id); if (!d) return { error: { message: 'introuvable' } };
-      const h = String((p.p_html || '').length + (p.p_xml || '').length);
+      const h = cpEmpreinteFichiers(p.p_html, p.p_xml);
       if (d.fichiers_hash && d.fichiers_hash !== h) return { error: { message: 'déjà enregistrés' } };
       d.html = p.p_html; d.xml = p.p_xml; d.fichiers_hash = h; return { data: { ok: true } };
     }
@@ -135,7 +138,8 @@ export function serveurCommun(debutISO, opts = {}) {
         if (f === 'refus') return { error: { message: 'fichier refusé (essai)', code: '42501' }, status: 403 };
         if (f === '401') return { error: { message: 'JWT expired', code: 'PGRST303' }, status: 401 };
         if (f === '503') return { error: { message: 'Service Unavailable' }, status: 503 }; }
-      if (sorte === 'rpc' && a === 'cp_emettre_document' && (S.perdreEmission[dev] || S.retenirEmission[dev])) { const rep = rpc(dev, a, b || {}), perdue = S.perdreEmission[dev];
+      if (sorte === 'rpc' && a === 'cp_emettre_document_complet' && S.sansComplet) return ABSENTE;
+      if (sorte === 'rpc' && /^cp_emettre_document/.test(a) && (S.perdreEmission[dev] || S.retenirEmission[dev])) { const rep = rpc(dev, a, b || {}), perdue = S.perdreEmission[dev];
         if (S.retenirEmission[dev]) await S.retenirEmission[dev];
         return perdue ? { error: { message: 'TypeError: Failed to fetch' }, status: 0 } : rep; }
       return sorte === 'rpc' ? rpc(dev, a, b || {}) : from(a || {});

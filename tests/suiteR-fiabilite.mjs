@@ -212,9 +212,9 @@ const IDS=['aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-00000
   const rb=await p.evaluate(async c=>{ const d=__nouveauDevis(), an=+todayISO().slice(0,4);
     __srv.docs.push({id:'docAutre',request_id:'demande-autre-appareil',serie:'F',annee:an,numero:2,num:'F-'+an+'-002',type:'facture',origine:'emis',date_doc:todayISO(),
       payload:{v:1,src:{k:'devis',id:d.id,w:'solde'},type:'facture',date:todayISO(),fac:{num:'',date:todayISO(),montant:123.45,payeLe:null,mode:''}}});
-    __srv.seq['F|'+an]=2; const n0=__srv.docs.length, a0=__srv.appels.filter(x=>x==='cp_emettre_document').length;
+    __srv.seq['F|'+an]=2; const n0=__srv.docs.length, a0=__srv.appels.filter(x=>/^cp_emettre_document/.test(x)).length;
     await facturerDevis(d.id,'solde'); eval(c);
-    return {num:d.facSolde&&d.facSolde.num,docs:__srv.docs.length-n0,appels:__srv.appels.filter(x=>x==='cp_emettre_document').length-a0}; },close);
+    return {num:d.facSolde&&d.facSolde.num,docs:__srv.docs.length-n0,appels:__srv.appels.filter(x=>/^cp_emettre_document/.test(x)).length-a0}; },close);
   const mb=dlg.join(' | ');
   rec('Émission (fiabilité)','Déjà émise pour ce devis sur un autre appareil : facture reprise, aucun doublon',/^F-\d{4}-002$/.test(rb.num||'')&&rb.docs===0&&rb.appels===0&&/Déjà facturé|DÉJÀ émise/i.test(mb),j({rb,mb}));
   /* c) l'ancienne facture de ce devis a été annulée par un avoir : une nouvelle facture reste possible */
@@ -233,9 +233,9 @@ const IDS=['aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-00000
      (avant : « le serveur décide », et il ne décidait rien — un téléphone pas à jour pouvait émettre un 2e solde) */
   dlg.length=0;
   const rd=await p.evaluate(async c=>{ const d=__nouveauDevis();
-    __srv.fail.climpilot_documents=true; const a0=__srv.appels.filter(x=>x==='cp_emettre_document').length, n0=__srv.docs.length;
+    __srv.fail.climpilot_documents=true; const a0=__srv.appels.filter(x=>/^cp_emettre_document/.test(x)).length, n0=__srv.docs.length;
     await facturerDevis(d.id,'solde'); eval(c); __srv.fail.climpilot_documents=false;
-    return {num:d.facSolde&&d.facSolde.num,appels:__srv.appels.filter(x=>x==='cp_emettre_document').length-a0,nouveaux:__srv.docs.length-n0}; },close);
+    return {num:d.facSolde&&d.facSolde.num,appels:__srv.appels.filter(x=>/^cp_emettre_document/.test(x)).length-a0,nouveaux:__srv.docs.length-n0}; },close);
   rec('Émission (fiabilité)','Registre du serveur illisible : rien n\'est émis, aucune demande au serveur, message « impossible de vérifier » (C1)',rd.appels===0&&rd.nouveaux===0&&!rd.num&&/impossible de v[ée]rifier le registre/i.test(dlg.join(' | ')),j({rd,dlg:dlg.join(' | ')}));
   rec('Émission (fiabilité)','Aucune erreur JavaScript',errs.length===0,errs.join(' | '));
   await ctx.close();
