@@ -2124,7 +2124,8 @@ function editClient(id){const c=id?CLIENTS.find(x=>x.id===id):{};document.getEle
   openModal('mClient');}
 function saveClient(){const id=document.getElementById('mc_id').value;const o={id:id||uid(),nom:document.getElementById('mc_nom').value.trim(),type:document.getElementById('mc_type').value,tel:document.getElementById('mc_tel').value,mail:document.getElementById('mc_mail').value,adr:document.getElementById('mc_adr').value,ville:document.getElementById('mc_ville').value,siren:document.getElementById('mc_siren').value.trim(),notes:document.getElementById('mc_notes').value};
   if(!o.nom){alert('Le nom est obligatoire.');return;}
-  const i=CLIENTS.findIndex(c=>c.id===o.id);if(i>=0)CLIENTS[i]=o;else CLIENTS.push(o);save(LS.clients,CLIENTS);closeModal('mClient');renderClients();toast('Client enregistré');}
+  const i=CLIENTS.findIndex(c=>c.id===o.id);if(i>=0)CLIENTS[i]=Object.assign({},CLIENTS[i],o);else CLIENTS.push(o); /* PETITS-3 (lot 2) : garde ce que le formulaire n'affiche pas (dernière zone…), comme saveCtr */
+  save(LS.clients,CLIENTS);closeModal('mClient');renderClients();toast('Client enregistré');}
 function delClient(id){if(!confirm('Supprimer ce client ?'))return;CLIENTS=CLIENTS.filter(c=>c.id!==id);save(LS.clients,CLIENTS);renderClients();}
 
 /* ============ BASE DE PRIX (Notion live + articles locaux) ============ */
