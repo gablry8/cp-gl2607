@@ -420,7 +420,7 @@ const GB = { AV: 'AF1-bis avenant / original', AN: 'AF1-bis annuler le devis', S
     nxd2.statut('accepte'); const ok = nxd2.save(); await new Promise(r => setTimeout(r, 150));
     const O = DEVIS.find(x => x.id === o.id), A = DEVIS.find(x => x.id === a.id), st = JSON.parse(localStorage.getItem(LS.devis) || '[]').find(x => x.id === o.id) || {};
     renderCommander(); renderPlanning(); renderDash();
-    const cmd = /Chantiers signés[^0-9]*(\d+)/.exec((document.getElementById('cmdKpis') || {}).textContent || '');
+    const cmd = /Chantiers à approvisionner[^0-9]*(\d+)/.exec((document.getElementById('cmdKpis') || {}).textContent || '');
     const plan = (document.getElementById('planTodo') || {}).textContent || '';
     const carnet = nxobjCarnet(), accApres = DEVIS.filter(x => x.statut === 'accepte').length, carnetAttendu = DEVIS.filter(x => x.statut === 'accepte' && !x.facSolde).length;   /* carnet = acceptés pas encore facturés au solde */
     const journal = JSON.parse(localStorage.getItem('cpnext_journal') || '[]').filter(x => x.id === o.id && /remplac/.test(x.type || ''));
@@ -497,7 +497,7 @@ const GB = { AV: 'AF1-bis avenant / original', AN: 'AF1-bis annuler le devis', S
     const S = DEVIS.find(x => x.id === s.id), st = JSON.parse(localStorage.getItem(LS.devis) || '[]').find(x => x.id === s.id) || {};
     renderDash(); renderCommander(); renderPlanning();
     const plan = (document.getElementById('planTodo') || {}).textContent || '';
-    const cmd = /Chantiers signés[^0-9]*(\d+)/.exec((document.getElementById('cmdKpis') || {}).textContent || '');
+    const cmd = /Chantiers à approvisionner[^0-9]*(\d+)/.exec((document.getElementById('cmdKpis') || {}).textContent || '');
     const accApres = DEVIS.filter(x => x.statut === 'accepte').length, carnet = nxobjCarnet().devis, carnetAttendu = DEVIS.filter(x => x.statut === 'accepte' && !x.facSolde).length;
     const ca = DEVIS.filter(x => x.statut === 'accepte').reduce((t, d) => t + compute(d).totalHT, 0);
     const kpi = /Acceptés[^0-9]*(\d+)/.exec((document.getElementById('dashKpis') || {}).textContent || '');
@@ -609,7 +609,7 @@ const MK = `(async function(){ const o=AD.v2({statut:'accepte',acceptedAt:Date.p
   }, { MK, sig: SIG({ id: 'x' }) });
   if (r.absent || r.prerequis || r.prerequis2) { rec(GC.SIG, 'T18 prérequis (avenant accepté → original remplacé ; annulation)', false, j(r)); r.ra = r.rb = r.rc = {}; }
   rec(GC.SIG, 'T18a original remplacé, signature en ligne tardive : statut « remplacé » inchangé (mémoire et stockage), pas de signature posée, preuve gardée (signatureEnAttente), ligne au journal, message', !!(r.ra.statut === 'remplace' && r.ra.stStatut === 'remplace' && !r.ra.sig && r.ra.attente && r.ra.journal >= 1 && r.ra.msgsA.some(m => /remplacé/i.test(m) && /preuve gardée/i.test(m))), j({ statut: r.ra.statut, stStatut: r.ra.stStatut, sig: r.ra.sig, attente: r.ra.attente, journal: r.ra.journal, msgsA: r.ra.msgsA }));
-  rec(GC.SIG, 'T18a l\'original ne redevient pas facturable : « Facturer » refusé, aucune facture, « Chantiers signés » inchangé', !!(!r.ra.fac && r.ra.accApres === r.ra.accAvant && (r.ra.facMsgs || []).some(m => /ne se facture plus/i.test(m))), j({ fac: r.ra.fac, accAvant: r.ra.accAvant, accApres: r.ra.accApres, facMsgs: r.ra.facMsgs }));
+  rec(GC.SIG, 'T18a l\'original ne redevient pas facturable : « Facturer » refusé, aucune facture, « Chantiers à approvisionner » inchangé', !!(!r.ra.fac && r.ra.accApres === r.ra.accAvant && (r.ra.facMsgs || []).some(m => /ne se facture plus/i.test(m))), j({ fac: r.ra.fac, accAvant: r.ra.accAvant, accApres: r.ra.accApres, facMsgs: r.ra.facMsgs }));
   rec(GC.SIG, 'T18b devis annulé, signature en ligne tardive : reste « annulé » (motif gardé), pas de signature posée, preuve gardée, pas facturable', !!(r.rb.statut === 'annule' && r.rb.annulation && !r.rb.sig && r.rb.attente && !r.rb.fac), j(r.rb));
   rec(GC.SIG, 'T18c refus en ligne tardif sur un devis remplacé : rien ne change', !!(r.rc.statut === 'remplace' && !r.rc.refus), j(r.rc));
 }

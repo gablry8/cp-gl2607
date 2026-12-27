@@ -242,6 +242,8 @@
       if(d.statut==='envoye'&&d.sentAt&&now-Number(d.sentAt)>7*86400000)out.push({id:'auto-rel-'+d.id,auto:true,priority:'medium',cat:'Commercial',title:'Relancer '+(d.cNom||d.num),detail:'Devis envoyé depuis '+Math.floor((now-d.sentAt)/86400000)+' jours',action:()=>mailRelance(d.id)});
       if(d.statut==='accepte'&&!d.hReel&&d.datePlanif&&d.datePlanif<today)out.push({id:'auto-real-'+d.id,auto:true,priority:'medium',cat:'Rentabilité',title:'Saisir le réel — '+(d.cNom||d.num),detail:'Heures et achats réels manquants',action:()=>openDevis(d.id)});
     });
+    /* PETITS-3 (lot 5, M2) : même liste que « Ma journée » */
+    cpDepAFacturer().forEach(d=>out.push({id:'auto-dep-'+d.id,auto:true,priority:'medium',cat:'Facturation',title:'Facturer l\'intervention — '+(d.cNom||'sans client')+' ('+nxDate(d.date)+')',detail:'Intervention passée, encore en brouillon',action:()=>openDep(d.id)}));
     try{(allImpayes()||[]).forEach(i=>{const age=Math.floor((now-new Date(i.date).getTime())/86400000);if(age>=30)out.push({id:'auto-pay-'+i.kind+i.id+(i.which||''),auto:true,priority:'high',cat:'Paiement',title:'Facture '+i.num+' impayée',detail:(i.client||'Client')+' · '+age+' jours · '+eur(i.montant),action:()=>mailRelancePaiement(i.kind,i.id,i.which)});});}catch(e){}
     (CTR||[]).forEach(c=>{if(c.actif!==false&&c.prochaineVisite&&nxDays(today,c.prochaineVisite)<=30)out.push({id:'auto-ctr-'+c.id,auto:true,priority:c.prochaineVisite<today?'high':'medium',cat:'Entretien',title:(c.prochaineVisite<today?'Visite en retard — ':'Préparer la visite — ')+(c.clientNom||'?'),detail:(c.type||'')+' · '+nxDate(c.prochaineVisite),action:()=>go('contrats')});});
     /* AF1-B1b (25/12/2026) : la sauvegarde JSON n'a ni les signatures ni le registre des factures. Connecté : l'export complet, s'il date de plus de 7 jours ou n'a
@@ -251,7 +253,7 @@
     /* PETITS-2 (25/12/2026) : même texte et même nombre que la barre du haut, grise ou rouge (cpPanneAfficher, index.html) ; rien si l'appli a seulement écrit seule */
     if(_cpPanne.ligne)out.push({id:'auto-sync',auto:true,priority:'high',cat:'Cloud',title:_cpPanne.ligne,detail:'Touche › pour voir ce qui attend',action:()=>cpPanneExpliquer()});
     try{
-      const need={};(DEVIS||[]).filter(d=>d.statut==='accepte').forEach(d=>compute(d).mat.forEach(m=>{need[m.nom]=(need[m.nom]||0)+Number(m.qte||0);}));
+      const need={};cpChantiersACommander().forEach(d=>compute(d).mat.forEach(m=>{need[m.nom]=(need[m.nom]||0)+Number(m.qte||0);}));
       const shortages=Object.keys(need).filter(n=>need[n]>Number((STOCK||{})[n]||0));
       if(shortages.length)out.push({id:'auto-stock',auto:true,priority:'medium',cat:'Stock',title:shortages.length+' article(s) à commander',detail:'Le stock ne couvre pas les chantiers signés',action:()=>go('commander')});
     }catch(e){}
