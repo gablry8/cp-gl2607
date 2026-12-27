@@ -460,4 +460,4 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
   AO1 = une autre intervention (ou la même) ouverte pendant « Facturer » ; AO2 = PDF impossible à fabriquer ; AO3 = fiche client ; AO4 = ligne « Cloud » ; AO5 = article dicté ; AO6 = photo de plaque ; AO7 = M1 du dossier AF2 ; AO8 = M2.
   - `BOITE` (dans la suite) : petite fausse table `climpilot_inbox` gardée d'un rechargement à l'autre (lecture filtrée, `update` conditionnel). Le banc commun, lui, ignore toujours les écritures de cette table.
   - Retenir une émission : `S.retenirEmission[dev]` en réel ; en démonstration, `S.latence[dev]` (l'appli lit d'abord la date de l'état du serveur).
-- **suite AD** : elle lit le compteur de « À commander » par son libellé, devenu « Chantiers à approvisionner » (seul le motif a changé, pas les nombres attendus).
+- **suite AD** : elle lit le compteur de « À commander » par son libellé, devenu « Chantiers à approvisionner » ; T15b attend maintenant les acceptés **pas soldés** (M1), au lieu de tous les acceptés.
