@@ -4189,7 +4189,7 @@ function cpAttenteLignes(e){const L=(e.detail||[]).slice(),lire=k=>{try{return J
   if(f)L.push(f+' facture'+(f>1?'s':'')+' ou avoir'+(f>1?'s':'')+' en attente d\'émission');if(v)L.push(v+' paiement'+(v>1?'s':'')+' pas encore au journal du serveur');return L;}
 function cpPanneAfficher(){if(document.visibilityState!=='visible')return; /* rien ne se décide en arrière-plan : c'est revu au retour */
   try{
-  const e=cpPanneEtat(),alerte=e.type==='rouge'||e.type==='orange'||e.type==='pdf'||e.type==='attente';let b=document.getElementById('cpPanne');
+  const e=cpPanneEtat(),alerte=e.type==='rouge'||e.type==='orange'||e.type==='pdf'||e.type==='attente';let b=document.getElementById('cpPanne'),texte='';
   document.body.classList.toggle('cp-non-envoye',e.type==='rouge'); /* « Ma journée » : pas de « Tu peux décrocher » (next-theme.css) */
   if(!alerte){if(b)b.parentNode.remove();}
   else{
@@ -4199,12 +4199,25 @@ function cpPanneAfficher(){if(document.visibilityState!=='visible')return; /* ri
       :e.type==='pdf'?cpPannePdf(e):e.type==='attente'?cpAttenteTexte(e)
       :'Serveur injoignable depuis le '+new Date(e.ok).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
     const role=e.type==='attente'?'status':'alert';if(b.parentNode.getAttribute('role')!==role)b.parentNode.setAttribute('role',role);
-    if(b.className!==e.type)b.className=e.type;if(b.textContent!==t)b.textContent=t;}
+    texte=t;if(b.className!==e.type)b.className=e.type;if(b.textContent!==t)b.textContent=t;}
+  _cpPanne.barre={type:e.type,texte};
   cpBandeauSessionDessin(e.type==='session');
   if(document.getElementById('mPanne'))cpPanneTexte(e);
   /* PETITS-2 (lot 3) : la ligne de « À faire » (next-addons.js, auto-sync) est ce texte gardé en mémoire : elle suit la barre grise ou rouge, sans calcul de plus */
   const ligne=e.type==='rouge'?cpPanneRouge(e):e.type==='attente'?cpAttenteTexte(e):'';if(ligne!==_cpPanne.ligne){_cpPanne.ligne=ligne;if(window.nxAFaireMaj)nxAFaireMaj();}
+  if(window.nxCloudMaj)nxCloudMaj();
 }catch(x){console.warn('ClimPilot (panne) bandeau :',x);}}
+/* PETITS-3 (lot 3) : ligne « Cloud » de « Sécurité des données » (next-addons.js) : la phrase de la barre du haut, gardée en mémoire, sans calcul de plus.
+   Sans barre : « synchronisé » seulement si connecté, avec un échange réussi depuis l'ouverture, le serveur joignable et rien à envoyer. */
+function cpCloudMot(){const P=_cpPanne,b=P.barre||{},A=_cpNonEnv;
+  if(b.texte)return {t:b.texte,c:b.type==='rouge'?'red':'amber'};
+  if(b.type==='session')return {t:'connexion à refaire',c:'amber'};
+  if(!P.barre||window.__cpLectureSeule||cpCloudInconnu())return {t:'état inconnu',c:'amber'};
+  if(!SESS||cpPanneHorsCo())return {t:'pas connecté',c:'amber'};
+  const rien=!localStorage.getItem('cp2_dirty')||!!A.res&&!A.res.n&&A.ecr===_cpEcritures,hors=navigator.onLine===false;
+  if(hors||P.echec||P.envoiKo||P.essai&&Date.now()-P.essai>=30000)return {t:(hors?'hors ligne':'serveur injoignable')+(rien?', rien à envoyer':''),c:'amber'};
+  if(!P.lu)return {t:'état inconnu',c:'amber'};
+  return rien?{t:'synchronisé',c:'green'}:{t:'envoi en cours…',c:'blue'};}
 function cpPanneRouge(e){return 'Non envoyé depuis '+e.jours+' jour'+(e.jours>1?'s':'')+' : ces données ne sont que sur cet appareil';}
 function cpPannePdf(e){const n=e.nums.length,quoi=e.nums.every(x=>/^F-/.test(x))?'factures':'documents';
   if(e.refus.length)return (e.refus.length===1?e.refus[0]:e.refus.length+' '+quoi)+' : PDF refusé'+(e.refus.length>1?'s':'')+' par le serveur';

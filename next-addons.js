@@ -260,6 +260,8 @@
 
   /* connexion au cloud ouverte ou fermée : l'écran affiché suit (appelé par cpSauvegardeMaj, index.html) */
   window.nxAFaireMaj=function(){const v=window._curView;if(v==='dash')nxRenderDashStrip();else if(v==='nx_tasks')nxRenderTasks();else if(v==='nx_cockpit')nxRenderCockpit();nxUpdateTaskBadge();};
+  /* PETITS-3 (lot 3) : la ligne « Cloud » suit la barre du haut (appelé par cpPanneAfficher, index.html) ; rien n'est redessiné ni recalculé */
+  window.nxCloudMaj=function(){const m=cpCloudMot();document.querySelectorAll('[data-nx-cloud]').forEach(e=>{const c='next-pill '+m.c;if(e.className!==c)e.className=c;if(e.textContent!==m.t)e.textContent=m.t;});};
   function nxOpenAuto(t){try{if(typeof t.action==='function')t.action();}catch(e){nxToast('Impossible d’ouvrir cet élément','err');}}
 
   function nxPending(){return nxTasks.filter(t=>!t.done).concat(nxAutoTasks());}
@@ -358,13 +360,13 @@
   }
 
   function nxSecuritySummary(){
-    const hist=nxLoad(NX_KEYS.history,[]),dirty=!!localStorage.getItem('cp2_dirty'),last=Number(localStorage.getItem('cp2_lastbackup')||0);
+    const hist=nxLoad(NX_KEYS.history,[]),cloud=cpCloudMot(),last=Number(localStorage.getItem('cp2_lastbackup')||0);
     /* factures : un numéro en double (ex. deux appareils hors ligne) doit se voir sans ouvrir le registre */
     let fac='';try{const ck=nxSerieCheck(typeof window.nxFacNumsAll==='function'?window.nxFacNumsAll():[]);
       fac=ck.dups.length?`<div>Factures <span class="next-pill red">${ck.dups.length} numéro(s) en double : ${nxEsc(ck.dups.join(', '))}</span> <a href="#" onclick="go('nx_docs');return false">voir le registre</a></div>`
         :ck.gaps.length?`<div>Factures <span class="next-pill amber">série incomplète (${ck.gaps.length} numéro(s) manquant(s))</span> <a href="#" onclick="go('nx_docs');return false">voir le registre</a></div>`
         :`<div>Factures <span class="next-pill green">numérotation continue</span></div>`;}catch(e){}
-    return `<div style="display:grid;gap:9px">${fac}<div>Cloud <span class="next-pill ${dirty?'red':'green'}">${dirty?'à synchroniser':'synchronisé'}</span></div><div>Sauvegarde ${(typeof SESS!=='undefined'&&SESS)?'<span class="next-pill green">automatique (serveur)</span>':`JSON <span class="next-pill ${!last||Date.now()-last>7*86400000?'amber':'green'}">${last?nxDate(last):'jamais'}</span>`}</div><div>Historique <span class="next-pill blue">${hist.length}/10 versions</span></div><div>Corbeille <span class="next-pill blue">${nxTrash.length} élément(s)</span></div><button class="btn-ghost" onclick="go('nx_tools')">Ouvrir les protections</button></div>`;
+    return `<div style="display:grid;gap:9px">${fac}<div>Cloud <span data-nx-cloud class="next-pill ${cloud.c}">${nxEsc(cloud.t)}</span></div><div>Sauvegarde ${(typeof SESS!=='undefined'&&SESS)?'<span class="next-pill green">automatique (serveur)</span>':`JSON <span class="next-pill ${!last||Date.now()-last>7*86400000?'amber':'green'}">${last?nxDate(last):'jamais'}</span>`}</div><div>Historique <span class="next-pill blue">${hist.length}/10 versions</span></div><div>Corbeille <span class="next-pill blue">${nxTrash.length} élément(s)</span></div><button class="btn-ghost" onclick="go('nx_tools')">Ouvrir les protections</button></div>`;
   }
 
   // Exposition des actions appelées depuis le HTML injecté.
