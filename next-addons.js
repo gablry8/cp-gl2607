@@ -237,11 +237,14 @@
 
   function nxAutoTasks(){
     const now=Date.now(),today=nxToday(),out=[];
+    /* AF5-A (T2) : mêmes listes que le Planning et « Ma journée » */
+    const aPlanifier=cpChantiersAPlanifier();
     (DEVIS||[]).forEach(d=>{
-      if(d.statut==='accepte'&&!d.datePlanif)out.push({id:'auto-plan-'+d.id,auto:true,priority:'high',cat:'Planning',title:'Planifier le chantier '+(d.cNom||d.num),detail:d.type+' · devis accepté',action:()=>openDevis(d.id)});
+      if(aPlanifier.includes(d))out.push({id:'auto-plan-'+d.id,auto:true,priority:'high',cat:'Planning',title:'Planifier le chantier '+(d.cNom||d.num),detail:d.type+' · devis accepté',action:()=>openDevis(d.id)});
       if(d.statut==='envoye'&&d.sentAt&&now-Number(d.sentAt)>7*86400000)out.push({id:'auto-rel-'+d.id,auto:true,priority:'medium',cat:'Commercial',title:'Relancer '+(d.cNom||d.num),detail:'Devis envoyé depuis '+Math.floor((now-d.sentAt)/86400000)+' jours',action:()=>mailRelance(d.id)});
       if(d.statut==='accepte'&&!d.hReel&&d.datePlanif&&d.datePlanif<today)out.push({id:'auto-real-'+d.id,auto:true,priority:'medium',cat:'Rentabilité',title:'Saisir le réel — '+(d.cNom||d.num),detail:'Heures et achats réels manquants',action:()=>openDevis(d.id)});
     });
+    cpContratsAFixer().forEach(c=>out.push({id:'auto-ctrv-'+c.id,auto:true,priority:'medium',cat:'Entretien',title:cpContratAFixerTxt(c),detail:(c.type||'')+' · '+(c.visites||1)+'/an',action:()=>cpContratAFixer(c.id)}));
     /* PETITS-3 (lot 5, M2) : même liste que « Ma journée » */
     cpDepAFacturer().forEach(d=>out.push({id:'auto-dep-'+d.id,auto:true,priority:'medium',cat:'Facturation',title:'Facturer l\'intervention — '+(d.cNom||'sans client')+' ('+nxDate(d.date)+')',detail:'Intervention passée, encore en brouillon',action:()=>openDep(d.id)}));
     try{(allImpayes()||[]).forEach(i=>{const age=Math.floor((now-new Date(i.date).getTime())/86400000);if(age>=30)out.push({id:'auto-pay-'+i.kind+i.id+(i.which||''),auto:true,priority:'high',cat:'Paiement',title:'Facture '+i.num+' impayée',detail:(i.client||'Client')+' · '+age+' jours · '+eur(i.montant),action:()=>mailRelancePaiement(i.kind,i.id,i.which)});});}catch(e){}
@@ -272,8 +275,8 @@
     const box=document.getElementById('nxDashStrip');if(!box)return;
     const all=nxPending(),urgent=all.filter(t=>t.priority==='high').length;
     const unpaid=(()=>{try{return allImpayes().filter(x=>(Date.now()-new Date(x.date).getTime())>=30*86400000).length;}catch(e){return 0;}})();
-    const unplanned=(DEVIS||[]).filter(d=>d.statut==='accepte'&&!d.datePlanif).length;
-    box.innerHTML=`<div class="next-card" style="margin-bottom:14px;padding:13px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid ${urgent?'var(--next-rose)':'var(--next-mint)'}"><div style="font-size:22px">${urgent?'🚨':'✅'}</div><div style="flex:1"><b>${urgent?urgent+' priorité(s) urgente(s)':'Aucune urgence détectée'}</b><div class="sub">${all.length} action(s) ouvertes · ${unpaid} impayé(s) ancien(s) · ${unplanned} chantier(s) à planifier</div></div><button class="btn-next-accent" onclick="go('nx_tasks')">Voir ce qu’il faut faire</button><button class="btn-ghost" onclick="go('nx_journee')">Ma journée</button></div>`;
+    const unplanned=cpChantiersAPlanifier().length,aFixer=cpContratsAFixer().length;
+    box.innerHTML=`<div class="next-card" style="margin-bottom:14px;padding:13px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid ${urgent?'var(--next-rose)':'var(--next-mint)'}"><div style="font-size:22px">${urgent?'🚨':'✅'}</div><div style="flex:1"><b>${urgent?urgent+' priorité(s) urgente(s)':'Aucune urgence détectée'}</b><div class="sub">${all.length} action(s) ouvertes · ${unpaid} impayé(s) ancien(s) · ${unplanned} chantier(s) à planifier${aFixer?` · ${aFixer} contrat(s) : 1re visite à fixer`:''}</div></div><button class="btn-next-accent" onclick="go('nx_tasks')">Voir ce qu’il faut faire</button><button class="btn-ghost" onclick="go('nx_journee')">Ma journée</button></div>`;
   }
 
   function nxStats(){

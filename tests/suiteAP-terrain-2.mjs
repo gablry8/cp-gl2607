@@ -64,8 +64,10 @@ const listes = async (A) => { const x = {};
   await ecran(A, 'plan'); x.planning = await A.p.evaluate(() => [...document.querySelectorAll('#planTodo .recap-line b, #planTodo .empty')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()));
   await ecran(A, 'nx_tasks'); x.aFaire = await A.p.evaluate(() => [...document.querySelectorAll('#nxTasks .next-task')].map((t) => t.querySelector('b').textContent + ' [' + t.querySelector('.next-pill').textContent + ']').filter((t) => /Planifier le chantier|1re visite/.test(t)));
   await ecran(A, 'nx_journee'); await A.p.evaluate(() => nxjMode('matin')); await A.p.waitForTimeout(100); x.journee = await A.p.evaluate(() => [...document.querySelectorAll('#nxJournee .nxj-chip')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).filter((t) => /planifier|1re visite/.test(t)));
-  return x; };
-const RAPPEL = '🤝 Contrat ' + C1 + ' : fixer la 1re visite';
+  return sansIc(x); };
+/* « 🤝 » est redessinée en icône par l'appli (next-icons.js), quelques millisecondes plus tard : le texte est comparé sans elle */
+const sansIc = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Array.isArray(v) ? v.map((t) => t.replace(/🤝/g, '').trim()) : v]));
+const RAPPEL = 'Contrat ' + C1 + ' : fixer la 1re visite';
 const plusChantier = (x) => / 0 chantier\(s\) à planifier/.test(x.bandeau) && !x.aFaire.some((t) => /Planifier/.test(t)) && !x.journee.some((t) => /à planifier/.test(t));
 const rappelPartout = (x) => /1 contrat\(s\) : 1re visite à fixer/.test(x.bandeau) && j(x.planning) === j([RAPPEL]) && j(x.aFaire) === j([RAPPEL + ' [À faire]']) && j(x.journee) === j([RAPPEL]);
 const aucunRappel = (x) => !/1re visite/.test(j(x));
@@ -81,7 +83,7 @@ for (const tel of [false, true]) essai(2, 'AP2 — ' + (tel ? 'iPhone' : 'PC'), 
 essai(2, 'AP2 — témoins', async (O) => {
   const A = await O('pc', { change: (D) => { D.cp2_devis[0].lots[0].data.premiere = jour(12); D.cp2_devis.push(K.mixte); D.cp2_contrats = [contrat({ devisId: 'dv-ancien', lotId: 'x', prochaineVisite: jour(40) })]; } }); await ecran(A, 'dash'); const c = await ctrs(A), de = (n) => c.find((x) => x.nom === n) || {}, x = await listes(A);
   r('AP2 — T2-3 témoin : « Première visite » remplie, la date est reprise telle quelle', de(C1).v === jour(12), c); r('AP2 — T2-3 témoin : un contrat déjà créé garde sa date', de('Mme Visite').v === jour(40), c);
-  r('AP2 — T2-3 devis contrat + pose : toujours un chantier à planifier, et son contrat attend sa date', /1 chantier\(s\) à planifier/.test(x.bandeau) && x.aFaire.some((t) => /^Planifier le chantier Client Mixte \[Urgent\]/.test(t)) && x.planning.length === 2 && x.planning[1] === '🤝 Contrat Client Mixte : fixer la 1re visite' && x.journee.some((t) => /^1 chantier accepté à planifier/.test(t)), x); });
+  r('AP2 — T2-3 devis contrat + pose : toujours un chantier à planifier, et son contrat attend sa date', /1 chantier\(s\) à planifier/.test(x.bandeau) && x.aFaire.some((t) => /^Planifier le chantier Client Mixte \[Urgent\]/.test(t)) && x.planning.length === 2 && x.planning[1] === 'Contrat Client Mixte : fixer la 1re visite' && x.journee.some((t) => /^1 chantier accepté à planifier/.test(t)), x); });
 essai(2, 'AP2 — signature en ligne', async (O) => { const A = await O('tel', { tel: true, change: (D) => { const d = D.cp2_devis[0]; d.statut = 'envoye'; delete d.acceptedAt; delete d.conclusion; } }); await ecran(A, 'plan'); const n0 = (await ctrs(A)).length;
   await A.p.evaluate((q) => { nxsApplySig({ token: 'jeton-fictif', doc_type: 'devis', doc_id: 'dv-ctr', statut: 'signe', signed_at: q, signer_nom: 'Essai', doc_hash: 'empreinte' }); }, REF.horloge); await A.p.waitForTimeout(300); const c = await ctrs(A), t = await A.p.evaluate(() => { renderPlanning(); return document.getElementById('planTodo').textContent; }), x = await listes(A);
   r('AP2 — T2-4 signé en ligne : contrat créé tout de suite, sans date inventée, le rappel suit (écran « Planning » resté ouvert)', n0 === 0 && c.length === 1 && !c[0].v && t.includes(RAPPEL) && plusChantier(x) && rappelPartout(x), { n0, c, t: t.slice(0, 200), x }); });

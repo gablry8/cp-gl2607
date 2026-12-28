@@ -209,6 +209,7 @@
       else if(s.statut==='refuse'){ d.statut='refuse'; d.refus={at:s.signed_at,nom:s.signer_nom,motif:s.motif_refus||''}; }
       save(LS.devis,DEVIS);
       if(s.statut==='signe' && d.avenantDe && typeof window.cpAvenantAccepte==='function'){ try{ window.cpAvenantAccepte(d); }catch(e){ console.warn('ClimPilot (AF1-bis) avenant accepté :',e); } }   /* 1b */
+      if(s.statut==='signe'&&typeof window.nxenSyncContracts==='function') window.nxenSyncContracts();   /* AF5-A (T2) : le contrat d'entretien signé en ligne existe tout de suite, avec son rappel */
       try{ if(typeof cur!=='undefined'&&cur&&cur.id===d.id){ cur.statut=d.statut; cur.signature=d.signature; cur.refus=d.refus; if(d.conclusion) cur.conclusion=JSON.parse(JSON.stringify(d.conclusion)); } }catch(e){}
       try{ updateBadges(); }catch(e){}
       return true;
