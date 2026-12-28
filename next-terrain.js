@@ -140,6 +140,10 @@
     if(p&&!t.stops.some(function(s){ return s.k===p.k; })) h+='<div class="nxj-sub" style="margin-top:6px">⏱ Pointage en cours sur une autre intervention depuis '+esc(dureeTxt(p.debut))+' — <button class="nx-sbtn" onclick="nxtrTerminer(\''+esc(p.k)+'\')">Terminer</button> <button class="nx-sbtn" onclick="nxtrAnnulerPointage()">Annuler</button></div>';
     return h+'<div class="nxj-sub" style="margin-top:6px">Ordre proposé : matin, journée, après-midi, puis au plus proche. Les km sont estimés à vol d\'oiseau × 1,3.</div></div>';
   }
+  /* AF5-A (T4) : pointage en cours, visible à TOUTE heure (la tournée ne l'est que le matin : après 14 h, « ■ Terminer » était introuvable et le temps continuait de
+     courir). Appelée par next-journee.js, en tête d'écran. Intervention supprimée entre-temps : on peut quand même arrêter. */
+  window.nxtrCartePointage=function(){ var p=enCours(); if(!p) return ''; var s=source(p.k), o=(s&&s.o)||{}, nom=o.cNom||o.clientNom||o.client||'', quoi=!s?'Intervention introuvable (supprimée ?)':({dep:'Intervention',ctr:'Entretien',devis:'Chantier',visite:'Visite'}[s.t]||'Location')+' — '+(nom||'sans nom');
+    return '<div class="card nxj-card" id="nxPointage"><div class="nxt-stop"><div class="nxt-n">⏱</div><div class="nxt-main"><b>Pointage en cours — '+esc(quoi)+'</b><div class="nxj-sub">depuis '+esc(dureeTxt(p.debut))+'</div></div><div class="nxt-act"><button class="nx-sbtn ref" data-k="'+esc(p.k)+'" onclick="nxtrTerminer(this.dataset.k)">■ Terminer</button></div></div></div>'; };
   function dureeTxt(debut){ var m=Math.round((Date.now()-debut)/6e4); return m<60?m+' min':Math.floor(m/60)+' h '+pad(m%60); }
   function carteMateriel(r,mode){
     var A=alertesMateriel(); if(!A.length) return '';

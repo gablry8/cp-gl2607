@@ -80,7 +80,7 @@
     var todo=r.late.concat(r.dueToday), nTodo=todo.length+r.urgentNoDate.length;
     var head='<div class="nxj-hero"><div><div class="nxj-hello">'+(mode==='matin'?'☀️ Bonjour Gab':'🌙 Fin de journée')+'</div><div class="nxj-date">'+esc(dayLbl.charAt(0).toUpperCase()+dayLbl.slice(1))+'</div></div>'+
       '<div class="nxj-switch"><button class="'+(mode==='matin'?'on':'')+'" onclick="nxjMode(\'matin\')">Matin</button><button class="'+(mode==='soir'?'on':'')+'" onclick="nxjMode(\'soir\')">Soir</button></div></div>';
-    var html=head;
+    var html=head+(window.nxtrCartePointage?nxtrCartePointage():''); /* AF5-A (T4) : « ■ Terminer » dans tous les modes (next-terrain.js) */
     if(mode==='matin'){
       var resume=[r.evToday.length?r.evToday.length+' rendez-vous / chantier'+(r.evToday.length>1?'s':''):'', nTodo?nTodo+' chose'+(nTodo>1?'s':'')+' à faire':'', r.aValider?r.aValider+' à valider':''].filter(Boolean).join(' · ');
       html+='<div class="nxj-sum">'+(resume?esc(resume):'Rien de prévu aujourd\'hui — journée libre pour avancer ou prospecter.')+'</div>';
