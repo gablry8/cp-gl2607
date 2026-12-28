@@ -211,6 +211,9 @@
             visites:Math.max(1,Math.round(num(d.visites))||1),prochaineVisite:first,actif:true,facs:[],devisId:dv.id,lotId:l.id,debut:debut,fin:fin,reconduction:!!d.reconduction,particulier:part,
             tva:(l.tva!=null&&l.tva!=='')?String(l.tva):String(P.tva),tvaMat:(function(){ var m=A.sum((e.lines||[]).filter(function(q){ return q.group==='Matériel'; }),function(q){ return q.ht; }); return e.ht>0?Math.round(m/e.ht*1000)/1000:0; })(),
             notes:'Contrat issu du devis n° '+(dv.num||'')+' — '+(d.equips||[]).map(function(q){ return [TLAB[q.type],q.marque,q.modele].filter(Boolean).join(' '); }).join(' ; ')};
+          /* AF5-A (T3) : même contrat, même conclusion (mode, date, preuve, urgence, remise de l'exemplaire). Devis encore « à préciser » : rien n'est recopié, le contrat lira
+             le devis le jour où il sera précisé (conclusionBrute, next-particuliers.js) */
+          var cc=dv.conclusion; if(cc&&(cc.urgence||(cc.mode&&cc.mode!=='a_preciser'))) o.conclusion=JSON.parse(JSON.stringify(cc));
           CTR.push(o); made++;
           news.push({dv:dv,k:k,o:o,task:(part&&d.reconduction)?{title:'Contrat d\'entretien '+(dv.cNom||'')+' : informer par écrit de la possibilité de ne pas reconduire (échéance '+new Date(fin+'T00:00:00').toLocaleDateString('fr-FR')+', art. L215-1)',
               due:addMonths(fin,-2),priority:'high',cat:'Client',ref:'L2151-'+o.id}:null});

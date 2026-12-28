@@ -56,13 +56,16 @@
     if(kind==='ctr'){ try{ var c=(CLIENTS||[]).find(function(x){ return (x.nom||'').toLowerCase()===(o.clientNom||'').toLowerCase(); })||{}; return c.type!=='Professionnel'; }catch(e){ return true; } }
     return o.cType!=='Professionnel';
   }
-  function conclusion(o){ var c=(o&&o.conclusion)||{}; return {mode:MODES[c.mode]?c.mode:'a_preciser',date:c.date||'',preuve:c.preuve||null,urgence:!!c.urgence,urgenceTexte:c.urgenceTexte||'',remise:c.remise||null,anticipe:!!c.anticipe}; }
-  window.nxPartConclusionDe=function(kind,id){ return conclusion(objet(kind,id)); };
+  /* AF5-A (T3) : un contrat d'entretien né d'un devis (devisId) est conclu par l'acceptation de ce devis. S'il n'a pas de conclusion à lui, on LIT celle du devis ;
+     rien n'est réécrit dans ses données. Un contrat qui a la sienne la garde ; devis « à préciser » ou introuvable : toujours « à préciser ». */
+  function conclusionBrute(kind,o){ if(!o) return null; if(o.conclusion||kind!=='ctr'||!o.devisId) return o.conclusion||null; var d=objet('devis',o.devisId); return (d&&d.conclusion)||null; }
+  function conclusion(kind,o){ var c=conclusionBrute(kind,o)||{}; return {mode:MODES[c.mode]?c.mode:'a_preciser',date:c.date||'',preuve:c.preuve||null,urgence:!!c.urgence,urgenceTexte:c.urgenceTexte||'',remise:c.remise||null,anticipe:!!c.anticipe}; }
+  window.nxPartConclusionDe=function(kind,id){ return conclusion(kind,objet(kind,id)); };
 
   /* règle de paiement (L221-10) pour un contrat avec un particulier */
   function regle(kind,o){
     if(!particulier(kind,o)) return {ok:true,motif:'professionnel'};
-    var c=conclusion(o);
+    var c=conclusion(kind,o);
     if(c.urgence) return {ok:true,motif:'urgence',c:c};
     if(c.mode==='a_preciser') return {ok:false,motif:'a_preciser',c:c,texte:'Mode de conclusion du contrat à préciser avant toute demande de paiement (Code de la consommation, art. L221-10).'};
     if(c.mode==='hors_etablissement'){
@@ -87,7 +90,7 @@
   }
   window.nxPartConclusion=function(kind,id,ensuite){
     var o=objet(kind,id); if(!o){ say('Document introuvable'); return; }
-    var c=conclusion(o), sig=o.signature&&o.signature.at;
+    var c=conclusion(kind,o), sig=o.signature&&o.signature.at;
     var html='<p class="sub" style="margin:6px 0 10px">Ces informations décident des règles de paiement et de rétractation. ClimPilot ne les devine pas : c\'est toi qui les indiques.</p>'+
       '<label class="full" style="display:block;margin:6px 0">Où le contrat a-t-il été conclu ?<select id="nxpMode" style="width:100%">'+Object.keys(MODES).map(function(k){ return '<option value="'+k+'"'+(k===c.mode?' selected':'')+'>'+esc(MODES[k])+'</option>'; }).join('')+'</select></label>'+
       '<div class="sub2" style="margin-bottom:6px">« Hors établissement » : signé chez le client, ou à distance juste après l\'avoir rencontré chez lui. Une signature en ligne n\'en fait pas, à elle seule, un contrat « à distance ».</div>'+
@@ -102,7 +105,7 @@
       var g=function(i){ return (document.getElementById(i)||{}).value||''; };
       var mode=g('nxpMode'), date=g('nxpDate');
       if(mode==='hors_etablissement'&&!date){ alert('Indique la date réelle de signature.'); return; }
-      o.conclusion=Object.assign({},o.conclusion||{},{mode:mode,date:date,preuve:{type:g('nxpPreuve'),ref:g('nxpRef').trim()},urgence:!!document.getElementById('nxpUrg').checked,
+      o.conclusion=Object.assign({},conclusionBrute(kind,o)||{},{mode:mode,date:date,preuve:{type:g('nxpPreuve'),ref:g('nxpRef').trim()},urgence:!!document.getElementById('nxpUrg').checked,
         urgenceTexte:g('nxpUrgT').trim(),anticipe:!!document.getElementById('nxpAnt').checked,maj:Date.now()});
       enregistrer(kind); try{ if(kind==='devis'&&typeof cur!=='undefined'&&cur&&cur.id===o.id&&cur!==o) cur.conclusion=JSON.parse(JSON.stringify(o.conclusion)); }catch(e){}
       /* AF1 C-N1 (trouvé le 27/10/2026) : l'intervention ouverte (curDep) est une COPIE de celle de la liste (openDep) ; sans cette ligne,
@@ -117,7 +120,7 @@
      Jamais affichée comme faite sans cette déclaration (une tâche ou une invitation ne vaut pas remise). */
   var PIECES={contrat:'Contrat / devis signé',retractation:'Formulaire de rétractation',conditions:'Conditions et annexes du contrat'};
   window.nxPartRemisePapier=function(kind,id){
-    var o=objet(kind,id); if(!o) return; var c=conclusion(o), avecRetr=c.mode!=='locaux';
+    var o=objet(kind,id); if(!o) return; var c=conclusion(kind,o), avecRetr=c.mode!=='locaux';
     var html='<p class="sub" style="margin:6px 0 10px">À remplir <b>seulement</b> si l\'exemplaire a réellement été remis en main propre et que le client a signé l\'accusé de remise (à conserver avec le contrat).</p>'+
       '<label class="full" style="display:block;margin:6px 0">Date de la remise<input type="date" id="nxrDate" value="'+today()+'" style="width:100%"></label>'+
       '<div style="margin:8px 0 4px"><b>Pièces remises</b></div>'+Object.keys(PIECES).map(function(k){ var on=k!=='retractation'||avecRetr;
@@ -130,7 +133,7 @@
       if(pieces.indexOf('contrat')<0){ alert('Coche au moins le contrat ou le devis signé.'); return; }
       if(avecRetr&&pieces.indexOf('retractation')<0&&!confirm('Le formulaire de rétractation n\'a pas été remis : il est obligatoire pour un contrat conclu hors établissement ou à distance (sinon le délai est prolongé de 12 mois, art. L221-20). Enregistrer quand même ?')) return;
       var iso=(document.getElementById('nxrDate')||{}).value||today();
-      o.conclusion=Object.assign({},o.conclusion||{},{remise:{type:'papier',date:iso,pieces:pieces,accuseSigne:true,preuve:'déclarée par l\'entreprise — accusé de remise signé par le client (papier, à conserver)',at:Date.now()}});
+      o.conclusion=Object.assign({},conclusionBrute(kind,o)||{},{remise:{type:'papier',date:iso,pieces:pieces,accuseSigne:true,preuve:'déclarée par l\'entreprise — accusé de remise signé par le client (papier, à conserver)',at:Date.now()}});
       enregistrer(kind);
       try{ if(kind==='devis'&&typeof cur!=='undefined'&&cur&&cur.id===o.id&&cur!==o) cur.conclusion=JSON.parse(JSON.stringify(o.conclusion));
         if(kind==='dep'&&typeof curDep!=='undefined'&&curDep&&curDep.id===o.id&&curDep!==o) curDep.conclusion=JSON.parse(JSON.stringify(o.conclusion)); }   /* AF1 C-N1 : même famille (remise de l'exemplaire) */
@@ -215,7 +218,7 @@
 
   /* ---------- rétractation sur le devis papier ---------- */
   function blocDevis(d){
-    var c=conclusion(d), html='';
+    var c=conclusion('devis',d), html='';
     if(!c.urgence&&(c.mode==='hors_etablissement'||c.mode==='a_preciser'))
       html+='<div data-l221-10="1" style="font-family:Arial,Helvetica,sans-serif;font-size:10.5px;color:#7a1020;border:1px solid #e5484d;padding:6px 8px;margin-top:10px"><b>Paiement</b> : '+
         (c.mode==='hors_etablissement'?'contrat signé chez le client : ':'si ce contrat est signé chez le client : ')+
@@ -243,7 +246,7 @@
   function panneauDevis(){
     var el=document.getElementById('fBloc'); if(!el||typeof cur==='undefined'||!cur||cur.cType==='Professionnel') return;
     var old=document.getElementById('nxPartBloc'); if(old) old.remove();
-    var d=objet('devis',cur.id)||cur, c=conclusion(d), r=regle('devis',d), rem=c.remise;
+    var d=objet('devis',cur.id)||cur, c=conclusion('devis',d), r=regle('devis',d), rem=c.remise;
     var sigRem=d.signature&&d.signature.copieLe; /* écrit seulement par la synchro des signatures (date enregistrée par le serveur) */
     var b=document.createElement('div'); b.id='nxPartBloc'; b.className='warnbox'; b.style.margin='8px 0';
     b.innerHTML='<div style="min-width:0;flex:1"><b>Contrat avec un particulier</b> : '+esc(MODES[c.mode])+(c.date?' — conclu le '+fr(c.date):'')+(c.urgence?' — <b>urgence</b> demandée':'')+
@@ -259,7 +262,7 @@
     var v=document.getElementById('v-depform'); if(!v||typeof curDep==='undefined'||!curDep) return;
     var old=document.getElementById('nxPartDep'); if(old) old.remove();
     if(curDep.cType==='Professionnel') return;
-    var x=curDep, ca=x.contratAvant, c=conclusion(x);
+    var x=curDep, ca=x.contratAvant, c=conclusion('dep',x);
     var b=document.createElement('div'); b.id='nxPartDep'; b.className='warnbox'; b.style.margin='0 0 12px';
     if(!ca||!ca.date) b.style.cssText+=';border-color:#e5484d;background:#fde8eb;color:#7a1020';
     b.innerHTML='<div style="min-width:0;flex:1">'+(ca&&ca.date?'✅ <b>Contrat d\'intervention signé avant les travaux</b> le '+fr(ca.date)+' ('+esc(PREUVES[ca.preuve]||ca.preuve||'')+')':
@@ -327,7 +330,7 @@
     if(c.depl) lignes.push([c.deplLbl||'Frais de déplacement','',c.depl]);
     if(c.consoV) lignes.push([c.consoLbl||'Consommables','',c.consoV]);
     (c.pieces||[]).forEach(function(p){ lignes.push([p.nom,(Number(p.qte)||0)+' × '+money(Number(p.vente)||0),(Number(p.vente)||0)*(Number(p.qte)||0)]); });
-    var ht=Number(c.totalHT)||0, ttc=ht*(1+tva/100), cc=conclusion(x);
+    var ht=Number(c.totalHT)||0, ttc=ht*(1+tva/100), cc=conclusion('dep',x);
     var td='style="border:1px solid #ccc;padding:6px 8px"';
     var html='<div style="font-family:Arial,Helvetica,sans-serif;color:#222;max-width:780px;font-size:12px">'+
       '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #c8102e;padding-bottom:8px;margin-bottom:10px"><div><b style="font-size:16px">'+esc((window.nxDenomination?window.nxDenomination(E):E.nom)||'—')+'</b><br>'+esc([E.adresse,E.cp,E.ville].filter(Boolean).join(' '))+(E.siret?'<br>SIRET : '+esc(E.siret):'')+(E.tel?'<br>Tél : '+esc(E.tel):'')+'</div>'+
