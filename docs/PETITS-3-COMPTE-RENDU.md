@@ -12,7 +12,7 @@
 5. **Ce qui change pour toi** : plus de facture au PDF vide ; la zone d'un client n'est plus perdue ; « Données » ne crie plus « à synchroniser » pour rien ; un article redicté ne tombe plus à 0 € ; un chantier soldé quitte « À commander » ; tes interventions oubliées te sont rappelées.
 6. **Si tu as de vieilles interventions en brouillon**, elles vont toutes apparaître dans « Ma journée » et « À faire ». C'est voulu. Une visite gratuite ou une facture annulée par un avoir y apparaît aussi : supprime ou refacture (§ 7, points 1 et 2).
 7. **M3, M4 et M6 ne sont pas faits**, comme demandé. Ils attendent ton comptable et le choix du statut.
-8. **Deux petits défauts trouvés, pas corrigés** (hors du prompt) : § 7, points 3 et 4. À toi de dire si on les ajoute à une prochaine mission.
+8. **Trois petits défauts trouvés, pas corrigés** (hors du prompt) : § 7, points 3, 4 et 7. Et un contrôle WebKit à surveiller : point 5. À toi de dire si on les ajoute à une prochaine mission.
 
 ---
 
@@ -61,14 +61,15 @@
 | Suite AO (neuve), code de la branche de départ | **72 / 71** : rouge |
 | Suite AO, branche | **143 / 0** |
 | Défauts remis exprès | **28 sur 28 attrapés** (7, 2, 5, 6 et 8 pour les lots 1 à 5). Deux ne l'étaient pas au premier passage : j'ai ajouté deux essais au lot 3 |
-| Batterie complète | 1er passage : 2849 réussis, **2 échoués** (suites AD et AB, § 5), corrigés depuis. 2e passage sur le code final : **en cours** |
-| Suite Q, deux fois | 1er passage : 64 / 0. 2e passage : **en cours** |
-| `faketime` : samedi 26/12, dimanche 27/12, 05/01/2027 | **en cours** |
-| Copie d'essai 1149, robot | étapes 1 à 18 bonnes ; étape 19 à rejouer (le robot butait sur les majuscules du bouton) : **en cours** |
+| Batterie complète | 1er passage : 2849 réussis, **2 échoués** (suites AD et AB, § 5), corrigés. 2e passage, commit `c743158` : **2851 / 0**, code 0. Les 5 « À TRANCHER » de la suite Y sont les mêmes que sur la branche de départ |
+| Suite Q, deux fois | **64 / 0** les deux fois |
+| `faketime` : samedi 26/12, dimanche 27/12, 05/01/2027 | **0 échec** aux trois dates, 1756 contrôles à chaque fois (19 suites : AO, AA, AB, AD, AK, AL, AM, AN, E, H, I, J, L, N, P, R, S, T, U) |
+| Copie d'essai 1149, robot (serveur simulé) | **23 / 23** : les 14 étapes, puis 15 à 19. Zip envoyé à Gab dans la conversation, même contenu |
 | Golden | tous identiques, **aucune régénération** (U, W, Y, Z compris) |
 | Règles | aucune enveloppe, aucune clé synchronisée, aucun `catch` vide en plus (un remplacé par une trace dans la console) ; CSP, `VERSION`, `NX_VERSION` inchangés ; cache 1148 → 1149, une fois ; rien dans `supabase/` |
 | Contrôle des secrets | avant chaque commit et chaque push. Un blocage : des numéros de téléphone fictifs dans la suite AO, remplacés par « tel-fictif ». Aucune dérogation |
-| CI | **en cours** |
+| CI, commit `c743158` | « batterie complète » **verte sur les deux événements** (push et demande de fusion) : 2847 réussis, 0 échec, 2 SKIP connus. Le résultat du dernier commit (documents seuls) est sur la demande #41 |
+| WebKit en CI (indicatif, ne bloque pas) | même commit : un passage sans rouge nouveau, un passage avec **un rouge non classé** (§ 7, point 5) |
 
 **Les 14 premières étapes de l'essai** : rejouées par un robot avec cette branche. **Aucun texte attendu ne change.** Deux précisions ajoutées : l'étape 8 (« Matin » après 14 h : le robot confirme que le bouton « ▶ Commencer » n'existe pas en mode « Soir ») et la préparation (l'intervention doit être datée du **jour de l'essai**, sinon elle est comptée comme oubliée).
 
@@ -76,7 +77,7 @@
 ```
  docs/ESSAI-REGROUPE-TEST.md   |  28 ++++++---
  docs/FILE-DES-MISSIONS.md     |   4 +-
- docs/PETITS-3-COMPTE-RENDU.md |  90 ++++++++++++++++++++++++++++
+ docs/PETITS-3-COMPTE-RENDU.md | 111 ++++++++++++++++++++++++++++++++++
  index.html                    |  36 ++++++++---
  next-addons.js                |  14 +++--
  next-assistant.js             |  33 +++++++++-
@@ -91,7 +92,7 @@
  tests/suiteAD-af1-pertes.mjs  |   8 +--
  tests/suiteAO-petits-3.mjs    | 236 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  tests/webkit/classement.mjs   |   3 +-
- 17 files changed, 462 insertions(+), 42 deletions(-)
+ 17 files changed, 483 insertions(+), 42 deletions(-)
 ```
 
 ## 7. Ce que tu dois savoir
@@ -99,6 +100,9 @@
 2. **Intervention dont la facture est annulée par un avoir total** : elle redevient un brouillon, donc elle est rappelée (certain).
 3. **Pas corrigé** : si le serveur **refuse** une facture pendant qu'une autre intervention est ouverte, le formulaire est rechargé et ce que tu tapais sur l'autre est perdu (certain, lu dans `relire`). Aucun numéro ni PDF en jeu.
 4. **Pas corrigé** : en démonstration, « Réimprime le document » après un PDF non fabriqué donne un « Duplicata reconstitué ». C'est la règle actuelle (certain).
+5. **WebKit (moteur de Safari), à surveiller** : dans la suite AK, « Continuer sans connexion, facturer un devis : refusé » a échoué une fois sur deux, sur le même commit. **Cause inconnue** : le détail est dans un fichier que le réseau de cette session refuse d'ouvrir. Ce contrôle passe dans Chromium à chaque passage. L'étape 12 de ton essai le vérifie sur ton vrai iPhone, avec un contrat.
+6. **La ligne « Cloud »** suit la barre du haut : jusqu'à 10 secondes de retard si tu restes sur l'écran (certain).
+7. **Pas corrigé** : si le dessin du PDF plante au lieu de sortir vide, l'erreur suit l'ancien chemin d'erreur de l'émission, pas le nouveau message (certain, lu dans le code).
 
 ## 8. Ce qui n'a pas pu être vérifié
 - **iPhone réel** : la photothèque proposée (étape 19) et le vrai rendu Safari. Les tests tournent dans Chromium au format iPhone. WebKit en CI est indicatif.
