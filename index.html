@@ -310,7 +310,7 @@ tbody tr:hover{background:#f7f9fd}
             <label>Taille chantier (consommables)<select id="f_taille" onchange="recalc()"><option value="auto">Auto</option><option value="petit">Petit</option><option value="moyen">Moyen</option><option value="gros">Gros</option></select></label>
           </div>
           <h3 style="font-size:13px;color:var(--blue);margin:16px 0 8px">➕ Matériel complémentaire — hydraulique, PAC air-eau, ballon, chambre froide, gainable</h3>
-          <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">💡 Rien n'est ajouté d'office. Les boutons « kit » pré-remplissent une liste type que tu ajustes ligne par ligne (quantité, suppression, ajout). Prix lus en direct de la base Notion « 📦 Matériel v2 » (77 articles).</div>
+          <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">💡 <span>Rien n'est ajouté d'office. Les boutons « kit » pré-remplissent une liste type que tu ajustes ligne par ligne (quantité, suppression, ajout). <span data-nt="devis">Prix du matériel : prix embarqués (07/2026), modifiables dans Base de prix.</span></span></div>
           <div class="pillbar" id="kitBar"></div>
           <div id="extraList"></div>
           <button class="btn-ghost btn-sm" onclick="addExtra()">+ Ajouter un article du catalogue</button></div>
@@ -783,21 +783,21 @@ tbody tr:hover{background:#f7f9fd}
 
       <!-- BASE DE PRIX -->
       <section class="view" id="v-prix">
-        <div class="flexhead"><div><h2>🏷️ Base de prix</h2><div class="sub">Source : base Notion « ⚙️ Tarifs automatiques 2026 » <b>en direct</b> — modifie tes prix là-bas, recharge l'app (⟳), c'est à jour. <b style="color:var(--orange)">Prix génériques à vérifier / remplacer par tes vrais prix fournisseurs.</b></div></div>
+        <div class="flexhead"><div><h2>🏷️ Base de prix</h2><div class="sub"><span data-nt="source">Source : prix embarqués (07/2026), modifiables ici.</span> <b style="color:var(--orange)">Prix génériques à vérifier / remplacer par tes vrais prix fournisseurs.</b></div></div>
           <div class="row-actions">
             <a class="btn-ghost btn-sm" style="text-decoration:none" href="https://app.notion.com/cdaad56505694680b7502cb596275c0e" target="_blank">✏️ Tarifs & forfaits ↗</a>
             <a class="btn-ghost btn-sm" style="text-decoration:none" href="https://app.notion.com/p/561996346b834f22947087ea4cb017cc" target="_blank">📦 Matériel v2 ↗</a>
             <button class="btn-pri btn-sm" onclick="editPrix()">+ Article local</button>
           </div></div>
         <div class="pillbar" id="prixCats"></div>
-        <div class="card"><div class="sub" style="margin-bottom:8px">Prix de vente HT = Prix d'achat HT ÷ (1 − marge%/100) — marge calculée <b>sur le prix de vente</b>. Un article local avec le même nom remplace le prix Notion.</div><div id="prixTable"></div></div>
+        <div class="card"><div class="sub" style="margin-bottom:8px">Prix de vente HT = Prix d'achat HT ÷ (1 − marge%/100) — marge calculée <b>sur le prix de vente</b>. Un article local avec le même nom remplace le prix <span data-nt="remplace">embarqué</span>.</div><div id="prixTable"></div></div>
       </section>
 
       <!-- PARAMETRES -->
       <section class="view" id="v-params">
         <h2>⚙️ Paramètres de chiffrage</h2>
-        <div class="warnbox">⚠️ Taux horaire : business plan = <b>45 €/h</b>, base Notion = <b>75 €/h</b>. Tu choisis le taux (45 / 75 / personnalisé) sur chaque devis. Définis ici celui pré-sélectionné par défaut.</div>
-        <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">🔄 Les tarifs (forfaits, zones, marges…) viennent de <b>Notion en direct</b>. Si tu modifies une valeur ici, elle prime sur Notion jusqu'à « Revenir aux valeurs Notion ».</div>
+        <div class="warnbox">⚠️ <span>Taux horaire : business plan = <b>45 €/h</b>, <span data-nt="taux">prix embarqués</span> = <b>75 €/h</b>. Tu choisis le taux (45 / 75 / personnalisé) sur chaque devis. Définis ici celui pré-sélectionné par défaut.</span></div>
+        <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">🔄 <span data-nt="tarifs">Les tarifs (forfaits, zones, marges…) sont les <b>prix embarqués</b> (07/2026). Si tu modifies une valeur ici, elle prime jusqu'à « Revenir aux prix embarqués ».</span></div>
         <div class="card"><h2>🏢 Mon entreprise (en-tête & pied de page du devis)</h2>
           <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">Laisse vide ce que tu n'as pas encore (SIRET, TVA, RIB…). Rien n'est inventé : seuls les champs remplis apparaissent sur le devis.</div>
           <div class="frm" id="paramEnt"></div></div>
@@ -884,7 +884,7 @@ tbody tr:hover{background:#f7f9fd}
             <button class="btn-ghost btn-sm" onclick="pinRemove()">Désactiver le code</button>
           </div></div>
         <div class="card" id="nxaSauvParams" style="border-top:3px solid #1d5fa8"><h2>💾 Sauvegardes</h2></div><!-- P11-A : rempli par next-assistant.js (renderSauvParams), lecture seule -->
-        <div class="row-actions"><button class="btn-dark" onclick="saveParams()">💾 Enregistrer les paramètres</button><button class="btn-ghost" onclick="resetParams()">↺ Revenir aux valeurs Notion</button></div>
+        <div class="row-actions"><button class="btn-dark" onclick="saveParams()">💾 Enregistrer les paramètres</button><button class="btn-ghost" onclick="resetParams()">↺ Revenir aux <span data-nt="reset">prix embarqués</span></button></div>
       </section>
 
     </div>
@@ -1280,6 +1280,15 @@ function setSync(st,msg){
   if(st==='ok'){b.className='syncbanner';b.textContent='';}
   else{b.className='syncbanner warn';b.innerHTML='⚠️ Notion injoignable — prix utilisés : '+(st==='warn'?'derniers prix synchronisés (cache local).':'valeurs de secours intégrées.')+' Recharge l\'app (⟳ en haut du panneau) pour retenter. '+(msg?'<span class="sub">'+msg+'</span>':'');}
 }
+/* AF5-B (K1) : en version web les prix sont EMBARQUÉS, ils ne viennent pas de Notion ; dans Cowork, l'appli les y lit. Même condition que syncNotion, comme l'étiquette du haut. Aucun prix ne dépend de ces textes. */
+const cpPrixTxt=(web,notion)=>window.cowork&&window.cowork.callMcpTool?notion:web;
+function cpTextesNotion(){const T={devis:'Prix lus en direct de la base Notion « 📦 Matériel v2 » (77 articles).',
+    source:'Source : base Notion « ⚙️ Tarifs automatiques 2026 » <b>en direct</b> — modifie tes prix là-bas, recharge l\'app (⟳), c\'est à jour.',
+    remplace:'Notion',
+    taux:'base Notion',
+    tarifs:'Les tarifs (forfaits, zones, marges…) viennent de <b>Notion en direct</b>. Si tu modifies une valeur ici, elle prime sur Notion jusqu\'à « Revenir aux valeurs Notion ».',
+    reset:'valeurs Notion'};
+  document.querySelectorAll('[data-nt]').forEach(e=>{if(T[e.dataset.nt])e.innerHTML=T[e.dataset.nt];});TITLES.prix[1]='Tes tarifs matériel & main-d’œuvre — synchro Notion.';}
 async function syncNotion(){
   if(!(window.cowork&&window.cowork.callMcpTool)){ /* version web : prix embarqués (07/2026) + cache local modifiable */
     if(!load(LS.cache,null))save(LS.cache,WEB_TARIF);
@@ -1291,6 +1300,7 @@ async function syncNotion(){
     if(window._curView!=='wizard')go(window._curView||'dash');else recalc();
     return;
   }
+  cpTextesNotion();
   try{const T=await fetchTarifs();save(LS.cache,T);
     try{MATOS=await fetchMatos();save('cp2_tarif_cache2',MATOS);}catch(e2){/* cache Matériel v2 conservé */}
     applyTarif(T);setSync('ok');
@@ -1344,7 +1354,7 @@ const TITLES={dash:['Tableau de bord','Prépare tes devis, vérifie la marge, su
   verifier:['À vérifier','Devis à contrôler avant envoi.'],pret:['Prêts à envoyer','Devis validés, prêts pour le client.'],
   envoye:['Envoyés','En attente de réponse client.'],accepte:['Acceptés','Chantiers gagnés.'],
   tous:['Tous les devis','Toute ta base de devis.'],commander:['À commander','Matériel des chantiers signés.'],
-  clients:['Clients','Ta clientèle.'],prix:['Base de prix','Tes tarifs matériel & main-d’œuvre — synchro Notion.'],params:['Paramètres','Règle ton chiffrage.'],
+  clients:['Clients','Ta clientèle.'],prix:['Base de prix','Tes tarifs matériel & main-d’œuvre — prix embarqués, modifiables.'],params:['Paramètres','Règle ton chiffrage.'],
   dep:['Interventions','Dépannages & mises en service — factures et suivi des paiements.'],depform:['Intervention','Dépannage ou mise en service : chiffre, facture, encaisse.'],
   plan:['Planning','Chantiers, interventions, livraisons et reprises — semaine par semaine, avec ta charge en heures.'],
   recettes:['Livre des recettes','Registre chronologique de tes encaissements — obligation micro-entreprise, généré tout seul.'],
@@ -2162,15 +2172,15 @@ function renderPrix(){
    <tbody>${a.map(p=>{const isLocal=p.src!=='notion';const overrides=isLocal&&NOTION_PRIX.some(n=>n.nom===p.nom);
      return `<tr>
      <td class="l"><b>${cpEsc(p.nom)}</b> ${p.verif?'<span class="tag verifier" style="font-size:9.5px">à vérifier</span>':''}</td>
-     <td class="l">${p.src==='notion'?'<span class="tag notion" style="font-size:9.5px">Notion</span>':overrides?'<span class="tag verifier" style="font-size:9.5px">local (remplace Notion)</span>':'<span class="tag local" style="font-size:9.5px">local</span>'}</td>
+     <td class="l">${p.src==='notion'?'<span class="tag notion" style="font-size:9.5px">'+cpPrixTxt('embarqué','Notion')+'</span>':overrides?'<span class="tag verifier" style="font-size:9.5px">local (remplace '+cpPrixTxt('le prix embarqué','Notion')+')</span>':'<span class="tag local" style="font-size:9.5px">local</span>'}</td>
      <td class="l">${cpEsc(p.cat)}</td><td class="l">${cpEsc(p.unite)}</td><td>${eur(p.achat)}</td><td>${p.marge!=null?p.marge+'%':'—'}</td><td><b>${eur(p.pv!=null?p.pv:priceVente(p.achat,p.marge))}</b></td>
-     <td><button class="iconbtn" title="${p.src==='notion'?'Créer une version locale qui remplace le prix Notion':'Modifier'}" onclick="editPrix('${p.id}')">✏️</button>
-     ${isLocal?`<button class="iconbtn d" title="${overrides?'Supprimer et revenir au prix Notion':'Supprimer'}" onclick="delPrix('${p.id}')">${overrides?'↺':'🗑'}</button>`:''}</td>
+     <td><button class="iconbtn" title="${p.src==='notion'?'Créer une version locale qui remplace le prix '+cpPrixTxt('embarqué','Notion'):'Modifier'}" onclick="editPrix('${p.id}')">✏️</button>
+     ${isLocal?`<button class="iconbtn d" title="${overrides?'Supprimer et revenir au prix '+cpPrixTxt('embarqué','Notion'):'Supprimer'}" onclick="delPrix('${p.id}')">${overrides?'↺':'🗑'}</button>`:''}</td>
    </tr>`;}).join('')}</tbody></table></div>`;
 }
 function editPrix(id){const p=id?PRIX.find(x=>x.id===id):{};
   document.getElementById('mpTitle').textContent=id?(p.src==='notion'?'Version locale de « '+p.nom+' »':'Modifier article'):'Nouvel article local';
-  document.getElementById('mpNote').innerHTML=p&&p.src==='notion'?'⚠️ Cet article vient de Notion. En enregistrant ici, tu crées une <b>version locale qui remplace le prix Notion</b> dans l\'app (icône ↺ pour revenir au prix Notion). Pour une modif durable, change plutôt le prix directement dans Notion.':'';
+  document.getElementById('mpNote').innerHTML=p&&p.src==='notion'?cpPrixTxt('Prix embarqué (07/2026). En enregistrant ici, tu crées une <b>version locale qui remplace le prix embarqué</b> (icône ↺ pour revenir au prix embarqué).','⚠️ Cet article vient de Notion. En enregistrant ici, tu crées une <b>version locale qui remplace le prix Notion</b> dans l\'app (icône ↺ pour revenir au prix Notion). Pour une modif durable, change plutôt le prix directement dans Notion.'):'';
   document.getElementById('mp_cat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
   document.getElementById('mp_id').value=(p&&p.src!=='notion'&&p.src!=='seed')?(p.id||''):'';
   document.getElementById('mp_nom').value=p.nom||'';document.getElementById('mp_cat').value=p.cat||'Consommables';document.getElementById('mp_unite').value=p.unite||'unité';document.getElementById('mp_achat').value=p.achat||0;document.getElementById('mp_marge').value=p.marge??35;document.getElementById('mp_verif').checked=!!p.verif;
@@ -2227,13 +2237,13 @@ function savePrix(){const id=document.getElementById('mp_id').value;
   save(LS.custom,customs);rebuildPrix();closeModal('mPrix');renderPrix();toast(propager.length?'Article renommé, aussi dans '+propager.length+' devis'+(stockSuivi?'':' — stock laissé sous l\'ancien nom (un devis accepté l\'utilise encore) : vérifie « À commander »'):'Article local enregistré');}
 function delPrix(id){
   const customs=load(LS.custom,[]);const p=customs.find(x=>x.id===id);
-  if(!p){toast('Les articles Notion se modifient dans Notion');return;}
+  if(!p){toast(cpPrixTxt('Crée une version locale pour modifier cet article','Les articles Notion se modifient dans Notion'));return;}
   const overrides=NOTION_PRIX.some(n=>n.nom===p.nom);
   /* C3 : l'article disparaît de la base (pas de prix Notion ou embarqué du même nom derrière) et des devis non facturés l'utilisent */
   const L=cpNomsApres(customs.filter(x=>x.id!==id)).has(p.nom)?[]:cpDevisConcernes(p.nom);
   if(L.length){if(!confirm('L\'article « '+p.nom+' » est utilisé par '+L.length+' devis non facturé'+(L.length>1?'s':'')+' :\n'+cpListeDevis(L)+'\n\nOK = supprimer quand même ('+(L.length>1?'ces devis afficheront':'ce devis affichera')+' l\'alerte : article absent de la base de prix, compté 0 €)\nAnnuler = ne rien supprimer'))return;}
-  else if(!confirm(overrides?'Supprimer la version locale et revenir au prix Notion ?':'Supprimer cet article ?'))return;
-  save(LS.custom,customs.filter(x=>x.id!==id));rebuildPrix();renderPrix();toast(overrides?'↺ Prix Notion rétabli':'Article supprimé');}
+  else if(!confirm(overrides?'Supprimer la version locale et revenir au prix '+cpPrixTxt('embarqué','Notion')+' ?':'Supprimer cet article ?'))return;
+  save(LS.custom,customs.filter(x=>x.id!==id));rebuildPrix();renderPrix();toast(overrides?'↺ Prix '+cpPrixTxt('embarqué','Notion')+' rétabli':'Article supprimé');}
 
 /* ============ PARAMS (Notion + surcharges locales) ============ */
 function selRow(label,id,val,opts){return '<label class="full">'+label+'<select id="'+id+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(String(val)===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>';}
@@ -2241,7 +2251,7 @@ function numRow(label,id,val,note){return `<label>${label}<input type="number" s
 function txtRow(label,id,val,full){return `<label class="${full?'full':''}">${label}<input type="text" id="${id}" value="${cpEsc(val||'')}"></label>`;}
 function renderParams(){
   _cpParamsRendu=true;_cpParamsDirty=false;setTimeout(()=>{_cpParamsRendu=false;_cpParamsDirty=false;},0); /* AF1 D3 : l'écran est reconstruit depuis les valeurs enregistrées */
-  const E=P.entreprise||{};
+  const E=P.entreprise||{},src=cpPrixTxt('Prix embarqués','Notion');
   document.getElementById('paramEnt').innerHTML=
     txtRow('Raison sociale','pe_nom',E.nom,true)+
     txtRow('Activité (sous-titre)','pe_act',E.activite,true)+
@@ -2263,13 +2273,13 @@ function renderParams(){
     numRow('Taux horaire par défaut (€/h)','pg_taux',P.defaultRate,'pré-sélectionné (45 et '+(P.rates[1]||75)+' dispo au choix sur le devis)')+
     numRow('Acompte par défaut (% du TTC)','pg_acpt',P.acomptePctDefaut,'demandé si tu coches « acompte » sur le devis')+
     numRow('Objectif CA annuel (€)','pg_obj',P.objectifCA,'jauge du tableau de bord — business plan : 74 450 €')+
-    numRow('Coût interne MO (€/h)','pg_cout',P.coutInterne,'déboursé réel par heure — Notion : coût interne technicien')+
+    numRow('Coût interne MO (€/h)','pg_cout',P.coutInterne,'déboursé réel par heure — '+src+' : coût interne technicien')+
     numRow('Cotisations micro — taux global (%)','pg_cotis',cotisPct(),'Calculé depuis ton profil fiscal (ci-dessous).')+
     numRow('TVA (%)','pg_tva',P.tva,'20% standard • 10% rénovation >2 ans • à vérifier')+
     numRow('Accessoires goulotte (€/m)','pg_accg',P.accGoulParM,'estimé auto au mètre — à vérifier')+
-    numRow('Consommables — petit chantier (€)','pg_cp',P.conso.petit,'Notion : visserie + imprévus')+
-    numRow('Consommables — moyen chantier (€)','pg_cm',P.conso.moyen,'Notion : visserie + imprévus')+
-    numRow('Consommables — gros chantier (€)','pg_cg',P.conso.gros,'Notion : visserie + imprévus')+
+    numRow('Consommables — petit chantier (€)','pg_cp',P.conso.petit,src+' : visserie + imprévus')+
+    numRow('Consommables — moyen chantier (€)','pg_cm',P.conso.moyen,src+' : visserie + imprévus')+
+    numRow('Consommables — gros chantier (€)','pg_cg',P.conso.gros,src+' : visserie + imprévus')+
     numRow('Frais administratifs devis (€)','pg_fadm',P.fraisAdmin)+
     numRow('Frais commande matériel (€)','pg_fcmd',P.fraisCommande);
   document.getElementById('paramForfait').innerHTML=Object.entries(P.forfait).map(([k,v])=>numRow(k,'pf_'+k,v)).join('');
@@ -2279,16 +2289,16 @@ function renderParams(){
     numRow('Tirage au vide','pt_vide',P.tests.vide)+numRow('Test azote','pt_azote',P.tests.azote)+numRow('Contrôle étanchéité','pt_etanch',P.tests.etanch)+numRow('Supplément accès difficile','pa_diff',P.acces.diff);
   document.getElementById('paramMarge').innerHTML=Object.entries(P.marges).map(([k,v])=>numRow(k==='securite'?'Marge sécurité':k,'pmg_'+k,v)).join('');
   document.getElementById('paramDep').innerHTML=
-    numRow('Taux horaire dépannage (€/h)','pd_taux',P.dep.taux,'Notion : « Taux horaire dépannage » — 75 / 80 / ce taux / perso au choix sur chaque intervention')+
+    numRow('Taux horaire dépannage (€/h)','pd_taux',P.dep.taux,src+' : « Taux horaire dépannage » — 75 / 80 / ce taux / perso au choix sur chaque intervention')+
     numRow('Forfait diagnostic (€)','pd_diag',P.dep.diag,'main-d\'œuvre de la 1re heure sur place (mode « forfait diagnostic + heures ») — le déplacement est facturé à part, selon la zone')+
     numRow('Déplacement urgent : majoration (%)','pd_urg',P.dep.urgDepl,'ajoutée au forfait déplacement de la zone quand l\'intervention est urgente (valeur de départ à ajuster)')+
     numRow('Minimum de départ (€)','pd_min',depMin(),'facturé quand tu te déplaces et que rien n\'a pu être fait (client absent, dépannage impossible), en plus du déplacement ; aussi le minimum de la main-d\'œuvre « au temps passé » — par défaut ½ h au taux dépannage')+
-    numRow('Majoration soir / samedi (%)','pd_majs',P.dep.majSoir,'Notion : « Majoration soir/samedi »')+
-    numRow('Majoration dimanche / férié (%)','pd_majd',P.dep.majDim,'Notion : « Majoration dimanche/férié »')+
+    numRow('Majoration soir / samedi (%)','pd_majs',P.dep.majSoir,src+' : « Majoration soir/samedi »')+
+    numRow('Majoration dimanche / férié (%)','pd_majd',P.dep.majDim,src+' : « Majoration dimanche/férié »')+
     numRow('Marge pièces (%)','pd_margep',P.dep.margeP,'marge sur prix de vente — pré-remplit la vente des pièces saisies à la main');
   document.getElementById('paramPannes').innerHTML=Object.entries(P.depPannes||{}).map(([k,v])=>numRow(k,'pp_'+slug(k),v)).join('');
   document.getElementById('paramMesOpt').innerHTML=
-    numRow('Prix par raccord dudgeon','pms_raccord',P.mesOpt.raccord,'Notion : « Prix raccord dudgeon » — 2 raccords par liaison, 4 par monosplit en général')+
+    numRow('Prix par raccord dudgeon','pms_raccord',P.mesOpt.raccord,src+' : « Prix raccord dudgeon » — 2 raccords par liaison, 4 par monosplit en général')+
     numRow('Appoint de fluide — MO & pesée','pms_appoint',P.mesOpt.appoint,'le fluide se facture en plus, au kg (catalogue Pièces)')+
     numRow('Mise en route seule','pms_route',P.mesOpt.miseEnRoute,'utilisée en MES « à la carte »')+
     numRow('Consommables dépannage et mise en service (forfait)','pms_conso',P.mesOpt.conso,'bande isolante, ruban, obus, bouchons, nettoyant… — ajouté tout seul à un dépannage dès qu\'une pièce est remplacée, et aux devis de réparation')+
@@ -2318,11 +2328,11 @@ function saveParams(){const g=id=>+document.getElementById(id).value;const t=id=
     if(String(cand[gp][k])!==String(PDEF[gp][k])){if(!ov[gp])ov[gp]={};ov[gp][k]=cand[gp][k];}});});
   save(LS.over,ov);rebuildP();toast('⚙️ Paramètres enregistrés');_cpParamsDirty=false;renderParams();
 }
-function resetParams(){if(!confirm('Revenir aux valeurs Notion pour tous les tarifs ? (tes infos entreprise et réglages généraux sont conservés)'))return;
+function resetParams(){if(!confirm('Revenir aux '+cpPrixTxt('prix embarqués','valeurs Notion')+' pour tous les tarifs ? (tes infos entreprise et réglages généraux sont conservés)'))return;
   const ov=load(LS.over,{});
   ['forfait','mes','zone','bras','tests','acces','conso','marges','dep','depPannes','mesOpt'].forEach(k=>delete ov[k]);
   ['coutInterne','tva','fraisAdmin','fraisCommande','accGoulParM'].forEach(k=>delete ov[k]);
-  save(LS.over,ov);rebuildP();renderParams();toast('↺ Tarifs Notion rétablis');}
+  save(LS.over,ov);rebuildP();renderParams();toast(cpPrixTxt('↺ Prix embarqués rétablis','↺ Tarifs Notion rétablis'));}
 
 /* ============ DIMENSIONNEMENT (pré-dimensionnement indicatif) ============ */
 const gv=id=>Number((document.getElementById(id)||{}).value)||0;
