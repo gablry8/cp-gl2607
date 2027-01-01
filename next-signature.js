@@ -35,10 +35,10 @@
   function civ(nom){ nom=String(nom||'').trim(); return /^(m\.|mme|mr|monsieur|madame|mlle)\b/i.test(nom) ? nom.replace(/^mme\.?\s*/i,'Madame ').replace(/^(m\.|mr\.?)\s*/i,'Monsieur ') : ''; }
   function mailText(o){
     var c=civ(o.client), bj='Bonjour'+(c?' '+c:'')+',';
-    if(o.type==='fluide') return bj+'\n\nSuite à mon intervention, voici la fiche d\'intervention n° '+o.num+' relative aux fluides frigorigènes de votre installation. La réglementation impose qu\'elle soit signée par vous et par moi, et conservée 5 ans.\n\nVous pouvez la consulter et la signer en ligne, depuis votre téléphone ou votre ordinateur :\n'+o.url+'\n\nMerci d\'avance, et n\'hésitez pas si vous avez une question.\n\nBien cordialement,\nGabriel Leroy';
-    return bj+'\n\nComme convenu, voici votre devis n° '+o.num+(o.titre?' ('+o.titre+')':'')+'. Vous pouvez le consulter et, s\'il vous convient, le signer en ligne depuis votre téléphone ou votre ordinateur :\n'+o.url+'\n\nJe reste à votre disposition pour toute question ou ajustement.\n\nBien cordialement,\nGabriel Leroy';
+    if(o.type==='fluide') return bj+'\n\nSuite à mon intervention, voici la fiche d\'intervention n° '+o.num+' relative aux fluides frigorigènes de votre installation. La réglementation impose qu\'elle soit signée par vous et par moi, et conservée 5 ans.\n\nVous pouvez la consulter et la signer en ligne, depuis votre téléphone ou votre ordinateur :\n'+o.url+'\n\nMerci d\'avance, et n\'hésitez pas si vous avez une question.\n\nBien cordialement,\n'+cpSignature('\n');
+    return bj+'\n\nComme convenu, voici votre devis n° '+o.num+(o.titre?' ('+o.titre+')':'')+'. Vous pouvez le consulter et, s\'il vous convient, le signer en ligne depuis votre téléphone ou votre ordinateur :\n'+o.url+'\n\nJe reste à votre disposition pour toute question ou ajustement.\n\nBien cordialement,\n'+cpSignature('\n');
   }
-  function smsText(o){ return 'Bonjour, voici '+(o.type==='fluide'?'la fiche d\'intervention n° ':'votre devis n° ')+o.num+' à consulter et signer en ligne : '+o.url+' — Gabriel Leroy'; }
+  function smsText(o){ var qui=cpSignature(' '); return 'Bonjour, voici '+(o.type==='fluide'?'la fiche d\'intervention n° ':'votre devis n° ')+o.num+' à consulter et signer en ligne : '+o.url+(qui?' — '+qui:''); }
 
   /* --------- création d'un lien --------- */
   function createLink(o){

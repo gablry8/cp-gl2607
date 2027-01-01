@@ -4085,6 +4085,8 @@ window.cpCopier=function(t){ t=String(t==null?'':t);
   function repli(){ try{ var a=document.createElement('textarea'); a.value=t; a.setAttribute('readonly',''); a.style.position='fixed'; a.style.top='-1000px'; document.body.appendChild(a); a.select(); var ok=document.execCommand&&document.execCommand('copy'); a.remove(); return !!ok; }catch(e){ return false; } }
   try{ if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function(){ return true; },function(){ return repli(); }); }catch(e){}
   return Promise.resolve(repli()); };
+/* AF5-B (K5) : signature des messages = Paramètres › « Nom et prénom de l'entrepreneur », sinon le nom de l'entreprise, puis le téléphone. sep : ' ' (SMS) ou retour à la ligne (mail) */
+function cpSignature(sep){const E=P.entreprise||{},n=x=>{const s=String(x||'').trim();return s==='—'?'':s;};return [n(E.nomEntrepreneur)||n(E.nom),n(E.tel)].filter(Boolean).join(sep);}
 function buildMail(to,subject,body){
   window.cpCopier(body);
   const a=document.createElement('a');
