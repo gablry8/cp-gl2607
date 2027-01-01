@@ -174,6 +174,10 @@ for (const tel of [false, true]) essai(5, 'AQ5 — ' + (tel ? 'iPhone' : 'PC'), 
     for (const quoi of ['devis', 'fluide']) { const [m = '', t = '', e] = await partager(quoi); r(N + `${cas} — ${quoi === 'devis' ? 'devis' : 'fiche fluide'}, mail signé`, !e && m.endsWith('Bien cordialement,\n' + mail) && m.includes('jeton-essai') && !/Gabriel/.test(m), { e, fin: m.slice(-120) }); r(N + `${cas} — ${quoi === 'devis' ? 'devis' : 'fiche fluide'}, SMS signé`, t.endsWith('jeton-essai' + sms) && !/Gabriel/.test(t), t.slice(-120)); }
     const f = await fournisseur(); r(N + `${cas} — mail fournisseur signé`, f.trimEnd().endsWith(('cordialement,\n\n' + four).trimEnd()) && !/Gabriel/.test(f), f.slice(-120)); } });
 
+/* ================= AQ7 — A11 : montants de « Facturation réelle » ================= */
+for (const tel of [false, true]) essai(7, 'AQ7 — ' + (tel ? 'iPhone' : 'PC'), async (O) => { const N = `AQ7 — ${tel ? 'iPhone' : 'PC'} : `, A = await O(tel ? 'tel' : 'pc', { tel, change: (D) => { D.cp2_facturation = null; delete D.cp2_facturation; D.cp2_devis = [devis('v1', 'Client Un', { statut: 'accepte', facSolde: fac(F(1), 10, 1234.5) }), devis('v2', 'Client Deux', { statut: 'accepte', facSolde: fac(F(2), 9, 80) })]; } }); await ecran(A, 'params');
+  const x = await A.p.evaluate(() => ({ vus: [...document.querySelectorAll('#nxReelCard tbody tr')].map((t) => t.children[3].textContent), mod: [eur(1234.5), eur(80)] })); r(N + '« Facturation réelle » : les montants sont écrits comme partout (1 234,50 €)', x.vus.length === 2 && j(x.vus.slice().sort()) === j(x.mod.slice().sort()) && x.vus.some((t) => /^1\s234,50\s€$/.test(t)), x); });
+
 /*__SUITE__*/
 await Promise.all([1, 2, 3].map(async () => { while (essais.length) await essais.shift()(); }));
 await fermerNavigateur();
