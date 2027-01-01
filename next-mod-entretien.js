@@ -95,7 +95,7 @@
       A.fIn('Dégressivité équipements suivants (%)','data.degr',d.degr,{t:'n',step:5,note:'0 = même temps pour chacun'})+'</div>'+
       (d.format==='contrat'&&(Math.round(num(cur.nbDepl))||1)!==Math.max(1,Math.round(num(d.visites))||1)?'<div class="nxd2-hint">Chaque visite est un déplacement : '+K.btn('Compter '+Math.max(1,Math.round(num(d.visites))||1)+' déplacement(s)','alignDepl',i)+'</div>':''));
     /* parc */
-    var eqs=[]; try{ var cn=String(cur.cNom||'').toLowerCase(); eqs=(EQUIP||[]).filter(function(x){ return cn&&String(x.client||'').toLowerCase()===cn; }); }catch(e){}
+    var eqs=[]; try{ var cn=cpNomCle(cur.cNom); eqs=(EQUIP||[]).filter(function(x){ return cn&&cpNomCle(x.client)===cn; }); }catch(e){}
     var eh=(d.equips||[]).map(function(e,j){
       var q='data.equips.'+j+'.', lk=leak(e);
       return '<div class="nxd2-row"><span class="del">'+K.btn('🗑','delEq',i,j,'iconbtn d')+'</span><b style="font-size:13px">Équipement '+(j+1)+'</b><div class="frm nxk2">'+
@@ -122,7 +122,7 @@
     addEq:function(l){ (l.data.equips||(l.data.equips=[])).push(mkEq()); },
     delEq:function(l,i,api,j){ l.data.equips.splice(j,1); },
     pickEq:function(l,i,api,j,id){
-      var cn=String((A.cur()||{}).cNom||'').toLowerCase(), all=(EQUIP||[]).filter(function(x){ return String(x.client||'').toLowerCase()===cn; });
+      var cn=cpNomCle((A.cur()||{}).cNom), all=(EQUIP||[]).filter(function(x){ return cpNomCle(x.client)===cn; });
       var pick=id==='*'?all:all.filter(function(x){ return x.id===id; }); if(!pick.length) return false;
       l.data.equips=(l.data.equips||[]).filter(function(e){ return e.marque||e.modele||e.fluide||e.eqId; });
       pick.forEach(function(x){ if(l.data.equips.some(function(e){ return e.eqId===x.id; })) return; l.data.equips.push(mkEq({eqId:x.id,type:typeOf(x.type),marque:x.marque||'',modele:x.modele||'',fluide:x.fluide||'',charge:num(x.charge)})); }); },

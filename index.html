@@ -1656,7 +1656,7 @@ function fillSelects(){
 }
 function onRateChange(){document.getElementById('f_rateCustom').style.display=document.getElementById('f_rateChoice').value==='custom'?'block':'none';recalc();}
 function updateWizName(){document.getElementById('wizTitle').textContent=(document.getElementById('f_cNom').value||'Sans nom');}
-function autofillClient(){const nom=document.getElementById('f_cNom').value.trim().toLowerCase();const c=CLIENTS.find(x=>(x.nom||'').toLowerCase()===nom);if(!c)return;
+function autofillClient(){const nom=cpNomCle(document.getElementById('f_cNom').value),c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(!c)return;
   document.getElementById('f_cTel').value=c.tel||'';document.getElementById('f_cMail').value=c.mail||'';document.getElementById('f_cType').value=c.type||'Particulier';document.getElementById('f_cAdr').value=c.adr||'';document.getElementById('f_cVille').value=c.ville||'';document.getElementById('f_cSiren').value=c.siren||'';
   if(c.lastZone&&P.zone[c.lastZone]!=null){const z=document.getElementById('f_zone');if(z){z.value=c.lastZone;}}
   recalc();toast('Client « '+c.nom+' » chargé'+(c.lastZone?' · zone '+c.lastZone:''));}
@@ -1842,9 +1842,10 @@ function cancelWizard(){if(confirm('Abandonner ce devis sans enregistrer ?')){cu
 /* AF1 A-N5 (03/11/2026) : une fiche client EXISTANTE garde ses coordonnées — seuls ses champs vides sont complétés (l'adresse d'un
    devis ou d'une intervention est celle du CHANTIER : pour une sous-traitance, l'adresse du donneur d'ordre devenait celle du chantier).
    Un client nouveau est créé avec les coordonnées du document. La zone (« dernière zone utilisée ») se met toujours à jour. */
-function cpCompleterClient(o){if(!o||!o.nom)return;const i=CLIENTS.findIndex(c=>(c.nom||'').toLowerCase()===String(o.nom).toLowerCase());
+/* AF5-B : un client se cherche par son nom avec cpNomCle (majuscules, espaces au bord, apostrophe) ; un nom NOUVEAU est enregistré sans espace au bord, un nom existant n'est jamais réécrit */
+function cpCompleterClient(o){const cle=cpNomCle(o&&o.nom);if(!cle)return;const i=CLIENTS.findIndex(c=>cpNomCle(c.nom)===cle);
   if(i>=0){const c=CLIENTS[i];Object.keys(o).forEach(k=>{if(k==='nom')return;if(k==='lastZone'){if(o[k])c[k]=o[k];return;}if(c[k]==null||c[k]==='')c[k]=o[k];});}
-  else{CLIENTS.push({id:uid(),notes:'',...o});}save(LS.clients,CLIENTS);}
+  else{CLIENTS.push({id:uid(),notes:'',...o,nom:String(o.nom).trim()});}save(LS.clients,CLIENTS);}
 function upsertClient(){if(!cur.cNom)return;
   cpCompleterClient({nom:cur.cNom,type:cur.cType,tel:cur.cTel,mail:cur.cMail,adr:cur.cAdr,ville:cur.cVille,siren:cur.cSiren||'',lastZone:cur.zone||''});}
 /* AF1 D0 (03/11/2026) : un devis SIGNÉ, ACCEPTÉ (accord papier compris : décision de Gabriel) ou FACTURÉ ne se modifie plus et ne se
@@ -2126,7 +2127,9 @@ function renderClients(){
   const q=(document.getElementById('csrch').value||'').toLowerCase();
   let a=CLIENTS.slice();if(q)a=a.filter(c=>(c.nom||'').toLowerCase().includes(q)||(c.ville||'').toLowerCase().includes(q));
   /* PETITS-2 (25/12/2026) : ces deux nombres ne servent qu'à l'affichage ; rangés dans la fiche (c._n, c._ca), ils faisaient passer tous les clients pour modifiés ici */
-  const nbDevis=c=>DEVIS.filter(d=>d.cNom===c.nom).length,caAccepte=c=>DEVIS.filter(d=>d.cNom===c.nom&&d.statut==='accepte').reduce((s,d)=>s+compute(d).totalHT,0);
+  /* AF5-B : comptés une fois pour toutes, par nom (cpNomCle) */
+  const parNom=new Map();DEVIS.forEach(d=>{const k=cpNomCle(d.cNom),x=parNom.get(k)||{n:0,ca:0};x.n++;if(d.statut==='accepte')x.ca+=compute(d).totalHT;parNom.set(k,x);});
+  const nbDevis=c=>(parNom.get(cpNomCle(c.nom))||{n:0}).n,caAccepte=c=>(parNom.get(cpNomCle(c.nom))||{ca:0}).ca;
   document.getElementById('clientTable').innerHTML=a.length?`<div class="scroll"><table>
    <thead><tr><th class="l">Nom</th><th class="l">Type</th><th class="l">Contact</th><th class="l">Ville</th><th>Devis</th><th>CA accepté HT</th><th></th></tr></thead>
    <tbody>${a.map(c=>`<tr>
@@ -2482,7 +2485,7 @@ function applyItypeVis(){
 }
 function onItypeChange(){formToDep();applyItypeVis();recalcDep();}
 function onMesMode(){formToDep();applyItypeVis();recalcDep();}
-function autofillClientDep(){const nom=document.getElementById('dp_cNom').value.trim().toLowerCase();const c=CLIENTS.find(x=>(x.nom||'').toLowerCase()===nom);if(!c)return;
+function autofillClientDep(){const nom=cpNomCle(document.getElementById('dp_cNom').value),c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(!c)return;
   document.getElementById('dp_cTel').value=c.tel||'';document.getElementById('dp_cMail').value=c.mail||'';document.getElementById('dp_cType').value=c.type||'Particulier';document.getElementById('dp_cAdr').value=c.adr||'';document.getElementById('dp_cVille').value=c.ville||'';document.getElementById('dp_cSiren').value=c.siren||'';
   if(c.lastZone&&P.zone[c.lastZone]!=null){const z=document.getElementById('dp_zone');if(z){z.value=c.lastZone;recalcDep();}}
   toast('Client « '+c.nom+' » chargé'+(c.lastZone?' · zone '+c.lastZone:''));}
@@ -3123,8 +3126,8 @@ function fillLocForm(){const l=curLoc;
   document.getElementById('lc_entretien').checked=l.entretien!==false;
   document.getElementById('lc_notes').value=l.notes||'';
   renderLocItems();recalcLoc();}
-function autofillClientLoc(){const n=document.getElementById('lc_nom').value.trim().toLowerCase();
-  const c=CLIENTS.find(x=>(x.nom||'').toLowerCase()===n);if(!c)return;
+function autofillClientLoc(){const n=cpNomCle(document.getElementById('lc_nom').value);
+  const c=CLIENTS.find(x=>cpNomCle(x.nom)===n);if(!c)return;
   document.getElementById('lc_tel').value=c.tel||'';document.getElementById('lc_mail').value=c.mail||'';
   document.getElementById('lc_type').value=c.type||'Professionnel';
   document.getElementById('lc_adr').value=c.adr||'';document.getElementById('lc_ville').value=c.ville||'';
@@ -3169,8 +3172,8 @@ function recalcLoc(){if(!curLoc)return;formToLoc();const c=computeLoc(curLoc);
    '<div class="recap-line"><div class="lbl">Nettoyage / désinfection retour</div><div>'+eur(c.net)+'</div></div>'+
    '<div class="recap-line tot"><div class="lbl">TOTAL HT (TVA non applicable, 293 B)</div><div><b>'+eur(c.totalHT)+'</b></div></div>'+
    '<div class="recap-line"><div class="lbl">Caution (non encaissée)</div><div>'+eur(c.caution)+'</div></div>'+warn;}
-function locUpsertClient(l){if(!l.cNom)return;const i=CLIENTS.findIndex(c=>(c.nom||'').toLowerCase()===l.cNom.toLowerCase());
-  const o={nom:l.cNom,type:l.cType,tel:l.cTel,mail:l.cMail,adr:l.cAdr,ville:l.cVille};
+function locUpsertClient(l){const cle=cpNomCle(l.cNom);if(!cle)return;const i=CLIENTS.findIndex(c=>cpNomCle(c.nom)===cle);
+  const o={nom:i>=0?CLIENTS[i].nom:String(l.cNom).trim(),type:l.cType,tel:l.cTel,mail:l.cMail,adr:l.cAdr,ville:l.cVille};
   if(i>=0){CLIENTS[i]={...CLIENTS[i],...o};}else{CLIENTS.push({id:uid(),notes:'',...o});}save(LS.clients,CLIENTS);}
 function saveLoc(printAfter){formToLoc();
   if(!curLoc.cNom){toast('⚠ Renseigne le nom du client');return;}
@@ -3503,7 +3506,7 @@ function allImpayes(){
   DEP.forEach(x=>{if(x.statut==='facturee'&&x.facNum){const c=computeDep(x);
     out.push({kind:'dep',id:x.id,which:'',client:x.cNom||'—',num:x.facNum,montant:Math.round(c.totalHT*100)/100,date:x.facDate||'',days:age(x.facDate),mail:x.cMail||''});}});
   LOC.forEach(l=>{if(l.fac&&!l.fac.payeLe)out.push({kind:'loc',id:l.id,which:'',client:l.cNom||'—',num:l.fac.num,montant:l.fac.montant,date:l.fac.date,days:age(l.fac.date),mail:l.cMail||''});});
-  CTR.forEach(c=>{const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(c.clientNom||'').toLowerCase())||{};
+  CTR.forEach(c=>{const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
     (c.facs||[]).forEach(f=>{if(!f.payeLe)out.push({kind:'ctr',id:c.id,which:String(f.annee),client:c.clientNom||'—',num:f.num,montant:f.montant,date:f.date,days:age(f.date),mail:cl.mail||''});});});
   return out.filter(r=>!(window.nxNumEssai&&nxNumEssai(r.num))).sort((a,b)=>b.days-a.days); /* pas de relance pour un essai */
 }
@@ -3602,7 +3605,7 @@ function garInfo(e){
   return {txt:'garantie jusqu\'au '+end.toLocaleDateString('fr-FR'),cls:'sub2',soon:false,over:false,end};
 }
 /* ============ CONTRATS D'ENTRETIEN ============ */
-function hasCtrActif(client){return CTR.some(c=>c.actif!==false&&(c.clientNom||'').toLowerCase()===(client||'').toLowerCase());}
+function hasCtrActif(client){return CTR.some(c=>c.actif!==false&&cpNomCle(c.clientNom)===cpNomCle(client));}
 function ctrTypeDefaults(){
   const t=document.getElementById('ct_type').value;
   if(t==='Adiabatique'){document.getElementById('ct_visites').value='2';
@@ -3670,7 +3673,7 @@ function facturerContrat(id){if(cpFactureAttend())return;const c=CTR.find(x=>x.i
   toast('🧾 Facture '+f.num+' émise');printFactureCtr(c,f);}
 function printFactureCtr(c,f){
   const E=P.entreprise||{},OR='#121417';
-  const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(c.clientNom||'').toLowerCase())||{};
+  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
   document.getElementById('devisDoc').innerHTML=`
    <div style="font-family:Arial,Helvetica,sans-serif;color:#222;max-width:780px">
    ${docTop(E,OR,IC_HAND,new Date(f.date+'T00:00:00').toLocaleDateString('fr-FR'))}
@@ -3695,12 +3698,12 @@ function printFactureCtr(c,f){
   window.print();
 }
 function mailEntretien(id){const c=CTR.find(x=>x.id===id);if(!c)return;
-  const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(c.clientNom||'').toLowerCase())||{};
+  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
   const E=P.entreprise||{};
   buildMail(cl.mail||'','Entretien '+(c.type||'')+' — planifions votre visite',
 'Bonjour '+c.clientNom+',\n\nDans le cadre de votre contrat d\'entretien '+(c.type||'')+', il est temps de planifier votre visite'+(Number(c.visites)===2?' (mise en route / hivernage selon la saison)':' annuelle')+'.\n\nJe vous propose de me communiquer vos disponibilités — l\'intervention dure environ 1 h à 1 h 30.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
 function mailProposeCtr(eqId){const e=EQUIP.find(x=>x.id===eqId);if(!e)return;
-  const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(e.client||'').toLowerCase())||{};
+  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(e.client))||{};
   const g=garInfo(e);const E=P.entreprise||{};
   buildMail(cl.mail||'','Votre '+(e.type||'équipement')+' — entretien & fin de garantie',
 'Bonjour '+e.client+',\n\nVotre '+(e.type||'équipement')+(e.marque?' '+e.marque:'')+(e.modele?' '+e.modele:'')+' installé le '+(e.datePose?new Date(e.datePose+'T00:00:00').toLocaleDateString('fr-FR'):'')+(g.end?' arrive en fin de garantie ('+g.end.toLocaleDateString('fr-FR')+')':'')+'.\n\nUn entretien régulier prolonge sa durée de vie, maintient ses performances (et sa consommation !) et permet de détecter les problèmes avant la panne. Je vous propose un contrat d\'entretien annuel — je peux vous faire une offre en fonction de votre équipement.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
@@ -3740,9 +3743,9 @@ function nextFluNum(){const y=new Date().getFullYear();let sq=load('cp2_fluseq',
 const FLU_NAT={mes:'Mise en service',entretien:'Entretien / maintenance',depannage:'Dépannage / réparation',etancheite:'Contrôle d\'étanchéité périodique',demantelement:'Démantèlement / récupération finale'};
 const FLU_CTRL={na:'Non réalisé lors de cette intervention',ok:'Réalisé — pas de fuite détectée',fuite_rep:'Fuite détectée et réparée',fuite_nonrep:'⚠ Fuite détectée NON réparée'};
 function fluEquipList(){
-  const nom=(document.getElementById('fl_client').value||'').trim().toLowerCase();
+  const nom=cpNomCle(document.getElementById('fl_client').value);
   const sel=document.getElementById('fl_equip');
-  sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>(e.client||'').toLowerCase()===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
+  sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>cpNomCle(e.client)===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
 }
 /* CORRECTIF-FLUIDES lot 5 : un fluide absent de la liste (fiche ou équipement plus ancien, plaque) y est ajouté — sinon la case se vidait et l'enregistrement effaçait le fluide */
 function cpFluOption(v){const s=document.getElementById('fl_fluide');
@@ -3838,7 +3841,7 @@ function delFlu(id){const f=FLU.find(x=>x.id===id);
 function printFicheFlu(id){
   const f=FLU.find(x=>x.id===id);if(!f)return;
   const E=P.entreprise||{};
-  const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(f.client||'').toLowerCase())||{};
+  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(f.client))||{};
   const B='#121417';
   const cell='padding:7px 10px;border:1px solid #bbb;font-size:10.5px';
   const sec=t=>'<div style="background:'+B+';color:#fff;font-weight:700;font-size:11px;padding:6px 10px;margin-top:12px">'+t+'</div>';
@@ -3988,20 +3991,20 @@ function printChecklist(){
 
 /* ============ FICHE CLIENT 360° ============ */
 function openClient360(id){window._cliId=id;go('client360');}
-function openClient360FromName(nom){const c=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(nom||'').toLowerCase());if(c)openClient360(c.id);}
+function openClient360FromName(nom){const c=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(nom));if(c)openClient360(c.id);}
 function renderClient360(){
   const el=document.getElementById('c360');if(!el)return;
   const c=CLIENTS.find(x=>x.id===window._cliId);
   if(!c){el.innerHTML='<div class="empty">Client introuvable — retourne à la liste.</div>';return;}
-  const nom=(c.nom||'').toLowerCase();
-  const devis=DEVIS.filter(d=>(d.cNom||'').toLowerCase()===nom).map(d=>({...d,_c:compute(d)}));
-  const deps=DEP.filter(x=>(x.cNom||'').toLowerCase()===nom).map(x=>({...x,_c:computeDep(x)}));
-  const locs=LOC.filter(l=>(l.cNom||'').toLowerCase()===nom).map(l=>({...l,_c:computeLoc(l)}));
-  const eqs=EQUIP.filter(e=>(e.client||'').toLowerCase()===nom);
-  const ctrs=CTR.filter(x=>(x.clientNom||'').toLowerCase()===nom);
-  const rec=allRecettes().filter(r=>(r.client||'').toLowerCase()===nom);
+  const nom=cpNomCle(c.nom);
+  const devis=DEVIS.filter(d=>cpNomCle(d.cNom)===nom).map(d=>({...d,_c:compute(d)}));
+  const deps=DEP.filter(x=>cpNomCle(x.cNom)===nom).map(x=>({...x,_c:computeDep(x)}));
+  const locs=LOC.filter(l=>cpNomCle(l.cNom)===nom).map(l=>({...l,_c:computeLoc(l)}));
+  const eqs=EQUIP.filter(e=>cpNomCle(e.client)===nom);
+  const ctrs=CTR.filter(x=>cpNomCle(x.clientNom)===nom);
+  const rec=allRecettes().filter(r=>cpNomCle(r.client)===nom);
   const enc=rec.reduce((s,r)=>s+r.montant,0);
-  const imp=allImpayes().filter(f=>(f.client||'').toLowerCase()===nom).reduce((s,f)=>s+f.montant,0);
+  const imp=allImpayes().filter(f=>cpNomCle(f.client)===nom).reduce((s,f)=>s+f.montant,0);
   const marge=devis.filter(d=>d.statut==='accepte').reduce((s,d)=>s+d._c.benefice,0);
   const st=s=>({brouillon:'Brouillon',verifier:'À vérifier',pret:'Prêt',envoye:'Envoyé',accepte:'✅ Accepté',refuse:'Refusé'})[s]||s;
   el.innerHTML=
@@ -4046,7 +4049,7 @@ function planEvents(off){
       if(l.dateDebut===iso&&l.statut!=='rendu')ev.push({i,k:'locd:'+l.id,ic:'🚚',lbl:'Livraison — '+(l.cNom||'?'),sub:(l.items||[]).map(x=>x.qte+'× '+x.ref).join(', '),h:1,adr:ad(l.cAdr,l.cVille),click:"openLoc('"+l.id+"')"});
       if(l.dateFin===iso&&l.statut!=='rendu')ev.push({i,k:'locf:'+l.id,ic:'↩️',lbl:'Reprise — '+(l.cNom||'?'),sub:(l.items||[]).map(x=>x.qte+'× '+x.ref).join(', '),h:1,adr:ad(l.cAdr,l.cVille),click:"openLoc('"+l.id+"')"});
     });
-    CTR.forEach(ct=>{if(ct.actif!==false&&ct.prochaineVisite===iso){const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(ct.clientNom||'').toLowerCase())||{};
+    CTR.forEach(ct=>{if(ct.actif!==false&&ct.prochaineVisite===iso){const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(ct.clientNom))||{};
       ev.push({i,k:'ctr:'+ct.id,ic:'🤝',lbl:'Entretien — '+(ct.clientNom||'?'),sub:(ct.type||'')+' · '+eur0(ct.prix||0)+'/an',h:1.5,adr:ad(cl.adr,cl.ville),click:"go('contrats')"});}});
   }
   return {ws,ev};

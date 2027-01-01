@@ -24,7 +24,7 @@
   const nxDays=(a,b)=>Math.ceil((new Date(b)-new Date(a))/86400000);
   const nxToday=()=>todayISO();
   const nxClone=o=>JSON.parse(JSON.stringify(o));
-  const nxGetClient=name=>(CLIENTS||[]).find(c=>(c.nom||'').trim().toLowerCase()===(name||'').trim().toLowerCase())||{};
+  const nxGetClient=name=>(CLIENTS||[]).find(c=>cpNomCle(c.nom)===cpNomCle(name))||{};
 
   let nxTasks=nxLoad(NX_KEYS.tasks,[]);
   let nxTrash=nxLoad(NX_KEYS.trash,[]);

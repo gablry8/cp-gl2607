@@ -155,7 +155,7 @@
   window.nxsSendFlu = function(id){
     try{
       var f=(FLU||[]).find(function(x){ return x.id===id; }); if(!f){ toastX('Enregistre d\'abord la fiche','warn'); return; }
-      var cl=(CLIENTS||[]).find(function(c){ return (c.nom||'').toLowerCase()===(f.client||'').toLowerCase(); })||{};
+      var cl=(CLIENTS||[]).find(function(c){ return cpNomCle(c.nom)===cpNomCle(f.client); })||{};
       /* AF1 D5 (03/11/2026) : sans adresse du détenteur, la fiche envoyée porterait « Adresse : — » → envoi refusé */
       if(!String(f.detAdr||cl.adr||'').trim()){ toastX('⚠ Adresse du détenteur manquante : complète-la sur la fiche avant d\'envoyer le lien de signature','warn'); return; }
       if(f.annulee){ toastX('Fiche annulée : pas de signature à demander','warn'); return; }
@@ -266,7 +266,7 @@
   window.nxsShare = function(token){
     var s=PENDING.find(function(x){ return x.token===token; }); if(!s) return;
     var d=s.doc_type==='devis'?(DEVIS||[]).find(function(x){ return x.id===s.doc_id; }):null;
-    var cl=(CLIENTS||[]).find(function(c){ return (c.nom||'').toLowerCase()===(s.client_nom||'').toLowerCase(); })||{};
+    var cl=(CLIENTS||[]).find(function(c){ return cpNomCle(c.nom)===cpNomCle(s.client_nom); })||{};
     showShare({type:s.doc_type,num:s.doc_num,client:s.client_nom,titre:d?d.type:'',email:(d&&d.cMail)||cl.mail,tel:(d&&d.cTel)||cl.tel,url:BASE+'#t='+s.token});
   };
 

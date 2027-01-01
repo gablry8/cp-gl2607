@@ -57,7 +57,7 @@
   function garder(kind,o){ if(!devisPasEnregistre(kind,o)){ enregistrer(kind); return; } if(o.v===2&&window.NXD2&&NXD2.api){ NXD2.api.markDirty(); NXD2.api.refreshLive(); } }
   function particulier(kind,o){
     if(!o) return false;
-    if(kind==='ctr'){ try{ var c=(CLIENTS||[]).find(function(x){ return (x.nom||'').toLowerCase()===(o.clientNom||'').toLowerCase(); })||{}; return c.type!=='Professionnel'; }catch(e){ return true; } }
+    if(kind==='ctr'){ try{ var c=(CLIENTS||[]).find(function(x){ return cpNomCle(x.nom)===cpNomCle(o.clientNom); })||{}; return c.type!=='Professionnel'; }catch(e){ return true; } }
     return o.cType!=='Professionnel';
   }
   /* AF5-A (T3) : un contrat d'entretien né d'un devis (devisId) est conclu par l'acceptation de ce devis. S'il n'a pas de conclusion à lui, on LIT celle du devis ;
