@@ -18,7 +18,7 @@ const MSG_REPRISE = /depuis un autre appareil/i;
 const MSG_HORSLIGNE = /Facture NON [ée]mise/i;
 
 /* émissions demandées au serveur par un appareil depuis un repère du journal */
-const emissions = (S, dev, depuis) => S.journal.slice(depuis).filter((e) => e.dev === dev && e.sorte === 'rpc' && e.nom === 'cp_emettre_document').length;
+const emissions = (S, dev, depuis) => S.journal.slice(depuis).filter((e) => e.dev === dev && e.sorte === 'rpc' && /^cp_emettre_document/.test(e.nom)).length;
 const derniersDialogues = (A, n = 2) => A.dialogues.slice(-n).map((d) => d.msg.slice(0, 160));
 const etatDevis = (S, A, id) => lire(S, A, (x) => { const d = DEVIS.find((y) => y.id === x) || {}; return { acompte: d.facAcompte ? { num: d.facAcompte.num, montant: d.facAcompte.montant } : null, solde: d.facSolde ? { num: d.facSolde.num, montant: d.facSolde.montant } : null, statut: d.statut }; }, id);
 const facturer = (S, A, id, which, n = 3) => { A.reponses.push(...Array(n).fill(true)); return lire(S, A, async ([x, w]) => { await facturerDevis(x, w); }, [id, which]).then(() => A.p.evaluate(fermerPdf).catch(() => {})).then(() => calme(S, A)); };

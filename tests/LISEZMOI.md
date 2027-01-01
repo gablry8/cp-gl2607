@@ -440,3 +440,16 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
   AM7 devient rouge si un écran écrit seul un champ inconnu. La liste `CONNUS` de cet essai (`figEnv`, `facFig`, `ctrFaits`) est expliquée dans `docs/PETITS-2-COMPTE-RENDU.md` § 1.4 : ne pas l'allonger pour faire passer l'essai.
 - **suiteU-fusion.mjs** : `golden/fusion-empreinte.txt` régénéré avec l'accord de Gab (le texte des fonctions a changé, pas les résultats des cas).
 - **Lancer une suite à deux appareils à la main** : poser `CP_DANS_NETNS=1` dans l'espace réseau isolé, comme `run-all.sh`. Sans lui, les pages se croient hors ligne et rien ne part au serveur simulé.
+
+## AF1-B2 (26/12/2026)
+- **suiteAN-un-seul-appel.mjs** (≈ 2 min, 3 essais de front ; banc `banc-appareils.mjs`, horloge figée sur `REF`, données fictives) : le numéro, la facture, son PDF et son XML partent dans un seul appel.
+  Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAN.json`) et la liste WebKit. `CP_AN_PARTIES=1,2` ne joue que ces parties (AN1 et AN2 portent toutes les deux le n° 1).
+  AN1 = N1 et N4 du dossier ; AN2 = PDF et XML identiques au caractère près au chemin en deux appels ; AN3 = N2 ; AN4 = N3 (et la fonction installée entre deux clics) ; AN5 = numéro provisoire ; AN6 = B1 ; AN7 = B2 ;
+  AN8 = deux appareils en même temps ; AN9 = empreintes différentes ; AN10 = double clic ; AN11 = trop gros ; AN12 et AN13 = réponse perdue (lot 3) ; AN14 = PDF ou XML impossible à fabriquer ; AN15 = rien de provisoire ; AN16 = démonstration.
+  - `CP_AN_DUMP=<fichier>` écrit les huit documents (HTML et XML) du chemin en deux appels : lancé sur `main` puis sur une branche, il prouve l'identité octet par octet entre deux versions du code.
+  - `noterImpressions(A)` : l'appli remplace `window.print` par son aperçu (`next-pdf.js`) ; poser un faux `window.print` avant le chargement ne capture rien.
+- **emission-complete.mjs** : les règles de `cp_emettre_document_complet` pour **tous** les faux serveurs (navigateur et Node), avec une vraie empreinte sha256. La vraie fonction est testée par `sql/test_emission_avec_fichiers.py`.
+  Une règle qui change dans la migration se change ici aussi.
+- **Serveur sans la nouvelle fonction** : `S.sansComplet = true` (banc) ou `srv.fail.sansComplet = true` (`serveur-simule.mjs`). Les parties 3 et 4 de la suite AK, écrites pour le chemin en deux appels, tournent ainsi.
+- **Compter les émissions** : toujours `/^cp_emettre_document/`, jamais le nom exact ; sinon « aucune émission » est vrai pour une mauvaise raison.
+- **sql/test_scripts_emission_avec_fichiers.py** : joue les trois scripts `supabase-test/9-*.sql`, deux fois chacun, et vérifie que la migration y est recopiée telle quelle.

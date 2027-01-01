@@ -7,9 +7,11 @@
      (Paramètres › Facturation réelle : « Démarrer la facturation réelle à
      partir du … »), cloud connecté, SIRET renseigné, fonctions serveur installées
      (migration supabase/migrations/20261002120000_documents_emis.sql).
-     Le numéro est donné par le serveur EN MÊME TEMPS que la facture y est
-     enregistrée (cp_emettre_document, une transaction). Une même demande
-     rejouée (double clic, coupure, réponse perdue) retrouve la même facture.
+     Le numéro est donné par le serveur EN MÊME TEMPS que la facture, son PDF et
+     son XML y sont enregistrés (cp_emettre_document_complet, une transaction ;
+     serveur sans cette fonction : cp_emettre_document, puis dépôt des fichiers).
+     Une même demande rejouée (double clic, coupure, réponse perdue) retrouve la
+     même facture.
    - BLOQUÉ : cloud connecté + SIRET, mais serveur injoignable, hors ligne
      ou migration absente → la facture N'EST PAS émise (le chantier reste
      « à facturer ») ; jamais de compteur local pour une vraie facture.
@@ -163,8 +165,10 @@
   /* ---------- essai à blanc ---------- */
   var ORIG={}, EMITTING=false;
   var UI=['print','loadDepForm','renderFBloc','renderDep','renderLoc','renderContrats','renderDash','updateBadges','printFactureDevis','printFacture','printFactureLoc','printFactureCtr','recalcDep','renderRecettes'];
+  /* AF1-B2 (26/12/2026) : numéro provisoire, toujours 8 lettres ou chiffres (le serveur refuse toute autre forme), tiré au hasard : lui seul est remplacé par le vrai numéro */
+  function marqueur(){ var a='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', m=''; while(m.length<8) m+=a.charAt(Math.floor(Math.random()*36)); return 'PROVISOIRE-'+m; }
   function aBlanc(fn){
-    var saved={}, toasts=[], prov='PROVISOIRE-'+Math.random().toString(36).slice(2,10).toUpperCase();
+    var saved={}, toasts=[], prov=marqueur();
     UI.forEach(function(k){ saved[k]=window[k]; if(typeof window[k]==='function') window[k]=function(){}; });
     saved.toast=window.toast; window.toast=function(m){ toasts.push(m); };
     saved.nextFacNum=window.nextFacNum; window.nextFacNum=function(){ return prov; };
@@ -335,8 +339,8 @@
              acompte après le solde) : la facture existante est reprise, comme si le registre nous l'avait montrée */
           if(r.refus){ attentePut(srcCle(d.src),null); return reprendreAilleurs(sorte,d,r.refus); }
           BUSY=false;
-          if(r.differe) return reprendreServeur(sorte,d,r.doc);
-          return finir(S,d,r.doc.num,'reel',r.doc); });
+          if(r.differe) return reprendreServeur(sorte,d,r.doc,r.fic);
+          return finir(S,d,r.doc.num,'reel',r.doc,r.fic); });
       });
     }).catch(function(e){ fin(); BUSY=false; bloque({raison:'serveur',detail:String(e&&e.message||e)}); relire(sorte); return null; });
   }
@@ -469,7 +473,7 @@
   }
   function relire(sorte){ try{ if(sorte==='dep') loadDepForm(); if(sorte==='devis') renderFBloc(); }catch(e){} }
   function bloque(info){
-    var t=ARRET[info.raison]?texteArret(info.raison,false):'Facture NON émise : '+(RAISON[info.raison]||'serveur indisponible')+(info.detail?' ('+info.detail+')':'')+'.\n\nRien n\'a été facturé : réessaie quand le serveur répond (le même clic reprendra la même demande, sans créer de doublon).';
+    var t=ARRET[info.raison]?texteArret(info.raison,false):info.raison==='fichiers'?(info.avoir?'Avoir NON émis':'Facture NON émise')+' : le serveur refuse son PDF ou son XML ('+info.detail+').\n\nRien n\'a été enregistré, aucun numéro n\'est utilisé. Réessayer ne suffira pas : raccourcis les textes longs du document, puis recommence.':'Facture NON émise : '+(RAISON[info.raison]||'serveur indisponible')+(info.detail?' ('+info.detail+')':'')+'.\n\nRien n\'a été facturé : réessaie quand le serveur répond (le même clic reprendra la même demande, sans créer de doublon).';
     try{ alert(t); }catch(e){ say(t); }
   }
   function payloadDe(d){
@@ -483,13 +487,15 @@
     var pl=payloadDe(d), mini=maxLocal(serie,d.date);
     /* AF1-B1a (B6) : empreintes du contenu envoyé et du PDF tel qu'il sortirait maintenant (sans le numéro) : si la réponse se perd et que l'appli est
        rouverte, le PDF n'est refabriqué que si les deux sont inchangées (refabriquer) */
-    attentePut(cle,{rid:r0,at:Date.now(),serie:serie,pl:h(stable(pl)),pdf:type==='avoir'?'':empreintePdf(dessinerEssai(d),d.prov),ex:(d.exigible&&d.exigible.texte)||''});
-    return rpc('cp_emettre_document',{p_request_id:r0,p_serie:serie,p_type:type,p_date:d.date,p_payload:pl,p_min_numero:mini,p_client_version:VERSION}).then(function(r){
+    var pdf=type==='avoir'?dessinerAvoir(d):dessinerEssai(d), fic=preparer(d,pdf);
+    attentePut(cle,{rid:r0,at:Date.now(),serie:serie,pl:h(stable(pl)),pdf:type==='avoir'?'':empreintePdf(pdf,d.prov),ex:(d.exigible&&d.exigible.texte)||''});
+    var q={p_request_id:r0,p_serie:serie,p_type:type,p_date:d.date,p_payload:pl,p_min_numero:mini,p_client_version:VERSION};
+    return appelEmission(q,d.prov,fic).then(function(r){
       /* C1 (24/10/2026) : réseau coupé PENDANT l'appel — supabase-js (2.117.3) ne rejette pas la promesse, il renvoie
          {error:{message:'TypeError: Failed to fetch'}, status:0}. La demande a PEUT-ÊTRE atteint le serveur : résultat INCONNU,
          pas « NON émise » ; la demande reste en attente (même request_id au prochain clic). Idem délai dépassé (reprise ci-dessous). */
       if(erreurReseau(r)){ inconnu(r.error); return {inconnu:true}; }
-      if(r&&r.error){ bloque({raison:absente(r.error)?'migration':'serveur',detail:String(r.error.message||'')}); return null; }
+      if(r&&r.error){ bloque({raison:absente(r.error)?'migration':r.error.code==='CPF01'?'fichiers':'serveur',detail:String(r.error.message||''),avoir:type==='avoir'}); return null; }
       var out=r&&r.data;
       /* C1 (M3, 21/10/2026) : refus du serveur « une seule facture vivante par source » — ok:false, raison, et la facture
          existante (deja_facture : même source ; acompte_ignore : l'acompte à déduire ; solde_deja_emis : acompte après solde) */
@@ -500,8 +506,35 @@
       /* AF1-B1a (B6) : le serveur range le contenu en jsonb, qui ne garde pas l'ordre des clés ; comparées telles quelles, deux factures identiques passaient
          pour « modifiées depuis », et le PDF n'était jamais fait */
       if(out.deja&&out.doc.payload&&stable(out.doc.payload.fac||{})!==stable(pl.fac||{})) out.differe=true;
-      return out;
+      return ficServeur(out,fic,d.prov);
     },function(e){ inconnu(e); return {inconnu:true}; });   /* la demande reste en attente : même request_id au prochain clic */
+  }
+  /* ---------- AF1-B2 (26/12/2026, C-N2, option (a)) : le PDF et le XML partent dans le MÊME appel que la demande de numéro ----------
+     Ils sont fabriqués avant l'appel, avec le numéro provisoire ; le serveur y met le vrai numéro et range tout en une seule opération. */
+  /* {html, xml} avec le numéro provisoire, texte d'exigibilité compris ; null si l'un des deux ne se fabrique pas : l'émission n'est pas bloquée,
+     elle passe par le chemin en deux appels, avec son alerte */
+  function preparer(d,pdf){
+    var xml=null, mdl=cl(d.model)||null;
+    try{ if(mdl){ mdl.id=d.prov; mdl.seller=vendeur(); xml=window.nxEinvXMLOf(mdl); } }catch(e){ console.warn('ClimPilot (AF1-B2) XML non fabriqué avant l\'émission :',e); }
+    if(!pdf||pdf.indexOf(d.prov)<0||!xml){ console.warn('ClimPilot (AF1-B2) '+(xml?'PDF':'XML')+' pas prêt avant l\'émission : numéro d\'abord, fichiers ensuite'); return null; }
+    return {html:pdf+(d.exigible&&d.exigible.texte?exigibleHTML(d.exigible.texte):''),xml:xml};
+  }
+  /* un seul appel ; fonction absente au serveur (rien n'y a été fait) : l'ancienne, avec la même demande, donc sans doublon */
+  function appelEmission(q,prov,fic){
+    var ancien=function(){ return rpc('cp_emettre_document',q); }; if(!fic) return ancien();
+    return rpc('cp_emettre_document_complet',Object.assign({},q,{p_marqueur:prov,p_html:fic.html,p_xml:fic.xml})).then(function(r){ return r&&r.error&&!erreurReseau(r)&&absente(r.error)?ancien():r; });
+  }
+  /* out.fic = ce que le serveur a rangé : les fichiers d'ici si leur empreinte est la sienne, sinon SA copie (jamais l'inverse) ;
+     serveur sans fichiers : pas de out.fic, les fichiers seront déposés ensuite (chemin en deux appels) */
+  function ficServeur(out,fic,prov){
+    var doc=out.doc; if(!doc.fichiers_hash) return out;
+    var moi=fic?{html:fic.html.split(prov).join(doc.num),xml:fic.xml.split(prov).join(doc.num)}:null;
+    return (moi?sha256(moi.html+'\n--xml--\n'+moi.xml):Promise.resolve('')).catch(function(){ return ''; }).then(function(e){
+      if(e===doc.fichiers_hash){ out.fic=moi; return out; }
+      console.warn('ClimPilot (AF1-B2) '+doc.num+' : le PDF ou le XML du serveur n\'est pas celui de cet appareil ; la copie du serveur est gardée');
+      if(out.html){ out.fic={html:out.html,xml:out.xml||null}; return out; }
+      return Promise.race([reprendreCopie(doc.id,doc.num),new Promise(function(ok){ setTimeout(function(){ ok(null); },25000); })]).then(function(c){ out.fic=c||{html:'',xml:null}; return out; });
+    });
   }
   /* numéro minimal envoyé au serveur (p_min_numero) : seulement les VRAIS numéros de l'année du document —
      registre du serveur (émis ou reconstitués) et anciennes factures choisies pour l'import ; jamais les essais */
@@ -512,7 +545,7 @@
     return mx;
   }
   window.nxEmisNumeros={maxLocal:maxLocal,numTest:function(s,d){ return numTest(s,d); }};
-  function reprendreServeur(sorte,d,doc){
+  function reprendreServeur(sorte,d,doc,fic){
     var p=doc.payload||{}, fac=p.fac?remplaceVide(p.fac,doc.num):null;
     ajouterRegistre({num:doc.num,mode:'reel',origine:'emis',type:doc.type,serie:doc.serie,date:doc.date_doc,src:d.src,fac:fac,model:p.model?Object.assign(remplaceVide(p.model,doc.num),{id:doc.num}):null,sid:doc.id,ph:doc.payload_hash,at:Date.now()});
     var res=restaurer(d.src,doc.num,fac); attentePut(srcCle(d.src),null); relire(sorte);
@@ -520,25 +553,30 @@
     var t='La facture '+doc.num+' avait déjà été émise et enregistrée sur le serveur (réponse perdue).\n\nLe document a été modifié depuis : c\'est la facture ENREGISTRÉE qui fait foi'+(fac&&fac.montant!=null?' (montant '+fac.montant+' €)':'')+', elle n\'est pas recalculée. Pour corriger le montant, fais un avoir.';
     try{ alert(t); }catch(e){ say(t); }
     if(!doc.fichiers_hash) ecartPut(doc.num,1);   /* AF1-B1a (B6) : le serveur n'a pas son PDF, et l'appareil en ferait un différent */
+    else if(fic&&fic.html) rangerFic(doc.num,fic);   /* AF1-B2 : le serveur a rangé son PDF avec son numéro : c'est celui-là */
     try{ window.nxEmisAssurerFichiers(doc.num).then(function(ok){ var f=fichiers()[doc.num]; if(ok&&f&&f.html) montrer(f.html,doc.date_doc); }); }catch(e){}
     return {num:doc.num,mode:'reel',repris:true,restaure:res};
   }
-  function finir(S,d,num,mo,doc){
+  function finir(S,d,num,mo,doc,fic){
     var res=remplacer(d.res,d.prov,num); d.num=num;
     S.appliquer(d,res);
     var model=d.model?remplacer(d.model,d.prov,num):null; if(model){ model.id=num; if(doc&&doc.payload&&doc.payload.vendeur) model.seller=cl(doc.payload.vendeur); }
-    var html=capturer(function(){ S.imprimer(d); },d.date);
-    if(d.exigible&&d.exigible.texte) html+=exigibleHTML(d.exigible.texte);
-    if(mo==='demo') html=filigrane(html);
-    var xml=null; try{ if(model) xml=window.nxEinvXMLOf(model); }catch(e){}
+    var html, xml=null;
+    if(fic) html=fic.html; /* AF1-B2 : déjà fabriqués, et déjà au serveur */
+    else {
+      html=capturer(function(){ S.imprimer(d); },d.date);
+      if(d.exigible&&d.exigible.texte) html+=exigibleHTML(d.exigible.texte);
+      if(mo==='demo') html=filigrane(html);
+      try{ if(model) xml=window.nxEinvXMLOf(model); }catch(e){ console.warn('ClimPilot : XML de '+num+' non fabriqué :',e); }
+    }
     var fac=remplacer(d.fac,d.prov,num);
     ajouterRegistre({num:num,mode:mo,origine:'emis',type:d.type,serie:/^TEST-AV|^AV/.test(num)?'AV':'F',date:d.date,src:d.src,fac:fac,model:model,sid:doc?doc.id:null,ph:doc?doc.payload_hash:h(JSON.stringify(fac)),at:Date.now()});
-    fichiersPut(num,aRanger(html,xml,mo,doc));
+    if(fic) rangerFic(num,fic); else fichiersPut(num,aRanger(html,xml,mo,doc));
     attentePut(srcCle(d.src),null);
-    if(doc) deposerFichiers(doc.id,num,html,xml);
+    if(doc&&!fic) deposerFichiers(doc.id,num,html,xml);
     try{ updateBadges(); }catch(e){}
     say((mo==='demo'?'🧪 Document de TEST ':'🧾 Facture ')+num+' émise'+(mo==='reel'?' et enregistrée sur le serveur':''));
-    montrer(html,d.date);
+    if(html) montrer(html,d.date); else copieNonLue(num);
     return {num:num,mode:mo};
   }
   /* ---------- AF1-B1a (24/12/2026, C-N2, option (b)) : PDF et XML d'une facture émise jamais oubliés ----------
@@ -547,6 +585,9 @@
      DEPOT est en mémoire seulement : {numéro : {t: début de l'essai sans réponse, ko, refus, q: appel en cours}}. */
   var DEPOT={}, SANS={}, SANS_LU=0, MINUTEUR=null;
   function aRanger(html,xml,mo,doc){ var o={html:html,xml:xml,at:Date.now(),mode:mo}; if(doc) o.aDeposer=doc.id; return o; }
+  /* AF1-B2 : fichiers déjà au serveur, rangés ici sans rien à déposer (copie du serveur pas lue : rien n'est rangé, la réimpression ira la chercher) */
+  function rangerFic(num,fic){ if(fic.html) fichiersPut(num,{html:fic.html,xml:fic.xml,at:Date.now(),mode:'reel',depose:true}); delete DEPOT[num]; delete SANS[num]; suiteDepot(true); }
+  function copieNonLue(num){ var t=num+' est bien enregistré sur le serveur, avec son PDF, mais ce PDF n\'a pas pu être relu ici. Réimprime le document dans un moment.'; try{ alert(t); }catch(e){ say(t); } }
   function aFaire(all){ all=all||fichiers(); return Object.keys(all).filter(function(n){ return all[n]&&all[n].aDeposer&&!all[n].depose; }); }
   /* B6 : réponse perdue et contenu modifié depuis : aucun PDF ici ni au serveur. Repère sans fichier, sur cet appareil : l'alerte reste d'une ouverture à l'autre,
      jusqu'à ce que le serveur ait les fichiers, ou que la facture soit annulée par un avoir total (2 : plus de bandeau, seulement la ligne du registre) */
@@ -567,10 +608,10 @@
   /* PETITS-1 (25/12/2026) : le serveur a déjà les fichiers de cette facture : sa copie remplace celle de l'appareil, marque « à déposer » comprise. Rien n'est
      touché ici tant que cette copie n'est pas arrivée (coupure, copie vide) : ce sera refait au prochain rapprochement. */
   function reprendreCopie(id,num){
-    window.sb.from('climpilot_documents').select('html,xml').eq('id',id).maybeSingle().then(function(r){
-      var d=r&&r.data; if(!d||!d.html){ console.warn('ClimPilot (PETITS-1) copie du serveur non lue pour '+num+' :',r&&r.error&&r.error.message); return; }
-      fichiersPut(num,{html:d.html,xml:d.xml||null,at:Date.now(),mode:'reel',depose:true}); delete DEPOT[num]; suiteDepot(true);
-    },function(e){ console.warn('ClimPilot (PETITS-1) copie du serveur non lue pour '+num+' :',e); });
+    return window.sb.from('climpilot_documents').select('html,xml').eq('id',id).maybeSingle().then(function(r){
+      var d=r&&r.data; if(!d||!d.html){ console.warn('ClimPilot (PETITS-1) copie du serveur non lue pour '+num+' :',r&&r.error&&r.error.message); return null; }
+      fichiersPut(num,{html:d.html,xml:d.xml||null,at:Date.now(),mode:'reel',depose:true}); delete DEPOT[num]; suiteDepot(true); return {html:d.html,xml:d.xml||null};
+    },function(e){ console.warn('ClimPilot (PETITS-1) copie du serveur non lue pour '+num+' :',e); return null; });
   }
   /* bandeau, minuteur et registre affiché remis à jour après un dépôt */
   function suiteDepot(fait){
@@ -595,8 +636,8 @@
   };
   /* pour le registre des documents (next-addons.js) : {numéro : 'ici' = le PDF attend sur cet appareil, 'ecart' = réponse perdue puis contenu modifié (B6), 'ailleurs' =
      émise sur un autre appareil, 'perdue' = émise d'ICI, réponse perdue (demande gardée avec « vu », voir rapprocher) : le PDF est refait à la prochaine ouverture ;
-     émission encore en cours : 'ici'}. En mémoire, d'après le registre du serveur (rapprocher) ; relu à l'ouverture de l'écran tant qu'il en reste. */
-  window.nxEmisSansPdf=function(){ var o={}, all=fichiers(); Object.keys(SANS).forEach(function(n){ o[n]='ailleurs'; });
+     émission encore en cours : 'ici' ; 'avoir' = avoir demandé d'ICI, réponse perdue : le même formulaire le reprendra (AF1-B2)}. En mémoire, d'après le registre du serveur (rapprocher) ; relu à l'ouverture de l'écran tant qu'il en reste. */
+  window.nxEmisSansPdf=function(){ var o={}, all=fichiers(); Object.keys(SANS).forEach(function(n){ o[n]=SANS[n]!=='avoir'?'ailleurs':BUSY?'ici':'avoir'; });
     var a=attentes(); Object.keys(a).forEach(function(k){ var v=a[k]&&a[k].vu; if(v&&SANS[v]) o[v]=BUSY?'ici':'perdue'; }); aFaire(all).forEach(function(n){ o[n]='ici'; }); ecarts(all).forEach(function(n){ o[n]='ecart'; }); return o; };
   window.nxEmisSansPdfRelire=function(){
     if(!Object.keys(SANS).length||!cloud()||Date.now()-SANS_LU<20000) return; SANS_LU=Date.now();
@@ -619,6 +660,10 @@
     finally{ if(k==='dep') curDep=ouvert; if(el) el.innerHTML=avant; }
   }
   function dessinerEssai(d){ return dessiner(d.src.k,cl(d.res),d.date,function(o){ SORTES[d.src.k].imprimer({real:o,src:d.src,num:d.prov}); }); }
+  /* AF1-B2 : l'avoir provisoire n'est dans les données que le temps de la lecture ou du dessin (synchrone, rien n'est enregistré), même si le dessin échoue */
+  function avecAvoir(av,fn){ var L=nxAvoirs(); L.push(av); try{ return fn(); } finally{ var i=L.indexOf(av); if(i>=0) L.splice(i,1); } }
+  function modeleAvoir(av){ try{ return avecAvoir(av,function(){ return window.nxEinvModelLive(av.num); }); }catch(e){ console.warn('ClimPilot (AF1-B2) avoir non lu pour le XML :',e); return null; } }
+  function dessinerAvoir(d){ var av=cl(d.fac); return dessiner('avoir',av,d.date,function(){ avecAvoir(av,function(){ window.nxPrintAvoir(av.id); }); }); }
   /* réponse perdue, puis appli rouverte : la facture est au serveur, sans PDF. Refabriqués ici depuis le contenu du serveur, seulement si ce contenu est celui que
      l'appareil avait envoyé ET si le PDF sort au caractère près comme il serait sorti alors ; au moindre écart, rien n'est écrit et l'alerte reste. */
   function refabriquer(doc,a){
@@ -640,19 +685,23 @@
     var attend=cpFactureAttend(true); if(attend) return Promise.resolve({err:attend});   /* AF1-B1a : appli pas finie de démarrer */
     var arret=raisonBlocage(); if(arret) return Promise.resolve({err:texteArret(arret,true)});   /* AF1-B1a (C-N3) : avant tout appel au serveur */
     if(typeof window.nxAvoirBuild!=='function') return Promise.resolve(window.nxCreateAvoir(o));
-    var b=window.nxAvoirBuild(o,'PROVISOIRE-AV'); if(b.err) return Promise.resolve(b);
-    var model=null; try{ var AVL=nxAvoirs(); AVL.push(b.av); try{ model=window.nxEinvModelLive('PROVISOIRE-AV'); } finally{ AVL.splice(AVL.indexOf(b.av),1); } }catch(e){}
-    var d={src:{k:'avoir',id:b.av.id,w:b.av.facNum},type:'avoir',date:b.av.date,fac:cl(b.av),model:model,prov:'PROVISOIRE-AV'};
-    var fin=function(num,mo,doc){
+    var prov=marqueur(), b=window.nxAvoirBuild(o,prov); if(b.err) return Promise.resolve(b);
+    var model=modeleAvoir(b.av);
+    var d={src:{k:'avoir',id:b.av.id,w:b.av.facNum},type:'avoir',date:b.av.date,fac:cl(b.av),model:model,prov:prov};
+    var fin=function(num,mo,doc,fic){
       b.av.num=num; var r=window.nxAvoirCommit(b,o);
-      var mdl=model?remplacer(model,'PROVISOIRE-AV',num):null; if(mdl) mdl.id=num;
-      var html=capturer(function(){ window.nxPrintAvoir(r.av.id); },r.av.date); if(mo==='demo') html=filigrane(html);
-      var xml=null; try{ if(mdl) xml=window.nxEinvXMLOf(mdl); }catch(e){}
+      var mdl=model?remplacer(model,prov,num):null; if(mdl) mdl.id=num;
+      var html, xml=null;
+      if(fic) html=fic.html; /* AF1-B2 : déjà fabriqués, et déjà au serveur */
+      else {
+        html=capturer(function(){ window.nxPrintAvoir(r.av.id); },r.av.date); if(mo==='demo') html=filigrane(html);
+        try{ if(mdl) xml=window.nxEinvXMLOf(mdl); }catch(e){ console.warn('ClimPilot : XML de '+num+' non fabriqué :',e); }
+      }
       ajouterRegistre({num:num,mode:mo,origine:'emis',type:'avoir',serie:'AV',date:r.av.date,src:{k:'avoir',id:r.av.id,w:r.av.facNum},fac:cl(r.av),model:mdl,sid:doc?doc.id:null,ph:doc?doc.payload_hash:'',at:Date.now()});
-      fichiersPut(num,aRanger(html,xml,mo,doc)); attentePut(srcCle(d.src),null);
-      if(doc) deposerFichiers(doc.id,num,html,xml);
+      if(fic) rangerFic(num,fic); else fichiersPut(num,aRanger(html,xml,mo,doc)); attentePut(srcCle(d.src),null);
+      if(doc&&!fic) deposerFichiers(doc.id,num,html,xml);
       if(r.av.total&&(fichiers()[r.av.facNum]||{}).ecart===1) ecartPut(r.av.facNum,2);   /* facture annulée : son PDF manquant n'alerte plus */
-      montrer(html,r.av.date); r.imprime=true; return r;
+      if(html) montrer(html,r.av.date); else copieNonLue(num); r.imprime=true; return r;
     };
     /* AF1-B1a (B3) : l'avoir d'un document d'essai (TEST-…, ESSAI-…) est un essai aussi — avant, il prenait un vrai numéro AV- au serveur */
     var mo=numEssai(b.av.facNum)?'demo':mode();
@@ -668,7 +717,7 @@
         if(!r) return {err:'Avoir non émis (serveur)'};
         /* AF1-B1a : avoir déjà enregistré par le serveur (réponse perdue) : c'est SON contenu qui est repris ici (date comprise), avec son PDF */
         if(r.deja&&r.doc.payload&&r.doc.payload.fac){ b.av=Object.assign({},r.doc.payload.fac); model=r.doc.payload.model||model; }
-        return fin(r.doc.num,'reel',r.doc); });
+        return fin(r.doc.num,'reel',r.doc,r.fic); });
     }).catch(function(e){ BUSY=false; return {err:'Avoir non émis : '+String(e&&e.message||e)}; });
   };
 
@@ -780,8 +829,8 @@
             else if(doc.type!=='avoir'||(window.nxAvoirs?nxAvoirs():[]).some(function(v){ return v.num===doc.num; })) attentePut(k,null); } });
           /* PETITS-1 : le serveur a déjà des fichiers et cet appareil porte encore « à déposer » (dépôt refusé à chaque ouverture, bandeau sans fin) : la marque part,
              et la copie du serveur, la seule qui fait foi, remplace celle d'ici */
-          if(doc.fichiers_hash){ if(f&&f.ecart){ var all=fichiers(); delete all[doc.num]; localStorage.setItem(FIL,JSON.stringify(all)); } else if(f&&f.aDeposer&&!f.depose) reprendreCopie(doc.id,doc.num); }
-          else { SANS[doc.num]=1;
+          if(doc.fichiers_hash){ if(f&&f.ecart){ var all=fichiers(); delete all[doc.num]; localStorage.setItem(FIL,JSON.stringify(all)); } else if((f&&f.aDeposer&&!f.depose)||(mien&&!f&&!BUSY&&doc.type!=='avoir')) reprendreCopie(doc.id,doc.num); }   /* AF1-B2 : réponse perdue, le PDF est déjà au serveur */
+          else { SANS[doc.num]=mien&&doc.type==='avoir'?'avoir':1;   /* AF1-B2 : avoir demandé d'ici, pas d'un autre appareil */
             /* ancienne copie sans marque, ou marquée à tort : le serveur n'a pas les fichiers, cet appareil les a → à déposer */
             if(f&&f.html&&f.xml){ if(!f.aDeposer||f.depose){ f.aDeposer=doc.id; delete f.depose; fichiersPut(doc.num,f); } }
             else if(f&&f.ecart){ if(f.ecart===1&&annulees[doc.num]) ecartPut(doc.num,2); }
@@ -947,10 +996,10 @@
         if(typeof window.nxAvoirBuild!=='function') return ca.apply(this,arguments);
         if(raisonBlocage()) return {err:texteArret(raisonBlocage(),true)};
         if(mode()!=='demo') return {err:'Avoir à émettre depuis l\'écran Avoirs (numéro attribué par le serveur).'};
-        var b=window.nxAvoirBuild(o,'PROVISOIRE-AV'); if(b.err) return b;
-        var model=null; try{ var AVL=nxAvoirs(); AVL.push(b.av); try{ model=window.nxEinvModelLive('PROVISOIRE-AV'); } finally{ AVL.splice(AVL.indexOf(b.av),1); } }catch(e){}
+        var prov=marqueur(), b=window.nxAvoirBuild(o,prov); if(b.err) return b;
+        var model=modeleAvoir(b.av);
         var num=numTest('AV',b.av.date); b.av.num=num; var r=window.nxAvoirCommit(b,o);
-        var mdl=model?remplacer(model,'PROVISOIRE-AV',num):null; if(mdl) mdl.id=num;
+        var mdl=model?remplacer(model,prov,num):null; if(mdl) mdl.id=num;
         var html=capturer(function(){ window.nxPrintAvoir(r.av.id); },r.av.date);
         var xml=null; try{ if(mdl) xml=window.nxEinvXMLOf(mdl); }catch(e){}
         ajouterRegistre({num:num,mode:'demo',origine:'emis',type:'avoir',serie:'AV',date:r.av.date,src:{k:'avoir',id:r.av.id,w:r.av.facNum},fac:cl(r.av),model:mdl,sid:null,ph:'',at:Date.now()});

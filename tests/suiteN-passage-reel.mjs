@@ -54,7 +54,7 @@ const close=`(()=>{ const c=document.getElementById('nx-pdf-close'); if(c) c.cli
   await p.evaluate(()=>{ go('params'); document.getElementById('nxReelDebut').value=todayISO(); nxEmisDemarrerUI(); });
   await p.waitForTimeout(800);
   const r=await p.evaluate(async c=>{ const id=__dvLibre[0]; await facturerDevis(id,'solde'); eval(c); const d=DEVIS.find(x=>x.id===id);
-    const em=__appels.filter(a=>a.n==='cp_emettre_document'); const nums=nxInvoices().map(i=>i.num).sort(); const y=new Date().getFullYear();
+    const em=__appels.filter(a=>/^cp_emettre_document/.test(a.n)); const nums=nxInvoices().map(i=>i.num).sort(); const y=new Date().getFullYear();
     return {dec:nxEmisDecision(),mode:nxEmisMode().mode,num:d.facSolde&&d.facSolde.num,montant:d.facSolde&&d.facSolde.montant,min:em.length?em[em.length-1].p.p_min_numero:null,
       imports:__appels.filter(a=>a.n==='cp_importer_ancien').length,nums,avoirs:nxAvoirs().map(a=>a.num+'>'+a.facNum),dbl:Object.keys(nxEmisDoublons()),
       ca:nxCaAnnee(y).facture,recettes:allRecettes().map(x=>x.num),impayes:allImpayes().map(x=>x.num)}; },close);
@@ -75,7 +75,7 @@ const close=`(()=>{ const c=document.getElementById('nx-pdf-close'); if(c) c.cli
 { const {p,ctx,errs}=await preparer();
   const r=await p.evaluate(async c=>{ const y=new Date().getFullYear(); const res=nxEmisDemarrer(todayISO(),{['F-'+y+'-004']:'importer'});
     await nxEmisRapprocher(); const id=__dvLibre[0]; await facturerDevis(id,'solde'); eval(c); const d=DEVIS.find(x=>x.id===id);
-    const em=__appels.filter(a=>a.n==='cp_emettre_document');
+    const em=__appels.filter(a=>/^cp_emettre_document/.test(a.n));
     return {res,imp:__appels.filter(a=>a.n==='cp_importer_ancien').map(a=>a.p.p_num),recon:__srv.docs.filter(x=>x.origine==='reconstitue').map(x=>x.num),
       min:em.length?em[em.length-1].p.p_min_numero:null,num:d.facSolde&&d.facSolde.num,nums:nxInvoices().map(i=>i.num)}; },close);
   rec(G,'Facture choisie : importée au registre (et elle seule)',JSON.stringify(r.recon)===JSON.stringify(['F-'+y+'-004'])&&r.imp.every(n=>n==='F-'+y+'-004'),JSON.stringify({imp:r.imp,recon:r.recon}));
