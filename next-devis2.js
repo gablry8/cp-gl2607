@@ -849,6 +849,8 @@
       if(!(isNav||RX_NEW.test(oc)||m||dn!=null)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       try{ if(typeof nxCloseNav==='function') nxCloseNav(); }catch(_){}
+      /* AF5-B (T5) : le clic s'arrête ici, le menu « ＋ Créer » ne le voyait pas et restait ouvert derrière la fenêtre */
+      document.querySelectorAll('.nx-top-actions details[open]').forEach(function(d){ d.removeAttribute('open'); });
       chooser({client:client});
     }catch(err){}
   },true);
