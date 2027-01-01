@@ -42,7 +42,7 @@
     r.doneToday=T.filter(function(t){ return t.done && sameDay(t.doneAt,today); });
     var D=[]; try{ D=DEVIS||[]; }catch(e){}
     r.relances=D.filter(function(d){ if(d.statut!=='envoye'||!d.sentAt) return false; var rl=(d.relances||[]); var last=rl.length?rl[rl.length-1]:d.sentAt; return Date.now()-last>7*86400000; });
-    r.aPlanifier=D.filter(function(d){ return d.statut==='accepte' && !d.datePlanif; });
+    r.aPlanifier=cpChantiersAPlanifier(); r.contratsAFixer=cpContratsAFixer();   /* AF5-A (T2) : mêmes listes que le Planning et « À faire » */
     r.sentToday=D.filter(function(d){ return sameDay(d.sentAt,today); });
     r.acceptedToday=D.filter(function(d){ return d.statut==='accepte' && (sameDay(d.acceptedAt,today) || (d.signature&&sameDay(d.signature.at,today))); });
     try{ r.impayes=(allImpayes()||[]).filter(function(x){ return x.days>30; }); }catch(e){ r.impayes=[]; }
@@ -80,7 +80,7 @@
     var todo=r.late.concat(r.dueToday), nTodo=todo.length+r.urgentNoDate.length;
     var head='<div class="nxj-hero"><div><div class="nxj-hello">'+(mode==='matin'?'☀️ Bonjour Gab':'🌙 Fin de journée')+'</div><div class="nxj-date">'+esc(dayLbl.charAt(0).toUpperCase()+dayLbl.slice(1))+'</div></div>'+
       '<div class="nxj-switch"><button class="'+(mode==='matin'?'on':'')+'" onclick="nxjMode(\'matin\')">Matin</button><button class="'+(mode==='soir'?'on':'')+'" onclick="nxjMode(\'soir\')">Soir</button></div></div>';
-    var html=head;
+    var html=head+(window.nxtrCartePointage?nxtrCartePointage():''); /* AF5-A (T4) : « ■ Terminer » dans tous les modes (next-terrain.js) */
     if(mode==='matin'){
       var resume=[r.evToday.length?r.evToday.length+' rendez-vous / chantier'+(r.evToday.length>1?'s':''):'', nTodo?nTodo+' chose'+(nTodo>1?'s':'')+' à faire':'', r.aValider?r.aValider+' à valider':''].filter(Boolean).join(' · ');
       html+='<div class="nxj-sum">'+(resume?esc(resume):'Rien de prévu aujourd\'hui — journée libre pour avancer ou prospecter.')+'</div>';
@@ -90,6 +90,7 @@
       var att=chip(r.aValider,'proposition'+(r.aValider>1?'s':'')+' de l\'assistant à valider',"go('nx_assist')",'hot')+
         chip(r.relances.length,'devis à relancer (sans réponse depuis 7 j)',"go('relances')")+
         chip(r.aPlanifier.length,'chantier'+(r.aPlanifier.length>1?'s':'')+' accepté'+(r.aPlanifier.length>1?'s':'')+' à planifier',"go('plan')")+
+        r.contratsAFixer.map(function(c){ return '<button class="nxj-chip" data-id="'+esc(c.id)+'" onclick="cpContratAFixer(this.dataset.id)">'+esc(cpContratAFixerTxt(c))+'</button>'; }).join('')+
         chip(r.impayes.length,'facture'+(r.impayes.length>1?'s':'')+' impayée'+(r.impayes.length>1?'s':'')+' depuis +30 j ('+euro(r.impayes.reduce(function(s,x){return s+(x.montant||0);},0))+')',"go('recettes')",'hot')+
         chip(r.sigPending.length,'lien'+(r.sigPending.length>1?'s':'')+' de signature en attente',"go('nx_assist')")+
         chip(r.fluNonSignees.length,'fiche'+(r.fluNonSignees.length>1?'s':'')+' fluide non signée'+(r.fluNonSignees.length>1?'s':'')+' par le client',"go('fluides')");
