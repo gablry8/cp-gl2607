@@ -205,12 +205,15 @@
           if(!c) c=NXD2.compute(JSON.parse(JSON.stringify(dv)));
           var e=(c.lots||[]).find(function(x){ return x.id===l.id; }); if(!e) return;
           var d=l.data, today=(typeof todayISO==='function'?todayISO():isoPlus(0)), debut=dv.acceptedAt?(function(t){ var q=new Date(t); return q.getFullYear()+'-'+String(q.getMonth()+1).padStart(2,'0')+'-'+String(q.getDate()).padStart(2,'0'); })(dv.acceptedAt):today;
-          var fin=addMonths(debut,Math.max(1,num(d.duree)||12)), first=/^\d{4}-\d{2}-\d{2}$/.test(d.premiere||'')?d.premiere:isoPlus(30);
+          var fin=addMonths(debut,Math.max(1,num(d.duree)||12)), first=/^\d{4}-\d{2}-\d{2}$/.test(d.premiere||'')?d.premiere:''; /* AF5-A (T2) : aucune date inventée ; « 1re visite : à fixer », rappelée par cpContratsAFixer (index.html) */
           var t0=(d.equips||[])[0]?d.equips[0].type:'clim', part=dv.cType!=='Professionnel';
           var o={id:cid,clientNom:dv.cNom||'',type:CTYPE[t0]||'Climatisation',prix:Math.round(((e.ht||0)+(e.commonShare||0))*100)/100,
             visites:Math.max(1,Math.round(num(d.visites))||1),prochaineVisite:first,actif:true,facs:[],devisId:dv.id,lotId:l.id,debut:debut,fin:fin,reconduction:!!d.reconduction,particulier:part,
             tva:(l.tva!=null&&l.tva!=='')?String(l.tva):String(P.tva),tvaMat:(function(){ var m=A.sum((e.lines||[]).filter(function(q){ return q.group==='Matériel'; }),function(q){ return q.ht; }); return e.ht>0?Math.round(m/e.ht*1000)/1000:0; })(),
             notes:'Contrat issu du devis n° '+(dv.num||'')+' — '+(d.equips||[]).map(function(q){ return [TLAB[q.type],q.marque,q.modele].filter(Boolean).join(' '); }).join(' ; ')};
+          /* AF5-A (T3) : même contrat, même conclusion (mode, date, preuve, urgence, remise de l'exemplaire). Devis encore « à préciser » : rien n'est recopié, le contrat lira
+             le devis le jour où il sera précisé (conclusionBrute, next-particuliers.js) */
+          var cc=dv.conclusion; if(cc&&(cc.urgence||(cc.mode&&cc.mode!=='a_preciser'))) o.conclusion=JSON.parse(JSON.stringify(cc));
           CTR.push(o); made++;
           news.push({dv:dv,k:k,o:o,task:(part&&d.reconduction)?{title:'Contrat d\'entretien '+(dv.cNom||'')+' : informer par écrit de la possibilité de ne pas reconduire (échéance '+new Date(fin+'T00:00:00').toLocaleDateString('fr-FR')+', art. L215-1)',
               due:addMonths(fin,-2),priority:'high',cat:'Client',ref:'L2151-'+o.id}:null});
@@ -233,7 +236,7 @@
     tries=tries||0;
     if(!window.nxd2||typeof window.go!=='function'){ if(tries<30) setTimeout(function(){ boot(tries+1); },300); return; }
     ['save','statut','sign'].forEach(function(k){ var o=window.nxd2[k]; if(typeof o!=='function'||o._nxen) return; var w=function(){ var r=o.apply(this,arguments); try{ syncContracts(); }catch(e){} return r; }; w._nxen=true; window.nxd2[k]=w; });
-    var g=window.go; if(!g._nxen){ window.go=function(v){ if(v==='contrats'||v==='dash'||v==='nx_journee'){ try{ syncContracts(); }catch(e){} } return g.apply(this,arguments); }; window.go._nxen=true; }
+    var g=window.go; if(!g._nxen){ window.go=function(v){ if(v==='contrats'||v==='dash'||v==='nx_journee'||v==='plan'||v==='nx_tasks'){ try{ syncContracts(); }catch(e){} } return g.apply(this,arguments); }; window.go._nxen=true; }
     setTimeout(syncContracts,2500);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(function(){ boot(0); },0); }); else setTimeout(function(){ boot(0); },0);

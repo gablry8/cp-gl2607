@@ -75,9 +75,11 @@
     return out;
   }
   /* ---------- 2. entretien (contrats seulement) ---------- */
-  function candidatsEntretien(){
-    var out=[], t=auj(), lim=plus(t,21), bas=plus(t,-60);
-    try{ (CTR||[]).forEach(function(c){ if(!c||c.actif===false||!c.prochaineVisite) return; var v=String(c.prochaineVisite); if(v>lim||v<bas) return;
+  function candidatsEntretien(veille){
+    /* AF5-A (T8) : une visite, un message. Même visite, même date : « je vous confirme mon passage » (veille, proposé ou déjà envoyé) remplace « votre visite approche, vos
+       disponibilités ? ». Date passée : le rappel de retard revient. Un message « entretien » déjà envoyé reste visible dans les envoyés. */
+    var out=[], t=auj(), lim=plus(t,21), bas=plus(t,-60), aVeille=function(c,v){ var k='ctr:'+c.id+':'+v; return v>=t&&!envoye('entretien',c.id+':'+v)&&(veille.some(function(x){ return x.cible===k; })||!!envoye('veille',k)); };
+    try{ (CTR||[]).forEach(function(c){ if(!c||c.actif===false||!c.prochaineVisite) return; var v=String(c.prochaineVisite); if(v>lim||v<bas||aVeille(c,v)) return;
       var nom=c.clientNom||''; if(!nom||exclu(nom)) return; var ct=contact(nom,null), retard=v<t;
       var txt='Bonjour, dans le cadre de votre contrat d\'entretien '+(c.type||'')+', votre visite '+(retard?'est à programmer':'approche (vers le '+dateFR(v)+')')+'. Quelles sont vos disponibilités ? (1 h à 1 h 30 sur place) '+signature();
       out.push({id:'entretien:'+c.id+':'+v,kind:'entretien',cible:c.id+':'+v,nom:nom,jour:v,retard:retard,tel:ct.tel,mail:ct.mail,sujet:'Entretien '+(c.type||'')+' : planifions votre visite',txt:txt,deja:envoye('entretien',c.id+':'+v)}); }); }catch(e){}
@@ -92,7 +94,7 @@
       out.push({id:'confirm:'+x.id,kind:'confirm',cible:x.id,nom:nom,jour:x.date,tel:c.tel,mail:c.mail,sujet:'Votre créneau du '+dateFR(x.date)+' est confirmé',txt:txt,deja:envoye('confirm',x.id)}); }); }catch(e){}
     return out;
   }
-  window.nxmsgCandidats=function(){ return {veille:candidatsVeille(),entretien:candidatsEntretien(),confirm:candidatsConfirmation()}; };
+  window.nxmsgCandidats=function(){ var V=candidatsVeille(); return {veille:V,entretien:candidatsEntretien(V),confirm:candidatsConfirmation()}; };
 
   /* ---------- envoi (depuis le téléphone) ---------- */
   function trouver(id){ var C=window.nxmsgCandidats(); return C.veille.concat(C.entretien,C.confirm).find(function(x){ return x.id===id; })||null; }
@@ -117,9 +119,7 @@
       '<button class="nx-sbtn ref" data-nom="'+esc(x.nom)+'" onclick="nxmsgExclure(this.dataset.nom)" title="Ce client ne veut plus de messages">✕ Plus de messages</button> '+info+(x.tel||x.mail?'':' <span class="nxm-warn">ni téléphone ni e-mail connu</span>')+'</div>')+'</div>';
   }
   function carte(r,mode){
-    var C=window.nxmsgCandidats(), L=[];
-    if(mode==='soir'||true) L=L.concat(C.veille);
-    L=L.concat(C.confirm,C.entretien);
+    var C=window.nxmsgCandidats(), L=C.veille.concat(C.confirm,C.entretien); /* « veille » : proposés matin et soir (décision de Gab du 11/11/2026) */
     var aFaire=L.filter(function(x){ return !x.deja; }), faits=L.filter(function(x){ return x.deja; });
     var avis=0; try{ avis=window.nxavisLien&&nxavisLien()&&window.nxavisCandidats?nxavisCandidats().length:0; }catch(e){}
     if(!aFaire.length&&!faits.length&&!avis) return '';

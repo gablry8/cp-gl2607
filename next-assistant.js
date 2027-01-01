@@ -220,6 +220,7 @@
     var done=lsGet(DONE_KEY,[]), chain=Promise.resolve(), imported=[];
     rows.forEach(function(x){
       chain=chain.then(function(){
+        if(x.kind==='article'&&articleSansPrix(cleanDeep(x.payload||{}))&&done.indexOf(x.id)<0) return laisserAValider(x);   /* PETITS-3 (lot 4) */
         return claim(x.id).then(function(got){
           if(!got) return;                                   /* déjà pris par un autre appareil */
           if(done.indexOf(x.id)>=0){ imported.push(x); return; } /* déjà appliqué ici (reprise) */
@@ -256,10 +257,38 @@
       save(LS.clients,CLIENTS); toastX('👤 Client '+(i<0?'ajouté':'mis à jour')+' : '+nom,'ok'); return true;
     }catch(e){ return false; }
   }
+  /* PETITS-3 (lot 4) : un article déjà connu (à Gab, ou des prix embarqués) ne perd plus son prix, sa marge et sa catégorie quand il est redicté.
+     Noms comparés sans les majuscules ni les espaces en trop ; nom identique d'abord. Rend {ex : article, mien : oui/non}, ou null. */
+  function articleConnu(nom,customs){
+    var cle=function(s){ return String(s||'').toLowerCase().replace(/\s+/g,' ').trim(); }, k=cle(nom);
+    var dans=function(L){ return L.find(function(z){ return z.nom===nom; })||L.find(function(z){ return cle(z.nom)===k; }); };
+    var ex=dans(customs); if(ex) return {ex:ex,mien:true}; ex=dans(PRIX); return ex?{ex:ex,mien:false}:null;
+  }
+  function nbDicte(v){ var n=Number(String(v==null?'':v).replace(/\s/g,'').replace(',','.')); return n>0?n:0; }
+  function articleSansPrix(p){ var nom=String((p&&p.nom)||'').trim(); return !!nom&&!nbDicte(p.achat)&&!!articleConnu(nom,load(LS.custom,[])); }
+  var SANS_PRIX='Cet article existe déjà dans ta base et tu n\'as pas dit de prix : rien n\'a été changé. Pour changer son prix, redicte-le avec le prix ou modifie-le dans « Base de prix ». Sinon, touche « OK, traité ».';
+  /* passage « auto » → « à valider », d'un seul coup (un seul appareil le fait) : la ligne n'est plus relue comme automatique. Coupure : elle reste « auto », rien n'est perdu */
+  function laisserAValider(x){
+    var p=Object.assign({},x.payload), av=(Array.isArray(p.a_verifier)?p.a_verifier:[]).filter(function(t){ return t!==SANS_PRIX; }); p.a_verifier=av.concat(SANS_PRIX);
+    return sb.from(TABLE).update({statut:'a_valider',traite_at:null,payload:p}).eq('id',x.id).eq('statut','auto').select('id').then(function(r){
+      if(r&&r.error) throw new Error(r.error.message);
+      if(r&&r.data&&r.data.length){ x.statut='a_valider'; x.payload=p; ROWS.unshift(x); NB_A_VALIDER++;
+        DISPLAY.forEach(function(m){ (m.items||[]).forEach(function(it){ if(it.id===x.id) it.statut='a_valider'; }); }); renderThread(); }   /* la conversation ne dit plus « ajouté à la base de prix » */
+    }).catch(function(e){ console.warn('ClimPilot (PETITS-3) article laissé en attente, revu à la prochaine lecture :',e); });
+  }
   function applyArticle(p){
     try{
       var nom=String(p.nom||'').trim(); if(!nom) return false;
-      var customs=load(LS.custom,[]);
+      var customs=load(LS.custom,[]), connu=articleConnu(nom,customs);
+      if(connu){
+        var prix=nbDicte(p.achat), marge=nbDicte(p.marge); if(!prix) return false;
+        var a=connu.ex;
+        if(!connu.mien){ a=Object.assign({},connu.ex,{id:uid(),src:'local'}); customs.push(a); }   /* prix embarqué : sa version à lui, avec sa catégorie, son unité et sa marge */
+        if(Math.round((+a.achat||0)*100)!==Math.round(prix*100)) (a.hist=(a.hist||[]).slice()).push({date:todayISO(),achat:a.achat,four:a.catFour||''});   /* comme next-catalogue.js */
+        a.achat=prix; if(marge) a.marge=marge; if(p.cat) a.cat=p.cat; if(p.unite) a.unite=p.unite;
+        save(LS.custom,customs); try{ rebuildPrix(); }catch(e){ console.warn('ClimPilot : base de prix non relue :',e); }
+        toastX('🏷️ Article mis à jour : '+a.nom,'ok'); return true;
+      }
       var o={id:uid(),nom:nom,cat:p.cat||'Divers',unite:p.unite||'unité',achat:+p.achat||0,marge:+p.marge||35,verif:true,src:'local'};
       var i=customs.findIndex(function(z){ return z.nom===nom; });
       if(i>=0) customs[i]=Object.assign({},customs[i],o,{id:customs[i].id}); else customs.push(o);
@@ -608,7 +637,7 @@
         (ROWS.length?ROWS.map(card).join('')+plus:vide)+
       '</div>'+
       (RECENT.length?'<div class="card" id="nxaTraites"><h2>🕘 Traité ces 7 derniers jours</h2>'+RECENT.slice(0,LIM_TRAITES).map(function(x){
-        var s=x.statut==='rejete'?'écarté':(x.source==='site'?'traité':(x.kind==='rdv'?'dans l\'agenda':(DONE_LBL[x.kind]||'validé')));
+        var s=x.statut==='rejete'?'écarté':(x.source==='site'?'traité':(x.kind==='rdv'?'dans l\'agenda':(x.kind==='article'&&((x.payload||{}).a_verifier||[]).indexOf(SANS_PRIX)>=0?'base de prix inchangée':DONE_LBL[x.kind]||'validé')));
         return '<div class="recap-line" data-id="'+idSur(x)+'"><div style="min-width:0">'+(x.source==='site'?'🌐':(ICO[x.kind]||'💡'))+' '+esc(x.titre||LBL[x.kind]||'')+'<div class="sub2">'+esc(fmtWhen(x.traite_at||x.created_at))+'</div></div><span class="nxa-chip '+(x.statut==='rejete'?'mute':'')+'">'+s+'</span></div>';
       }).join('')+'</div>':'');
   }

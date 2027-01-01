@@ -453,3 +453,19 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
 - **Serveur sans la nouvelle fonction** : `S.sansComplet = true` (banc) ou `srv.fail.sansComplet = true` (`serveur-simule.mjs`). Les parties 3 et 4 de la suite AK, écrites pour le chemin en deux appels, tournent ainsi.
 - **Compter les émissions** : toujours `/^cp_emettre_document/`, jamais le nom exact ; sinon « aucune émission » est vrai pour une mauvaise raison.
 - **sql/test_scripts_emission_avec_fichiers.py** : joue les trois scripts `supabase-test/9-*.sql`, deux fois chacun, et vérifie que la migration y est recopiée telle quelle.
+
+## PETITS-3 (27/12/2026)
+- **suiteAO-petits-3.mjs** (≈ 1 min 30, 3 essais de front ; banc `banc-appareils.mjs`, horloge figée sur `REF`, données fictives, PC et iPhone 390 × 664) : les cinq lots de `docs/PETITS-3-COMPTE-RENDU.md`.
+  Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAO.json`) et la liste WebKit. `CP_AO_PARTIES=1,2` ne joue que ces parties.
+  AO1 = une autre intervention (ou la même) ouverte pendant « Facturer » ; AO2 = PDF impossible à fabriquer ; AO3 = fiche client ; AO4 = ligne « Cloud » ; AO5 = article dicté ; AO6 = photo de plaque ; AO7 = M1 du dossier AF2 ; AO8 = M2.
+  - `BOITE` (dans la suite) : petite fausse table `climpilot_inbox` gardée d'un rechargement à l'autre (lecture filtrée, `update` conditionnel). Le banc commun, lui, ignore toujours les écritures de cette table.
+  - Retenir une émission : `S.retenirEmission[dev]` en réel ; en démonstration, `S.latence[dev]` (l'appli lit d'abord la date de l'état du serveur).
+- **suite AD** : elle lit le compteur de « À commander » par son libellé, devenu « Chantiers à approvisionner » ; T15b attend maintenant les acceptés **pas soldés** (M1), au lieu de tous les acceptés.
+
+## AF5-A (28/12/2026)
+- **suiteAP-terrain-2.mjs** (≈ 1 min, 3 essais de front ; banc `banc-appareils.mjs`, horloge tirée de `REF`, données fictives, PC et iPhone 390 × 664) : les points T2, T3, T4, T6 et T8 de `docs/MISSION-AF5.md`.
+  Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAP.json`) et la liste WebKit. `CP_AP_PARTIES=2,3` ne joue que ces parties : le numéro est celui du point (AP2 = T2, AP3 = T3, AP4 = T4, AP6 = T6, AP8 = T8).
+  - `a(n, h)` : n jours après `REF.jour` (un mardi), à h heures. T4 joue à 15 h ; T8 un mardi, un vendredi, un samedi et un dimanche.
+  - Noms piégés : `<` devant une lettre est remplacé à l'enregistrement (`nxClean`), donc un nom avec `<b>` ne prouve rien sur l'échappement. Le piège utile est `&lt;b&gt;`, avec un guillemet et une apostrophe.
+  - Les pictogrammes (🤝, ⏱) sont redessinés en icônes quelques millisecondes plus tard (`next-icons.js`) : comparer les textes sans eux.
+- **Rouvrir l'appli dans un robot** : elle va d'elle-même sur « Ma journée » 1,4 s après le démarrage si personne n'a touché l'écran. Attendre 2 à 3 s avant d'ouvrir un autre écran.
