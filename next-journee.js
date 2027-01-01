@@ -91,7 +91,7 @@
         chip(r.relances.length,'devis à relancer (sans réponse depuis 7 j)',"go('relances')")+
         chip(r.aPlanifier.length,'chantier'+(r.aPlanifier.length>1?'s':'')+' accepté'+(r.aPlanifier.length>1?'s':'')+' à planifier',"go('plan')")+
         r.contratsAFixer.map(function(c){ return '<button class="nxj-chip" data-id="'+esc(c.id)+'" onclick="cpContratAFixer(this.dataset.id)">'+esc(cpContratAFixerTxt(c))+'</button>'; }).join('')+
-        chip(r.impayes.length,'facture'+(r.impayes.length>1?'s':'')+' impayée'+(r.impayes.length>1?'s':'')+' depuis +30 j ('+euro(r.impayes.reduce(function(s,x){return s+(x.montant||0);},0))+')',"go('recettes')",'hot')+
+        chip(r.impayes.length,'facture'+(r.impayes.length>1?'s':'')+' impayée'+(r.impayes.length>1?'s':'')+' depuis +30 j ('+euro(r.impayes.reduce(function(s,x){return s+(x.montant||0);},0))+')',"nxDocsAEncaisser()",'hot')+
         chip(r.sigPending.length,'lien'+(r.sigPending.length>1?'s':'')+' de signature en attente',"go('nx_assist')")+
         chip(r.fluNonSignees.length,'fiche'+(r.fluNonSignees.length>1?'s':'')+' fluide non signée'+(r.fluNonSignees.length>1?'s':'')+' par le client',"go('fluides')");
       html+=block('📌 Ce qui t\'attend', att?'<div class="nxj-chips">'+att+'</div>':'');
