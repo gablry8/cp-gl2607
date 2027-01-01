@@ -48,6 +48,7 @@
     try{ r.impayes=(allImpayes()||[]).filter(function(x){ return x.days>30; }); }catch(e){ r.impayes=[]; }
     try{ r.encaisse=(allRecettes()||[]).filter(function(x){ return x.date===today; }); }catch(e){ r.encaisse=[]; }
     try{ r.depToday=(DEP||[]).filter(function(x){ return x.date===today; }); }catch(e){ r.depToday=[]; }
+    r.depAFacturer=cpDepAFacturer();   /* PETITS-3 (lot 5, M2) : même liste que « À faire » */
     try{ r.fluToday=(FLU||[]).filter(function(x){ return x.date===today; }); r.fluNonSignees=(FLU||[]).filter(function(x){ return !x.sigDetenteur && x.date>=iso(addDays(now,-30)); }); }catch(e){ r.fluToday=[]; r.fluNonSignees=[]; }
     var b=document.getElementById('nxaBadge'); r.aValider=b?(+b.textContent||0):0;
     r.sigPending=(window.nxsPendingList&&window.nxsPendingList())||[];
@@ -66,6 +67,10 @@
       (soir?'<button class="nx-sbtn" onclick="nxjTomorrow(\''+esc(t.id)+'\')">↪ Demain</button>':'')+'</div>';
   }
   function block(title, inner, cls){ return inner?'<div class="card nxj-card '+(cls||'')+'"><h2>'+title+'</h2>'+inner+'</div>':''; }
+  /* une seule : « Voir » l'ouvre ; plusieurs : la liste des interventions */
+  function aFacturer(L){ var n=L.length, s=n>1?'s':''; if(!n) return '';
+    return '<div class="card nxj-card"><div class="nxj-row"><div class="nxj-ic">🧾</div><div class="nxj-main"><b>'+n+' intervention'+s+' faite'+s+', pas encore facturée'+s+'</b>'+(n===1?'<div class="nxj-sub">'+esc(L[0].cNom||'Sans client')+'</div>':'')+'</div>'+
+      '<button class="nx-sbtn" onclick="'+(n===1?'openDep(\''+esc(L[0].id)+'\')':'go(\'dep\')')+'">Voir</button></div></div>'; }
   function chip(n,label,go,cls){ return n?'<button class="nxj-chip '+(cls||'')+'" onclick="'+go+'"><b>'+n+'</b> '+label+'</button>':''; }
 
   function render(){
@@ -81,6 +86,7 @@
       html+='<div class="nxj-sum">'+(resume?esc(resume):'Rien de prévu aujourd\'hui — journée libre pour avancer ou prospecter.')+'</div>';
       if(!window.nxtrTournee) html+=block('📅 Aujourd\'hui', r.evToday.map(evLine).join('')); /* remplacé par la tournée du jour (next-terrain.js) */
       html+=block('✅ À faire aujourd\'hui', todo.concat(r.urgentNoDate).map(function(t){ return taskLine(t,false); }).join(''));
+      html+=aFacturer(r.depAFacturer);
       var att=chip(r.aValider,'proposition'+(r.aValider>1?'s':'')+' de l\'assistant à valider',"go('nx_assist')",'hot')+
         chip(r.relances.length,'devis à relancer (sans réponse depuis 7 j)',"go('relances')")+
         chip(r.aPlanifier.length,'chantier'+(r.aPlanifier.length>1?'s':'')+' accepté'+(r.aPlanifier.length>1?'s':'')+' à planifier',"go('plan')")+
@@ -88,7 +94,7 @@
         chip(r.sigPending.length,'lien'+(r.sigPending.length>1?'s':'')+' de signature en attente',"go('nx_assist')")+
         chip(r.fluNonSignees.length,'fiche'+(r.fluNonSignees.length>1?'s':'')+' fluide non signée'+(r.fluNonSignees.length>1?'s':'')+' par le client',"go('fluides')");
       html+=block('📌 Ce qui t\'attend', att?'<div class="nxj-chips">'+att+'</div>':'');
-      if(!r.evToday.length && !nTodo && !att) html+='<div class="card nxj-card nxj-zen">✨ Tout est à jour. Rien ne t\'attend.</div>';
+      if(!r.evToday.length && !nTodo && !att && !r.depAFacturer.length) html+='<div class="card nxj-card nxj-zen">✨ Tout est à jour. Rien ne t\'attend.</div>';
     } else {
       var faits=[];
       r.doneToday.forEach(function(t){ faits.push('✔ '+t.title); });
@@ -100,6 +106,7 @@
       html+='<div class="nxj-sum">'+(faits.length?faits.length+' chose'+(faits.length>1?'s':'')+' faite'+(faits.length>1?'s':'')+' aujourd\'hui. Bravo.':'Journée enregistrée.')+(r.late.concat(r.dueToday).length?' Il reste '+r.late.concat(r.dueToday).length+' tâche(s) : fais-les ou reporte-les ci-dessous.':'')+'</div>';
       html+=block('✔ Fait aujourd\'hui', faits.map(function(f){ return '<div class="nxj-done">'+esc(f)+'</div>'; }).join(''));
       html+=block('⏭ Reste ouvert', r.late.concat(r.dueToday).map(function(t){ return taskLine(t,true); }).join('')+(r.late.concat(r.dueToday).length>1?'<div class="nxa-act"><button class="nx-sbtn" onclick="nxjAllTomorrow()">↪ Tout reporter à demain</button></div>':''));
+      html+=aFacturer(r.depAFacturer);
       var dem=r.evTomorrow.map(evLine).join('')+r.dueTomorrow.map(function(t){ return taskLine(t,false); }).join('');
       html+=block('📅 Demain', dem||'<div class="nxj-sub">Rien de prévu pour l\'instant.</div>');
       html+='<div class="card nxj-card"><h2>🧠 Vide ta tête</h2><div class="nxj-sub" style="margin-bottom:8px">Tout ce qui te trotte dans la tête : dicte-le, c\'est enregistré pour demain. Ensuite, tu décroches.</div>'+

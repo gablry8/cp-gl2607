@@ -73,7 +73,8 @@ const PREP = `(function(){
         taille:'auto',extras:extras||[],heures:3,moMode:'heures',rateChoice:'45',rateCustom:45,acces:'0',zone:'0-10 km',mes:'Monosplit',brasure:'Brasure simple',supp:0,tests:'vide',tvaRate:10,acompteOn:false,acomptePct:30,notes:''});
       const d1=base('abd'+i+'a','accepte'); d1.datePlanif=dem; d1.momentPlanif='matin'; d1.facSolde={num:'TEST-F-'+an+'-'+String(100+i),date:t,montant:1200+i,payeLe:t,mode:'Virement'};
       const d2=base('abd'+i+'b','envoye'); d2.sentAt=Date.parse(__REF.horloge)-9*86400000;
-      DEVIS.push(d1,d2); save(LS.devis,DEVIS);
+      const d3=base('abd'+i+'c','accepte'); d3.datePlanif=dem; d3.momentPlanif='apresmidi'; d3.facSolde=null; /* PETITS-3 (M1) : d1 est soldé, il n'est plus dans « À commander » ; d3 y porte le nom à contrôler */
+      DEVIS.push(d1,d2,d3); save(LS.devis,DEVIS);
       DEP.push({id:'abp'+i,created:Date.now(),date:t,statut:'facturee',facNum:'TEST-F-'+an+'-'+String(200+i),facDate:t,payeLe:null,itype:'dep',cNom:nom,cTel:c.tel,cMail:c.mail,cType:'Professionnel',cAdr:c.adr,cVille:c.ville,desc:'Dépannage essai '+i,notes:'',mode:'forfaitH',panne:'',heures:1,rateChoice:'75',rateCustom:75,zone:'0-10 km',maj:'0',pieces:[],mesMode:'forfait',mesType:'Monosplit',heuresSup:0,nbRaccords:4}); save(LS.dep,DEP);
       LOC.push({id:'abl'+i,num:'LOC-'+an+'-'+i,created:Date.now(),cNom:nom,cTel:c.tel,cAdr:c.adr,cVille:c.ville,dateDebut:t,dateFin:AB.plus(t,2),items:[{ref:'Adia essai',qte:1,tarif:100}],livraison:50,reprise:0,nettoyage:0,caution:0,statut:'reserve'}); save(LS.loc,LOC);
       CTR.push({id:'abk'+i,clientNom:nom,type:'Climatisation',prix:150,visites:1,prochaineVisite:t,actif:false,facs:[]}); save('cp2_contrats',CTR);

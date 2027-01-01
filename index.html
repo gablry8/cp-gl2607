@@ -2060,10 +2060,16 @@ function delDevis(id){const vr=cpDevisVerrouille(id);if(vr){const d=DEVIS.find(x
   if(!confirm('Supprimer ce devis ?'))return;DEVIS=DEVIS.filter(d=>d.id!==id);save(LS.devis,DEVIS);renderList();updateBadges();}
 
 /* ============ A COMMANDER ============ */
+/* PETITS-3 (lot 5, M1) : chantiers qui attendent encore du matériel = devis acceptés, pas soldés. SEULE liste lue par « À commander », la demande de prix, le bon de
+   commande et sa liste de réservation (next-commande.js), et la tâche « article(s) à commander » (next-addons.js). Un acompte qui couvre tout compte comme soldé
+   (même règle que facturerDevis) ; un avoir total retire facSolde : le chantier revient. « Planifier », le planning et le carnet ne changent pas. */
+function cpChantierSolde(d){if(d.facSolde)return true;if(!d.facAcompte)return false;
+  const c=compute(d),tot=(typeof window.nxBillTotal==='function')?window.nxBillTotal(d,c):c.totalTTC;return tot-(Number(d.facAcompte.montant)||0)<=0.005;}
+function cpChantiersACommander(){return DEVIS.filter(d=>d.statut==='accepte'&&!cpChantierSolde(d));}
 let cmdView='article';
 function setCmdView(v){cmdView=v;renderCommander();}
 function renderCommander(){
-  const acc=DEVIS.filter(d=>d.statut==='accepte');
+  const acc=cpChantiersACommander();
   const agg={};
   acc.forEach(d=>{compute(d).mat.forEach(m=>{const k=m.nom+'|'+m.unite;
     if(!agg[k])agg[k]={nom:m.nom,unite:m.unite,qte:0,achatU:m.achatU,chantiers:[]};
@@ -2073,14 +2079,14 @@ function renderCommander(){
   const totalAchat=rows.reduce((s,r)=>s+r.qte*r.achatU,0);
   const reste=rows.filter(r=>!CMD[r.nom]).reduce((s,r)=>s+r.aCmd*r.achatU,0);
   document.getElementById('cmdKpis').innerHTML=`
-    <div class="kpi blue"><div class="lab">Chantiers signés<span>✅</span></div><div class="val">${acc.length}</div></div>
+    <div class="kpi blue"><div class="lab">Chantiers à approvisionner<span>✅</span></div><div class="val">${acc.length}</div></div>
     <div class="kpi"><div class="lab">Articles à gérer<span>📦</span></div><div class="val">${rows.length}</div></div>
     <div class="kpi"><div class="lab">Total achats HT<span>€</span></div><div class="val">${eur(totalAchat)}</div></div>
     <div class="kpi warn"><div class="lab">Reste à commander<span>🛒</span></div><div class="val">${eur(reste)}</div></div>`;
   document.getElementById('cmdT_article').className='tag '+(cmdView==='article'?'pret':'brouillon');
   document.getElementById('cmdT_chantier').className='tag '+(cmdView==='chantier'?'pret':'brouillon');
   const box=document.getElementById('cmdTable');
-  if(!acc.length){box.innerHTML='<div class="empty">Aucun chantier accepté pour l\'instant. Passe un devis au statut « Accepté » pour le voir ici.</div>';return;}
+  if(!acc.length){box.innerHTML='<div class="empty">Aucun chantier en attente de matériel.</div>';return;}
   if(cmdView==='article'){
     box.innerHTML=`<div class="row-actions" style="margin-bottom:10px"><button class="btn-dark btn-sm" onclick="mailDemandePrix()">✉️ Demande de prix fournisseur (reste à commander)</button></div>
       <div class="scroll"><table>
@@ -2124,7 +2130,8 @@ function editClient(id){const c=id?CLIENTS.find(x=>x.id===id):{};document.getEle
   openModal('mClient');}
 function saveClient(){const id=document.getElementById('mc_id').value;const o={id:id||uid(),nom:document.getElementById('mc_nom').value.trim(),type:document.getElementById('mc_type').value,tel:document.getElementById('mc_tel').value,mail:document.getElementById('mc_mail').value,adr:document.getElementById('mc_adr').value,ville:document.getElementById('mc_ville').value,siren:document.getElementById('mc_siren').value.trim(),notes:document.getElementById('mc_notes').value};
   if(!o.nom){alert('Le nom est obligatoire.');return;}
-  const i=CLIENTS.findIndex(c=>c.id===o.id);if(i>=0)CLIENTS[i]=o;else CLIENTS.push(o);save(LS.clients,CLIENTS);closeModal('mClient');renderClients();toast('Client enregistré');}
+  const i=CLIENTS.findIndex(c=>c.id===o.id);if(i>=0)CLIENTS[i]=Object.assign({},CLIENTS[i],o);else CLIENTS.push(o); /* PETITS-3 (lot 2) : garde ce que le formulaire n'affiche pas (dernière zone…), comme saveCtr */
+  save(LS.clients,CLIENTS);closeModal('mClient');renderClients();toast('Client enregistré');}
 function delClient(id){if(!confirm('Supprimer ce client ?'))return;CLIENTS=CLIENTS.filter(c=>c.id!==id);save(LS.clients,CLIENTS);renderClients();}
 
 /* ============ BASE DE PRIX (Notion live + articles locaux) ============ */
@@ -2563,6 +2570,8 @@ function delDep(id){const d=DEP.find(x=>x.id===id);
   if(!d.facNum&&!confirm('Supprimer cette intervention ?'))return;
   DEP=DEP.filter(x=>x.id!==id);save(LS.dep,DEP);renderDep();updateBadges();}
 function dupDep(id){const d=JSON.parse(JSON.stringify(DEP.find(x=>x.id===id)));d.id=uid();d.created=Date.now();d.date=todayISO();d.statut='brouillon';d.facNum='';d.facDate=null;d.payeLe=null;delete d.facAnnulees;DEP.push(d);save(LS.dep,DEP);renderDep();toast('Intervention dupliquée');}
+/* PETITS-3 (lot 5, M2) : interventions passées restées en brouillon, sans facture. SEULE liste lue par « Ma journée » (next-journee.js) et « À faire » (next-addons.js) */
+function cpDepAFacturer(){const auj=todayISO();return DEP.filter(d=>d&&d.statut==='brouillon'&&!d.facNum&&d.date&&d.date<auj);}
 function renderDep(){
   const year=new Date().getFullYear();
   const all=DEP.map(x=>({...x,_c:computeDep(x)}));
@@ -4075,7 +4084,7 @@ function mailRelance(id){const d=DEVIS.find(x=>x.id===id);if(!d)return;const c=c
   buildMail(d.cMail,'Suivi de notre devis '+d.num,
 'Bonjour'+(d.cNom?' '+d.cNom:'')+',\n\nJe me permets de revenir vers vous au sujet du devis '+d.num+' ('+eur(c.totalHT)+' HT) transmis le '+(d.sentAt?new Date(d.sentAt).toLocaleDateString('fr-FR'):'récemment')+'.\n\nAvez-vous pu l\'étudier ? Je reste à votre disposition pour en discuter ou l\'ajuster si besoin.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
 function mailDemandePrix(){
-  const acc=DEVIS.filter(d=>d.statut==='accepte');const agg={};
+  const acc=cpChantiersACommander();const agg={};
   acc.forEach(d=>{compute(d).mat.forEach(m=>{const k=m.nom+'|'+m.unite;if(!agg[k])agg[k]={nom:m.nom,unite:m.unite,qte:0};agg[k].qte+=m.qte;});});
   const items=Object.values(agg).filter(x=>!CMD[x.nom]&&x.qte-(STOCK[x.nom]||0)>0);
   if(!items.length){toast('Rien à demander — tout est commandé ou couvert par le stock');return;}
@@ -4188,7 +4197,7 @@ function cpAttenteLignes(e){const L=(e.detail||[]).slice(),lire=k=>{try{return J
   if(f)L.push(f+' facture'+(f>1?'s':'')+' ou avoir'+(f>1?'s':'')+' en attente d\'émission');if(v)L.push(v+' paiement'+(v>1?'s':'')+' pas encore au journal du serveur');return L;}
 function cpPanneAfficher(){if(document.visibilityState!=='visible')return; /* rien ne se décide en arrière-plan : c'est revu au retour */
   try{
-  const e=cpPanneEtat(),alerte=e.type==='rouge'||e.type==='orange'||e.type==='pdf'||e.type==='attente';let b=document.getElementById('cpPanne');
+  const e=cpPanneEtat(),alerte=e.type==='rouge'||e.type==='orange'||e.type==='pdf'||e.type==='attente';let b=document.getElementById('cpPanne'),texte='';
   document.body.classList.toggle('cp-non-envoye',e.type==='rouge'); /* « Ma journée » : pas de « Tu peux décrocher » (next-theme.css) */
   if(!alerte){if(b)b.parentNode.remove();}
   else{
@@ -4198,12 +4207,25 @@ function cpPanneAfficher(){if(document.visibilityState!=='visible')return; /* ri
       :e.type==='pdf'?cpPannePdf(e):e.type==='attente'?cpAttenteTexte(e)
       :'Serveur injoignable depuis le '+new Date(e.ok).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
     const role=e.type==='attente'?'status':'alert';if(b.parentNode.getAttribute('role')!==role)b.parentNode.setAttribute('role',role);
-    if(b.className!==e.type)b.className=e.type;if(b.textContent!==t)b.textContent=t;}
+    texte=t;if(b.className!==e.type)b.className=e.type;if(b.textContent!==t)b.textContent=t;}
+  _cpPanne.barre={type:e.type,texte};
   cpBandeauSessionDessin(e.type==='session');
   if(document.getElementById('mPanne'))cpPanneTexte(e);
   /* PETITS-2 (lot 3) : la ligne de « À faire » (next-addons.js, auto-sync) est ce texte gardé en mémoire : elle suit la barre grise ou rouge, sans calcul de plus */
   const ligne=e.type==='rouge'?cpPanneRouge(e):e.type==='attente'?cpAttenteTexte(e):'';if(ligne!==_cpPanne.ligne){_cpPanne.ligne=ligne;if(window.nxAFaireMaj)nxAFaireMaj();}
+  if(window.nxCloudMaj)nxCloudMaj();
 }catch(x){console.warn('ClimPilot (panne) bandeau :',x);}}
+/* PETITS-3 (lot 3) : ligne « Cloud » de « Sécurité des données » (next-addons.js) : la phrase de la barre du haut, gardée en mémoire, sans calcul de plus.
+   Sans barre : « synchronisé » seulement si connecté, avec un échange réussi depuis l'ouverture, le serveur joignable et rien à envoyer. */
+function cpCloudMot(){const P=_cpPanne,b=P.barre||{},A=_cpNonEnv;
+  if(b.texte)return {t:b.texte,c:b.type==='rouge'?'red':'amber'};
+  if(b.type==='session')return {t:'connexion à refaire',c:'amber'};
+  if(!P.barre||window.__cpLectureSeule||cpCloudInconnu())return {t:'état inconnu',c:'amber'};
+  if(!SESS||cpPanneHorsCo())return {t:'pas connecté',c:'amber'};
+  const rien=!localStorage.getItem('cp2_dirty')||!!A.res&&!A.res.n&&A.ecr===_cpEcritures,hors=navigator.onLine===false;
+  if(hors||P.echec||P.envoiKo||P.essai&&Date.now()-P.essai>=30000)return {t:(hors?'hors ligne':'serveur injoignable')+(rien?', rien à envoyer':''),c:'amber'};
+  if(!P.lu)return {t:'état inconnu',c:'amber'};
+  return rien?{t:'synchronisé',c:'green'}:{t:'envoi en cours…',c:'blue'};}
 function cpPanneRouge(e){return 'Non envoyé depuis '+e.jours+' jour'+(e.jours>1?'s':'')+' : ces données ne sont que sur cet appareil';}
 function cpPannePdf(e){const n=e.nums.length,quoi=e.nums.every(x=>/^F-/.test(x))?'factures':'documents';
   if(e.refus.length)return (e.refus.length===1?e.refus[0]:e.refus.length+' '+quoi)+' : PDF refusé'+(e.refus.length>1?'s':'')+' par le serveur';

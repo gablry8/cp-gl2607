@@ -453,3 +453,11 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
 - **Serveur sans la nouvelle fonction** : `S.sansComplet = true` (banc) ou `srv.fail.sansComplet = true` (`serveur-simule.mjs`). Les parties 3 et 4 de la suite AK, écrites pour le chemin en deux appels, tournent ainsi.
 - **Compter les émissions** : toujours `/^cp_emettre_document/`, jamais le nom exact ; sinon « aucune émission » est vrai pour une mauvaise raison.
 - **sql/test_scripts_emission_avec_fichiers.py** : joue les trois scripts `supabase-test/9-*.sql`, deux fois chacun, et vérifie que la migration y est recopiée telle quelle.
+
+## PETITS-3 (27/12/2026)
+- **suiteAO-petits-3.mjs** (≈ 1 min 30, 3 essais de front ; banc `banc-appareils.mjs`, horloge figée sur `REF`, données fictives, PC et iPhone 390 × 664) : les cinq lots de `docs/PETITS-3-COMPTE-RENDU.md`.
+  Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAO.json`) et la liste WebKit. `CP_AO_PARTIES=1,2` ne joue que ces parties.
+  AO1 = une autre intervention (ou la même) ouverte pendant « Facturer » ; AO2 = PDF impossible à fabriquer ; AO3 = fiche client ; AO4 = ligne « Cloud » ; AO5 = article dicté ; AO6 = photo de plaque ; AO7 = M1 du dossier AF2 ; AO8 = M2.
+  - `BOITE` (dans la suite) : petite fausse table `climpilot_inbox` gardée d'un rechargement à l'autre (lecture filtrée, `update` conditionnel). Le banc commun, lui, ignore toujours les écritures de cette table.
+  - Retenir une émission : `S.retenirEmission[dev]` en réel ; en démonstration, `S.latence[dev]` (l'appli lit d'abord la date de l'état du serveur).
+- **suite AD** : elle lit le compteur de « À commander » par son libellé, devenu « Chantiers à approvisionner » ; T15b attend maintenant les acceptés **pas soldés** (M1), au lieu de tous les acceptés.

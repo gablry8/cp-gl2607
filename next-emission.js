@@ -235,8 +235,10 @@
         return {real:real,res:c,fac:{num:prov,date:c.facDate,montant:(m&&m.grand)||null},model:m,src:{k:'dep',id:real.id,w:''},type:'facture',date:c.facDate||today()};
       },
       appliquer:function(d,res){ Object.assign(d.real,res); var i=DEP.findIndex(function(x){ return x.id===d.real.id; }); if(i>=0) DEP[i]=d.real; else DEP.push(d.real);
-        save(LS.dep,DEP); try{ loadDepForm(); }catch(e){} try{ renderDep(); }catch(e){} },
-      imprimer:function(d){ printFacture(); }
+        /* PETITS-3 (lot 1) : une AUTRE intervention ouverte pendant l'attente garde sa saisie ; la MÊME, rouverte, reprend la fiche facturée (sinon « Enregistrer » effacerait le numéro) */
+        save(LS.dep,DEP); if(curDep&&curDep.id===d.real.id){ curDep=d.real; try{ loadDepForm(); }catch(e){ console.warn('ClimPilot : formulaire non relu :',e); } } try{ renderDep(); }catch(e){} },
+      /* PETITS-3 (lot 1) : dessine l'intervention FACTURÉE, pas celle de l'écran. Sur une copie : printFacture relit le formulaire et l'écrirait dans la fiche ; l'écran est remis, même après une erreur */
+      imprimer:function(d){ var ouvert=curDep; curDep=cl(d.real); try{ printFacture(); } finally{ curDep=ouvert; } }
     },
     loc:{ fn:'facturerLoc',
       essai:function(args,prov){ var id=args[0], i=(LOC||[]).findIndex(function(x){ return x.id===id; }); if(i<0) return null;
@@ -565,8 +567,9 @@
     if(fic) html=fic.html; /* AF1-B2 : déjà fabriqués, et déjà au serveur */
     else {
       html=capturer(function(){ S.imprimer(d); },d.date);
-      if(d.exigible&&d.exigible.texte) html+=exigibleHTML(d.exigible.texte);
-      if(mo==='demo') html=filigrane(html);
+      /* PETITS-3 (lot 1) : un PDF vide reste vide (avant, le filigrane ou la mention seuls passaient pour un document) */
+      if(html&&d.exigible&&d.exigible.texte) html+=exigibleHTML(d.exigible.texte);
+      if(html&&mo==='demo') html=filigrane(html);
       try{ if(model) xml=window.nxEinvXMLOf(model); }catch(e){ console.warn('ClimPilot : XML de '+num+' non fabriqué :',e); }
     }
     var fac=remplacer(d.fac,d.prov,num);
@@ -576,7 +579,7 @@
     if(doc&&!fic) deposerFichiers(doc.id,num,html,xml);
     try{ updateBadges(); }catch(e){}
     say((mo==='demo'?'🧪 Document de TEST ':'🧾 Facture ')+num+' émise'+(mo==='reel'?' et enregistrée sur le serveur':''));
-    if(html) montrer(html,d.date); else copieNonLue(num);
+    if(html) montrer(html,d.date); else if(fic) copieNonLue(num); else pdfNonFabrique(num);
     return {num:num,mode:mo};
   }
   /* ---------- AF1-B1a (24/12/2026, C-N2, option (b)) : PDF et XML d'une facture émise jamais oubliés ----------
@@ -588,6 +591,8 @@
   /* AF1-B2 : fichiers déjà au serveur, rangés ici sans rien à déposer (copie du serveur pas lue : rien n'est rangé, la réimpression ira la chercher) */
   function rangerFic(num,fic){ if(fic.html) fichiersPut(num,{html:fic.html,xml:fic.xml,at:Date.now(),mode:'reel',depose:true}); delete DEPOT[num]; delete SANS[num]; suiteDepot(true); }
   function copieNonLue(num){ var t=num+' est bien enregistré sur le serveur, avec son PDF, mais ce PDF n\'a pas pu être relu ici. Réimprime le document dans un moment.'; try{ alert(t); }catch(e){ say(t); } }
+  /* PETITS-3 (lot 1) : ici les fichiers ne viennent pas du serveur : ne pas dire qu'il a le PDF */
+  function pdfNonFabrique(num){ var t=num+' est bien émis, mais son PDF n\'a pas pu être fabriqué. Réimprime le document.'; try{ alert(t); }catch(e){ say(t); } }
   function aFaire(all){ all=all||fichiers(); return Object.keys(all).filter(function(n){ return all[n]&&all[n].aDeposer&&!all[n].depose; }); }
   /* B6 : réponse perdue et contenu modifié depuis : aucun PDF ici ni au serveur. Repère sans fichier, sur cet appareil : l'alerte reste d'une ouverture à l'autre,
      jusqu'à ce que le serveur ait les fichiers, ou que la facture soit annulée par un avoir total (2 : plus de bandeau, seulement la ligne du registre) */
@@ -694,14 +699,14 @@
       var html, xml=null;
       if(fic) html=fic.html; /* AF1-B2 : déjà fabriqués, et déjà au serveur */
       else {
-        html=capturer(function(){ window.nxPrintAvoir(r.av.id); },r.av.date); if(mo==='demo') html=filigrane(html);
+        html=capturer(function(){ window.nxPrintAvoir(r.av.id); },r.av.date); if(html&&mo==='demo') html=filigrane(html);
         try{ if(mdl) xml=window.nxEinvXMLOf(mdl); }catch(e){ console.warn('ClimPilot : XML de '+num+' non fabriqué :',e); }
       }
       ajouterRegistre({num:num,mode:mo,origine:'emis',type:'avoir',serie:'AV',date:r.av.date,src:{k:'avoir',id:r.av.id,w:r.av.facNum},fac:cl(r.av),model:mdl,sid:doc?doc.id:null,ph:doc?doc.payload_hash:'',at:Date.now()});
       if(fic) rangerFic(num,fic); else fichiersPut(num,aRanger(html,xml,mo,doc)); attentePut(srcCle(d.src),null);
       if(doc&&!fic) deposerFichiers(doc.id,num,html,xml);
       if(r.av.total&&(fichiers()[r.av.facNum]||{}).ecart===1) ecartPut(r.av.facNum,2);   /* facture annulée : son PDF manquant n'alerte plus */
-      if(html) montrer(html,r.av.date); else copieNonLue(num); r.imprime=true; return r;
+      if(html) montrer(html,r.av.date); else if(fic) copieNonLue(num); else pdfNonFabrique(num); r.imprime=true; return r;
     };
     /* AF1-B1a (B3) : l'avoir d'un document d'essai (TEST-…, ESSAI-…) est un essai aussi — avant, il prenait un vrai numéro AV- au serveur */
     var mo=numEssai(b.av.facNum)?'demo':mode();

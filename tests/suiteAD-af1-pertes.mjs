@@ -420,7 +420,7 @@ const GB = { AV: 'AF1-bis avenant / original', AN: 'AF1-bis annuler le devis', S
     nxd2.statut('accepte'); const ok = nxd2.save(); await new Promise(r => setTimeout(r, 150));
     const O = DEVIS.find(x => x.id === o.id), A = DEVIS.find(x => x.id === a.id), st = JSON.parse(localStorage.getItem(LS.devis) || '[]').find(x => x.id === o.id) || {};
     renderCommander(); renderPlanning(); renderDash();
-    const cmd = /Chantiers signés[^0-9]*(\d+)/.exec((document.getElementById('cmdKpis') || {}).textContent || '');
+    const cmd = /Chantiers à approvisionner[^0-9]*(\d+)/.exec((document.getElementById('cmdKpis') || {}).textContent || '');
     const plan = (document.getElementById('planTodo') || {}).textContent || '';
     const carnet = nxobjCarnet(), accApres = DEVIS.filter(x => x.statut === 'accepte').length, carnetAttendu = DEVIS.filter(x => x.statut === 'accepte' && !x.facSolde).length;   /* carnet = acceptés pas encore facturés au solde */
     const journal = JSON.parse(localStorage.getItem('cpnext_journal') || '[]').filter(x => x.id === o.id && /remplac/.test(x.type || ''));
@@ -497,7 +497,7 @@ const GB = { AV: 'AF1-bis avenant / original', AN: 'AF1-bis annuler le devis', S
     const S = DEVIS.find(x => x.id === s.id), st = JSON.parse(localStorage.getItem(LS.devis) || '[]').find(x => x.id === s.id) || {};
     renderDash(); renderCommander(); renderPlanning();
     const plan = (document.getElementById('planTodo') || {}).textContent || '';
-    const cmd = /Chantiers signés[^0-9]*(\d+)/.exec((document.getElementById('cmdKpis') || {}).textContent || '');
+    const cmd = /Chantiers à approvisionner[^0-9]*(\d+)/.exec((document.getElementById('cmdKpis') || {}).textContent || '');
     const accApres = DEVIS.filter(x => x.statut === 'accepte').length, carnet = nxobjCarnet().devis, carnetAttendu = DEVIS.filter(x => x.statut === 'accepte' && !x.facSolde).length;
     const ca = DEVIS.filter(x => x.statut === 'accepte').reduce((t, d) => t + compute(d).totalHT, 0);
     const kpi = /Acceptés[^0-9]*(\d+)/.exec((document.getElementById('dashKpis') || {}).textContent || '');
@@ -527,7 +527,7 @@ const GB = { AV: 'AF1-bis avenant / original', AN: 'AF1-bis annuler le devis', S
   if (r.absent) r.a = r.b = r.c = {};
   rec(GB.AN, 'T15a devis avec une facture vivante : « Annuler le devis » refusé (« fais d\'abord un avoir »), rien ne change', !r.absent && r.a.statut === 'accepte' && !r.a.modal && r.a.msgs.some(m => /avoir/i.test(m)), j(r.a));
   rec(GB.AN, 'T15b devis signé : bouton « Annuler le devis » dans l\'éditeur ; motif obligatoire (sans motif : rien) ; puis statut « annulé » avec motif et date, signature et date d\'acceptation gardées (mémoire et stockage)', !r.absent && r.b.btnV2 && r.b.ouvertB && r.b.sansMotif === 'accepte' && r.b.statut === 'annule' && r.b.stStatut === 'annule' && !!(r.b.annulation && r.b.annulation.motif === 'abandon' && r.b.annulation.at) && r.b.date && r.b.sig, j({ btnV2: r.b.btnV2, ouvertB: r.b.ouvertB, sansMotif: r.b.sansMotif, statut: r.b.statut, stStatut: r.b.stStatut, annulation: r.b.annulation, date: r.b.date, sig: r.b.sig }));
-  rec(GB.AN, 'T15b devis annulé : sort d\'« À commander », de « Planifier », du carnet de commandes et du CA signé (compteur « Acceptés »)', !r.absent && r.b.accApres === r.b.accAvant - 1 && r.b.cmd === r.b.accApres && r.b.kpi === r.b.accApres && !r.b.planS && r.b.carnet === r.b.carnetAttendu, j({ accAvant: r.b.accAvant, accApres: r.b.accApres, cmd: r.b.cmd, kpi: r.b.kpi, planS: r.b.planS, carnet: r.b.carnet, carnetAttendu: r.b.carnetAttendu }));
+  rec(GB.AN, 'T15b devis annulé : sort d\'« À commander », de « Planifier », du carnet de commandes et du CA signé (compteur « Acceptés »)', !r.absent && r.b.accApres === r.b.accAvant - 1 && r.b.cmd === r.b.carnetAttendu /* PETITS-3 (M1) : « À commander » = acceptés pas soldés ; un des acceptés du jeu est soldé */ && r.b.kpi === r.b.accApres && !r.b.planS && r.b.carnet === r.b.carnetAttendu, j({ accAvant: r.b.accAvant, accApres: r.b.accApres, cmd: r.b.cmd, kpi: r.b.kpi, planS: r.b.planS, carnet: r.b.carnet, carnetAttendu: r.b.carnetAttendu }));
   rec(GB.AN, 'T15b devis annulé : reste visible (bandeau « annulé »), PDF avec le bandeau ANNULÉ et le motif, non supprimable, ligne au journal, plus d\'avenant ni de nouvelle annulation', !r.absent && /annulé/i.test(r.b.ban) && r.b.pdf && r.b.reste && !r.b.corbeille && r.b.journal >= 1 && !r.b.avenantBtn, j({ ban: r.b.ban, pdf: r.b.pdf, reste: r.b.reste, corbeille: r.b.corbeille, journal: r.b.journal, avenantBtn: r.b.avenantBtn }));
   rec(GB.AN, 'T15c après un avoir total : annulation possible ; ancien formulaire : bouton dans le bandeau, bandeau « annulé » après', !r.absent && r.c.btnWiz && r.c.statut === 'annule' && r.c.motif === 'erreur' && /annulé/i.test(r.c.banWiz), j(r.c));
 }
@@ -609,7 +609,7 @@ const MK = `(async function(){ const o=AD.v2({statut:'accepte',acceptedAt:Date.p
   }, { MK, sig: SIG({ id: 'x' }) });
   if (r.absent || r.prerequis || r.prerequis2) { rec(GC.SIG, 'T18 prérequis (avenant accepté → original remplacé ; annulation)', false, j(r)); r.ra = r.rb = r.rc = {}; }
   rec(GC.SIG, 'T18a original remplacé, signature en ligne tardive : statut « remplacé » inchangé (mémoire et stockage), pas de signature posée, preuve gardée (signatureEnAttente), ligne au journal, message', !!(r.ra.statut === 'remplace' && r.ra.stStatut === 'remplace' && !r.ra.sig && r.ra.attente && r.ra.journal >= 1 && r.ra.msgsA.some(m => /remplacé/i.test(m) && /preuve gardée/i.test(m))), j({ statut: r.ra.statut, stStatut: r.ra.stStatut, sig: r.ra.sig, attente: r.ra.attente, journal: r.ra.journal, msgsA: r.ra.msgsA }));
-  rec(GC.SIG, 'T18a l\'original ne redevient pas facturable : « Facturer » refusé, aucune facture, « Chantiers signés » inchangé', !!(!r.ra.fac && r.ra.accApres === r.ra.accAvant && (r.ra.facMsgs || []).some(m => /ne se facture plus/i.test(m))), j({ fac: r.ra.fac, accAvant: r.ra.accAvant, accApres: r.ra.accApres, facMsgs: r.ra.facMsgs }));
+  rec(GC.SIG, 'T18a l\'original ne redevient pas facturable : « Facturer » refusé, aucune facture, « Chantiers à approvisionner » inchangé', !!(!r.ra.fac && r.ra.accApres === r.ra.accAvant && (r.ra.facMsgs || []).some(m => /ne se facture plus/i.test(m))), j({ fac: r.ra.fac, accAvant: r.ra.accAvant, accApres: r.ra.accApres, facMsgs: r.ra.facMsgs }));
   rec(GC.SIG, 'T18b devis annulé, signature en ligne tardive : reste « annulé » (motif gardé), pas de signature posée, preuve gardée, pas facturable', !!(r.rb.statut === 'annule' && r.rb.annulation && !r.rb.sig && r.rb.attente && !r.rb.fac), j(r.rb));
   rec(GC.SIG, 'T18c refus en ligne tardif sur un devis remplacé : rien ne change', !!(r.rc.statut === 'remplace' && !r.rc.refus), j(r.rc));
 }

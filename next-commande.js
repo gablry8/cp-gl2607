@@ -14,7 +14,7 @@
 (function(){
   'use strict';
 
-  function accepted(){ try{ return DEVIS.filter(function(d){ return d.statut==='accepte'; }); }catch(e){ return []; } }
+  function accepted(){ return cpChantiersACommander(); }   /* PETITS-3 (lot 5, M1) : même liste que l'écran (index.html), sans les chantiers soldés */
 
   function resteACommander(){
     var agg = {};
@@ -35,7 +35,7 @@
 
   window.nxBonCommande = function(){
     var acc = accepted();
-    if(!acc.length){ if(typeof toast==='function') toast('Aucun chantier signé — rien à commander.'); return; }
+    if(!acc.length){ if(typeof toast==='function') toast('Aucun chantier en attente de matériel.'); return; }
     var toOrder = resteACommander();
     if(!toOrder.length){ if(typeof toast==='function') toast('Rien à commander : tout est en stock ou déjà coché commandé.'); return; }
     var fourn = '';
@@ -104,7 +104,7 @@
         (toOrder.length ? '<div class="sub" style="margin-top:6px">Reste à commander : <b>'+eur(resteHT)+' HT</b> sur '+toOrder.length+' article(s).</div>' : '<div class="sub" style="margin-top:6px">Rien à commander : tout est en stock ou déjà commandé.</div>') +
         (acc.length
           ? '<div class="sub" style="margin:10px 0 8px">Pointe chaque chantier quand son matériel est commandé/réservé — <b>'+done+'/'+acc.length+'</b> prêts.</div>' + rows
-          : '<div class="sub" style="margin-top:8px">Aucun chantier signé pour l\'instant.</div>') +
+          : '<div class="sub" style="margin-top:8px">Aucun chantier en attente de matériel.</div>') +
       '</div>';
   }
   window.renderCmdPanel = renderCmdPanel;
