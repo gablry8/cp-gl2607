@@ -64,6 +64,7 @@ h2{font-size:14px;margin:0 0 12px;display:flex;align-items:center;gap:8px;letter
 .kpi.blue:before{background:var(--blue)} .kpi.good:before{background:var(--green)} .kpi.warn:before{background:var(--orange)} .kpi.purple:before{background:var(--purple)} .kpi.red:before{background:var(--red)}
 .kpi .lab{color:var(--muted);font-size:11px;margin-bottom:7px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;display:flex;justify-content:space-between}
 .kpi .val{font-size:23px;font-weight:800;letter-spacing:-.02em}
+button.kpi{font:inherit;color:inherit;text-align:left;width:100%;white-space:normal} button.kpi .val,button.kpi .sub2{display:block} button.kpi .sub2{color:var(--muted);font-size:11.5px;text-decoration:underline}
 .kpi.good .val{color:var(--green)} .kpi.blue .val{color:var(--blue)} .kpi.warn .val{color:var(--orange)} .kpi.purple .val{color:var(--purple)} .kpi.red .val{color:var(--red)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
@@ -1425,10 +1426,12 @@ function renderDash(){
   const benefNet=accepted.reduce((s,d)=>s+d._c.benefNet,0);
   const margeMoy=caAccepte>0?benef/caAccepte*100:0;
   const k=[['Devis créés',a.length,'blue','📊'],['Acceptés',by('accepte').length,'good','✅'],
-   ['CA '+year+' HT (devis + interv. + loc.)',eur0(caTotal),'good','€'],['💶 ENCAISSÉ '+year,eur0(encYear),'good','💶'],['Facturé — en attente',eur0(impTot),'warn','⌛'],['dont interventions (dép.+MES)',eur0(caDepYear),'purple','🔧'],['dont locations adia',eur0(caLocYear),'blue','💨'],['Marge moyenne devis',pct(margeMoy),'good','📈'],
+   ['CA '+year+' HT (devis + interv. + loc.)',eur0(caTotal),'good','€'],['💶 ENCAISSÉ '+year,eur0(encYear),'good','💶'],['Facturé — en attente',eur0(impTot),'warn','⌛',impayes.length],['dont interventions (dép.+MES)',eur0(caDepYear),'purple','🔧'],['dont locations adia',eur0(caLocYear),'blue','💨'],['Marge moyenne devis',pct(margeMoy),'good','📈'],
    ['Bénéfice brut',eur0(benef),'good','💰'],['Net après cotis. '+cotisLbl()+' %',eur0(benefNet),'purple','🧾'],
    ['À vérifier',by('verifier').length,'warn','📋']];
-  document.getElementById('dashKpis').innerHTML=k.map(x=>`<div class="kpi ${x[2]}"><div class="lab">${x[0]}<span>${x[3]}</span></div><div class="val">${x[1]}</div></div>`).join('');
+  document.getElementById('dashKpis').innerHTML=k.map(x=>x[4]==null?`<div class="kpi ${x[2]}"><div class="lab">${x[0]}<span>${x[3]}</span></div><div class="val">${x[1]}</div></div>`
+   /* AF5-B : un vrai bouton (souris, doigt, clavier) : ouvre le registre sur « À encaisser » */
+   :`<button type="button" class="kpi ${x[2]}" id="dashDu" onclick="nxDocsAEncaisser()"><span class="lab">${x[0]}<span>${x[3]}</span></span><span class="val">${x[1]}</span><span class="sub2">${x[4]?x[4]+' facture'+(x[4]>1?'s':'')+' · voir la liste':'aucune facture'}</span></button>`).join('');
   const obj=P.objectifCA||74450; const progr=obj>0?Math.min(100,caTotal/obj*100):0; const reste=Math.max(0,obj-caTotal);
   document.getElementById('dashObjectif').innerHTML=`
     <div style="font-size:30px;font-weight:800">${eur0(caTotal)}</div>
