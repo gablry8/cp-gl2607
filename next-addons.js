@@ -176,8 +176,7 @@
     const chk=nxSerieCheck(docs.filter(d=>d.type==='Facture').map(d=>d.num));
     const chkL=nxSerieCheck(docs.filter(d=>d.type==='Contrat location').map(d=>d.num));
     const chkA=nxSerieCheck(docs.filter(d=>d.type==='Avoir').map(d=>d.num));
-    const nFac=docs.filter(d=>d.type==='Facture'&&anneeOk(d));
-    const att=nFac.filter(d=>d.statut.indexOf('encaisser')>=0);
+    const nFac=docs.filter(d=>d.type==='Facture'&&anneeOk(d)), att=du||nxDocsDus(); /* AF5-B : « À encaisser » = la tuile du tableau de bord, toutes années */
     const plus=rows.length>vus.length?'<div class="row-actions" style="justify-content:center;margin:12px 0"><button class="btn-ghost" id="nxDocsPlus" onclick="window._nxDocsMax='+(vus.length+NX_DOCS_PAGE)+';nxRenderDocs()">Afficher plus ('+(rows.length-vus.length)+' autres)</button></div>':'';
     box.innerHTML=
      (du?'<div class="next-hero"><h2 id="nxDuTitre">⌛ À encaisser</h2><p id="nxDuTotal">'+(du.length?'<b>'+du.length+' facture'+(du.length>1?'s':'')+' · '+eur0(du.reduce((s,f)=>s+f.montant,0))+'</b>, toutes années confondues, la plus ancienne d\'abord.':'Aucune facture à encaisser : tout est payé.')+'</p></div>'
@@ -190,7 +189,7 @@
      +(du?'':'<div class="kpis">'
      +'<div class="kpi blue"><div class="lab">Documents '+(y||'—')+'<span>📁</span></div><div class="val">'+rows.length+'</div></div>'
      +'<div class="kpi good"><div class="lab">Factures '+(y||'—')+'<span>🧾</span></div><div class="val">'+nFac.length+'</div></div>'
-     +'<div class="kpi warn"><div class="lab">À encaisser<span>⌛</span></div><div class="val">'+att.length+' ('+eur0(att.reduce((s,d)=>s+(d.montant||0),0))+')</div></div></div>')
+     +'<button type="button" class="kpi warn" onclick="nxDocsAEncaisser()"><span class="lab">À encaisser (toutes années)<span>⌛</span></span><span class="val">'+att.length+' ('+eur0(att.reduce((s,f)=>s+f.montant,0))+')</span><span class="sub2">voir la liste</span></button></div>')
      +'<div class="card"><div class="row-actions" style="margin-bottom:10px">'
      +'<input id="nxDocsQ" type="search" placeholder="🔎 N°, client, statut…" style="max-width:220px" value="'+nxEsc(window._nxDocsQ||'')+'" oninput="nxDocsRecherche(this.value)">'
      +'<select id="nxDocsYear" style="max-width:150px'+(du?';display:none':'')+'" onchange="window._nxDocsMax=0;nxRenderDocs()"><option value="*"'+(y==='*'?' selected':'')+'>Toutes les années</option>'+years.map(x=>'<option'+(x===y?' selected':'')+'>'+x+'</option>').join('')+'</select>'
@@ -223,6 +222,8 @@
   function nxDocsOuvrir(kind,id){if(kind==='devis')openDevis(id);else if(kind==='dep')openDep(id);else go(kind==='loc'?'loc':'contrats');}
   /* la tuile du tableau de bord, « Objectifs » et « Ma journée » ouvrent cette liste, sans recherche restée d'avant */
   function nxDocsAEncaisser(){window._nxDocsTy='du';window._nxDocsQ='';window._nxDocsMax=0;go('nx_docs');window.scrollTo(0,0);document.body.scrollTop=0;} /* sur téléphone, c'est <body> qui défile */
+  /* partout ailleurs (menu, recherche d'écran, « voir le registre ») : registre entier, sans le type ni la recherche restés dans la page */
+  function nxDocsEntier(){const t=document.getElementById('nxDocsType');if(t)t.value='';clearTimeout(window._nxDocsT);window._nxDocsQ='';window._nxDocsMax=0;}
   function nxDocsNorm(s){ return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); }
   /* recherche : relance l'affichage après une courte pause et garde le curseur dans le champ */
   function nxDocsRecherche(v){
@@ -251,6 +252,7 @@
     const original=go;
     window.go=function(v){
       if(v==='nx_cockpit')v='dash'; /* le Cockpit est fondu dans le tableau de bord */
+      if(v==='nx_docs'&&!window._nxDocsTy)nxDocsEntier();
       original(v);
       if(nxRenderers[v])nxRenderers[v]();
       if(v==='dash'){nxRenderDashStrip();nxRenderDashPilot();}

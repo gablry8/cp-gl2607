@@ -3,7 +3,7 @@ import { ecrireResultats } from './env.mjs';
 // ACRE selon la date, versement libératoire et CFP/CMA selon le profil, activité mixte, même taux sur tous
 // les écrans, plafonds micro 2026, franchise de TVA (année de création, suivante, courante), avertissement
 // logiciel de caisse.
-import {page,rec,RES,closeBrowser,seed} from './lib.mjs';
+import {page,rec,RES,REF,closeBrowser,seed} from './lib.mjs';
 import fs from 'fs';
 const j=o=>JSON.stringify(o);
 const close=`(()=>{ const c=document.getElementById('nx-pdf-close'); if(c) c.click(); })()`;
@@ -113,15 +113,19 @@ const setP=o=>p.evaluate(o=>{ save('cp2_fiscal',o); },o);
   rec('Fiscal','Bascule TVA : avertissement « logiciel de caisse certifié »',r.caisse,'');
 }
 
-/* K6 Paramètres : modifier le profil met à jour tout l'appli */
+/* K6 Paramètres : modifier le profil met à jour tout l'appli.
+   AF5-B (02/01/2027) : page à part, horloge figée sur REF. Les écrans prennent le taux DU JOUR : à la vraie date, l'ACRE du profil d'essai (début 15/07/2026)
+   se termine le 30/06/2027, et le contrôle serait devenu rouge tout seul le 01/07/2027. */
 {
-  const r=await p.evaluate(async ()=>{ save('cp2_fiscal',{}); go('params'); await new Promise(r=>setTimeout(r,150));
+  const K6=await page({mobile:false,horloge:REF.horloge}); await seed(K6.p);
+  const r=await K6.p.evaluate(async ()=>{ save('cp2_fiscal',{}); go('params'); await new Promise(r=>setTimeout(r,150));
     const a=nxCotisPct(); nxFiscalUI('fx_debut','2026-07-15'); nxFiscalUI('fx_acre','oui');
     const b=nxCotisPct(), t=(document.getElementById('nxFiscalTotal')||{}).textContent, pc=+(document.getElementById('pg_cotis')||{}).value, stored=JSON.parse(localStorage.getItem('cp2_fiscal')||'{}');
     const synced=SYNC_KEYS.includes('cp2_fiscal');
     return {a,b,t,pc,P:P.cotisTaux,stored:{acre:stored.acre,debut:stored.debut},synced}; });
   rec('Fiscal','Profil modifié : taux, Paramètres et P.cotisTaux mis à jour ensemble',r.a===23.68&&r.b===18.38&&r.t==='18,38 %'&&r.pc===18.38&&r.P===18.38,j(r));
   rec('Fiscal','Profil fiscal enregistré et synchronisé entre appareils',r.stored.acre==='oui'&&r.stored.debut==='2026-07-15'&&r.synced,j(r));
+  errs.push(...K6.errs); await K6.ctx.close();
 }
 
 rec('Fiscal','Aucune erreur JavaScript',errs.length===0,errs.join(' | '));

@@ -1122,6 +1122,8 @@ function loadArr(k){const raw=localStorage.getItem(k);if(raw==null)return [];let
 function loadObj(k){const v=load(k,{});return (v&&typeof v==='object'&&!Array.isArray(v))?v:{};}
 function isoLocal(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function todayISO(){return isoLocal(new Date());}
+/* AF5-B : date écrite « 24/10/2026 » ; pas de date : rien ; autre texte : rendu tel quel */
+function cpDateFr(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?m[3]+'/'+m[2]+'/'+m[1]:String(s||'');}
 /* identifiant court (6 caractères) garanti UNIQUE : on vérifie qu'il n'existe pas déjà (id ou fin de numéro) avant de le donner */
 function nxIdTaken(s){try{const L=[DEVIS,CLIENTS,DEP,LOC,EQUIP,CTR,FLU];for(const a of L){if(!Array.isArray(a))continue;for(const x of a){if(!x)continue;if(x.id===s)return true;if(x.num&&String(x.num).slice(-6)===s)return true;if(Array.isArray(x.lots)&&x.lots.some(l=>l&&l.id===s))return true;}}}catch(e){}return false;}
 const uid=()=>{let s='',t=0;do{s='';while(s.length<6)s+=Math.random().toString(36).slice(2);s=s.slice(0,6).toUpperCase();t++;}while(t<30&&nxIdTaken(s));return s;};
@@ -1289,6 +1291,8 @@ function cpTextesNotion(){const T={devis:'Prix lus en direct de la base Notion �
     tarifs:'Les tarifs (forfaits, zones, marges…) viennent de <b>Notion en direct</b>. Si tu modifies une valeur ici, elle prime sur Notion jusqu\'à « Revenir aux valeurs Notion ».',
     reset:'valeurs Notion'};
   document.querySelectorAll('[data-nt]').forEach(e=>{if(T[e.dataset.nt])e.innerHTML=T[e.dataset.nt];});TITLES.prix[1]='Tes tarifs matériel & main-d’œuvre — synchro Notion.';}
+/* AF5-B : tarifs relus : l'écran ouvert est redessiné. Le registre se redessine SUR PLACE : go('nx_docs') l'ouvrirait entier, comme le menu, et quitterait la liste « À encaisser » */
+function cpRedessin(){const v=window._curView;if(v==='wizard')recalc();else if(v==='nx_docs'&&typeof window.nxRenderDocs==='function')window.nxRenderDocs();else go(v||'dash');}
 async function syncNotion(){
   if(!(window.cowork&&window.cowork.callMcpTool)){ /* version web : prix embarqués (07/2026) + cache local modifiable */
     if(!load(LS.cache,null))save(LS.cache,WEB_TARIF);
@@ -1297,14 +1301,14 @@ async function syncNotion(){
     const d=document.getElementById('syncdot'),l=document.getElementById('synclbl');
     if(d)d.className='syncdot ok';if(l)l.textContent='Prix embarqués 07/2026 (modifiables)';
     const b=document.getElementById('syncbanner');if(b){b.className='syncbanner';b.textContent='';}
-    if(window._curView!=='wizard')go(window._curView||'dash');else recalc();
+    cpRedessin();
     return;
   }
   cpTextesNotion();
   try{const T=await fetchTarifs();save(LS.cache,T);
     try{MATOS=await fetchMatos();save('cp2_tarif_cache2',MATOS);}catch(e2){/* cache Matériel v2 conservé */}
     applyTarif(T);setSync('ok');
-    if(window._curView!=='wizard')go(window._curView||'dash');else recalc();
+    cpRedessin();
   }catch(e){setSync(load(LS.cache,null)?'warn':'err',e.message);}
 }
 
@@ -1493,7 +1497,7 @@ function renderDash(){
      +'<div class="recap-line"><div class="lbl">🏦 À provisionner pour l\'URSSAF ('+u.q+' : '+eur0(encQ)+' encaissés × '+cotisLbl(qd)+' %)</div><div><b>'+eur0(prov)+'</b></div></div>'
      +'<div class="recap-line"><div class="lbl">📅 Prochaine déclaration '+u.q+'</div><div><b>avant le '+u.dl+'</b></div></div>'
      +(late.length?'<div style="margin-top:10px"><b style="color:var(--red)">Factures en retard (+30 j) :</b>'
-       +late.map(f=>'<div class="recap-line"><div><b>'+cpEsc(f.num)+' — '+cpEsc(f.client)+'</b><div class="sub2">émise le '+(f.date||'—')+' · '+f.days+' jours</div></div><div class="row-actions"><b>'+eur0(f.montant)+'</b><button class="iconbtn" title="Mail de rappel" onclick="mailRelancePaiement(\''+f.kind+'\',\''+f.id+'\',\''+f.which+'\')">✉️</button><button class="btn-pri btn-sm" onclick="payerFacture(\''+f.kind+'\',\''+f.id+'\',\''+f.which+'\')">💶 Payée</button></div></div>').join('')+'</div>'
+       +late.map(f=>'<div class="recap-line"><div><b>'+cpEsc(f.num)+' — '+cpEsc(f.client)+'</b><div class="sub2">émise le '+(cpEsc(cpDateFr(f.date))||'—')+' · '+f.days+' jours</div></div><div class="row-actions"><b>'+eur0(f.montant)+'</b><button class="iconbtn" title="Mail de rappel" onclick="mailRelancePaiement(\''+f.kind+'\',\''+f.id+'\',\''+f.which+'\')">✉️</button><button class="btn-pri btn-sm" onclick="payerFacture(\''+f.kind+'\',\''+f.id+'\',\''+f.which+'\')">💶 Payée</button></div></div>').join('')+'</div>'
        :'<div class="sub" style="margin-top:8px">✔ Aucune facture en retard de plus de 30 jours.</div>')
      +'</div>';
   }
@@ -3218,7 +3222,7 @@ function renderLoc(){
    a.map(l=>'<tr><td class="l"><b>'+cpEsc(l.num||'—')+'</b>'+(l.fac?'<div class="sub" style="font-size:10px">'+cpEsc(l.fac.num)+(l.fac.payeLe?' ✔ payée':' ⌛ à encaisser')+'</div>':'')+'</td>'+
     '<td class="l">'+cpEsc(l.cNom||'—')+((l.cAdr||l.cVille)?' '+mapsBtn([l.cAdr,l.cVille].filter(Boolean).join(', ')):'')+'<div class="sub" style="font-size:10.5px">'+cpEsc(l.cVille||'')+'</div></td>'+
     '<td class="l">'+(l.items||[]).map(x=>x.qte+'× '+cpEsc(x.ref)).join('<br>')+'</td>'+
-    '<td>'+(l.dateDebut||'—')+'<br>→ '+(l.dateFin||'—')+'</td>'+
+    '<td>'+(cpEsc(cpDateFr(l.dateDebut))||'—')+'<br>→ '+(cpEsc(cpDateFr(l.dateFin))||'—')+'</td>'+
     '<td>'+l._c.sem+'</td><td><b>'+eur0(l._c.totalHT)+'</b></td>'+
     '<td>'+locTag(l.statut)+'</td>'+
     '<td style="white-space:nowrap"><button class="iconbtn" title="Modifier" onclick="openLoc(\''+l.id+'\')">✏️</button>'+
@@ -3394,7 +3398,7 @@ function renderFBloc(){
   const el=document.getElementById('fBloc');if(!el)return;
   if(!cur||(cur.statut!=='accepte'&&!cur.facAcompte&&!cur.facSolde)){el.innerHTML='';return;}
   const c=compute(cur);
-  const row=(f,lbl,which)=>'<div class="recap-line"><div><b>'+lbl+' — '+cpEsc(f.num)+'</b><div class="sub2">émise le '+cpEsc(f.date)+' · '+eur(f.montant)+(f.payeLe?' · ✔ payée le '+cpEsc(f.payeLe)+' ('+cpEsc(f.mode||'—')+')':' · ⌛ en attente de paiement')+'</div></div><div class="row-actions">'
+  const row=(f,lbl,which)=>'<div class="recap-line"><div><b>'+lbl+' — '+cpEsc(f.num)+'</b><div class="sub2">'+(f.date?'émise le '+cpEsc(cpDateFr(f.date))+' · ':'')+eur(f.montant)+(f.payeLe?' · ✔ payée le '+cpEsc(f.payeLe)+' ('+cpEsc(f.mode||'—')+')':' · ⌛ en attente de paiement')+'</div></div><div class="row-actions">'
     +(f.payeLe?'<button class="iconbtn" title="Annuler l\'encaissement (enregistré par erreur)" onclick="annulerEncaissement(\'devis\',cur.id,\''+which+'\')">↺</button>':'<button class="btn-pri btn-sm" onclick="payerFacture(\'devis\',cur.id,\''+which+'\')">💶 Payée</button>')
     +'<button class="iconbtn" title="PDF" onclick="printFactureDevis(cur,\''+which+'\')">🖨️</button></div></div>';
   let h='<div class="card" style="border-top:3px solid var(--green);margin-top:14px"><h2>💰 Facturation du chantier</h2>'
@@ -3524,7 +3528,7 @@ function mailRelancePaiement(kind,id,which){
   const f=allImpayes().find(x=>x.kind===kind&&x.id===id&&x.which===which);if(!f)return;
   const E=P.entreprise||{};
   buildMail(f.mail,'Rappel — facture '+f.num+' en attente de règlement',
-'Bonjour'+(f.client!=='—'?' '+f.client:'')+',\n\nSauf erreur de notre part, la facture '+f.num+' du '+(f.date||'')+' d\'un montant de '+eur(f.montant)+' reste en attente de règlement.\n\nMerci de bien vouloir procéder au paiement à réception de ce message. Si le règlement a été effectué entre-temps, merci de ne pas tenir compte de ce rappel.\n\nPour rappel, des pénalités de retard (3 fois le taux d\'intérêt légal) sont applicables conformément aux conditions de la facture.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));
+'Bonjour'+(f.client!=='—'?' '+f.client:'')+',\n\nSauf erreur de notre part, la facture '+f.num+(f.date?' du '+cpDateFr(f.date):'')+' d\'un montant de '+eur(f.montant)+' reste en attente de règlement.\n\nMerci de bien vouloir procéder au paiement à réception de ce message. Si le règlement a été effectué entre-temps, merci de ne pas tenir compte de ce rappel.\n\nPour rappel, des pénalités de retard (3 fois le taux d\'intérêt légal) sont applicables conformément aux conditions de la facture.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));
 }
 function urssafNext(){const m=new Date().getMonth();const y=new Date().getFullYear();
   return m<3?{q:'T1',dl:'30/04/'+y}:m<6?{q:'T2',dl:'31/07/'+y}:m<9?{q:'T3',dl:'31/10/'+y}:{q:'T4',dl:'31/01/'+(y+1)};}
@@ -4318,7 +4322,9 @@ function cpEnvoiSiBesoin(){try{if(localStorage.getItem('cp2_dirty'))pushState();
    (next-raccourcis.js) au lieu de repartir sur « Ma journée ». Jamais pour un formulaire (devis, intervention). */
 function cpReload(){if(typeof window.cpTestReload==='function')return window.cpTestReload();cpGeler();try{sessionStorage.setItem('__cpRechargeAuto',String(Date.now()));const v=window._curView;
   if(typeof v==='string'&&/^[a-z0-9_]{1,40}$/.test(v)&&!/^(wizard|depform|nx_devis2|nx_scan)$/.test(v)){const o={v:v,y:Math.round(Math.max(window.scrollY||0,(document.body&&document.body.scrollTop)||0)),t:Date.now()};
-    if(v==='client360'&&/^[\w.\-]{1,80}$/.test(String(window._cliId||'')))o.c=String(window._cliId);sessionStorage.setItem('__cpVue',JSON.stringify(o));}}catch(e){}
+    if(v==='client360'&&/^[\w.\-]{1,80}$/.test(String(window._cliId||'')))o.c=String(window._cliId);
+    if(v==='nx_docs'&&(document.getElementById('nxDocsType')||{}).value==='du')o.du=1; /* AF5-B : liste « À encaisser » */
+    sessionStorage.setItem('__cpVue',JSON.stringify(o));}}catch(e){}
   if(window.nxStoreReload)return nxStoreReload();location.reload();}
 /* gel jusqu'au rechargement : les données synchronisées ne sont plus écrites (next-store, geler), plus rien n'est marqué
    à envoyer, et un voile empêche de cliquer sur l'écran d'avant (ses données en mémoire sont périmées). */
