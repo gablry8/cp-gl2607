@@ -111,7 +111,7 @@ Les vérifications des retouches sont au § 12.
 
 `git diff --stat` contre `main`, retouches comprises :
 ```
- docs/AF5B-COMPTE-RENDU.md   | 179 ++++++++++++++++++++++++++++++++
+ docs/AF5B-COMPTE-RENDU.md   | 183 +++++++++++++++++++++++++++++++++
  docs/ESSAI-AF5B-TEST.md     |  48 +++++++++
  docs/FILE-DES-MISSIONS.md   |   7 +-
  index.html                  | 146 +++++++++++++++-----------
@@ -143,7 +143,7 @@ Les vérifications des retouches sont au § 12.
  tests/suiteAQ-ecrans.mjs    | 245 ++++++++++++++++++++++++++++++++++++++++++++
  tests/suiteK-fiscal.mjs     |  10 +-
  tests/webkit/classement.mjs |   3 +-
- 32 files changed, 691 insertions(+), 118 deletions(-)
+ 32 files changed, 695 insertions(+), 118 deletions(-)
 ```
 
 ## 11. Ce qui n'a pas pu être vérifié
@@ -173,7 +173,11 @@ Quatre points et un contrôle en plus, acceptés par Gab. Même branche, même d
 | Suite AQ, branche | **212 / 0** (53 contrôles ajoutés) |
 | Défauts remis exprès | **14 sur 14 attrapés** |
 | Suite K, `faketime` | 30/06/2027, 01/07/2027 et 05/01/2028 : **0 échec**. Sur `1433350` au 01/07/2027 : 1 échec |
-| Batterie complète | commit `e47b01d` : en cours au moment de ce commit |
+| Batterie complète | commit `e47b01d` : **3164 / 0**, code 0, toutes les suites demandées comprises. Les 5 « À TRANCHER » de la suite Y sont les mêmes qu'avant |
 | Golden | tous identiques, **aucune régénération** |
 | Copie d'essai 1151 reconstruite, robot (serveur simulé) | **19 étapes sur 19** (3 + 16) |
 | CI | résultat du dernier commit sur la demande #44, et dans le message de fin |
+
+**Un rouge WebKit (indicatif), pas dû aux retouches** : sur `15d771e`, un passage sur deux a donné 4 rouges dans la suite AK (« AK2c »).
+- **Cause** (reproduite **sur `main`**, mêmes quatre messages ; probable pour ce passage-là) : sur une machine lente, le test clique « Facturer » avant que l'émission soit chargée. L'appli refuse (« ClimPilot finit de démarrer »), ce qui est voulu, puis le test continue sans la facture dont il a besoin.
+- **Pas corrigé** : hors des quatre points. Il suffirait que le test attende `cpEmissionBranchee`. L'appli n'est pas en cause et ce contrôle ne bloque rien.
