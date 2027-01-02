@@ -472,13 +472,15 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
 
 ## AF5-B (01/01/2027)
 - **suiteAQ-ecrans.mjs** (≈ 2 min, 3 essais de front ; banc `banc-appareils.mjs`, horloge tirée de `REF`, données fictives, PC et iPhone 390 × 664) : les huit lots de `docs/AF5B-COMPTE-RENDU.md`.
-  Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAQ.json`) et la liste WebKit. `CP_AQ_PARTIES=1,8` ne joue que ces parties : le numéro est celui du **lot**.
+  Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAQ.json`) et la liste WebKit. `CP_AQ_PARTIES=1,8` ne joue que ces parties : le numéro est celui du **lot** (9 : les retouches).
   La lettre AF était libre ; elle est laissée de côté parce que « AF » est le nom des missions.
   - **Sur téléphone, c'est `<body>` qui défile** (`html, body { overflow-x: hidden }`), sur PC la fenêtre. Un test qui fait seulement `window.scrollTo` ne bouge rien sur iPhone.
   - `SOUS` (AQ6) cherche tout ce qui est réellement affiché sous le bouton « Assistant », texte compris. Il ignore ce qui est dans un bloc replié (`checkVisibility`) ou coupé par un cadre qui défile.
   - `LIENS` (AQ5) : fausse table `climpilot_signatures`, un lien est toujours rendu. Les liens `mailto:` et `sms:` sont notés dans `window.__mails`, rien ne s'ouvre.
+  - AQ9 (02/01/2027, retouches après relecture) : `parMenu` ouvre le registre par le menu, comme au doigt ; `COMPTE` compte les documents de l'année d'après l'export CSV ; `cpReload()` joue un vrai rechargement.
   - `cowork: true` (AQ4) simule l'appli ouverte dans Cowork : textes « Notion ».
 - **Trois essais fragiles corrigés** (l'appli n'était pas en cause) :
   - **AG7**, pas connecté : l'appli ouvre « Ma journée » d'elle-même 1,4 s après son démarrage. Sur une machine lente, cela passait **après** le « tableau de bord » demandé par le test. Il attend maintenant ce moment. Reproduit en Chromium avec `CP_AG_RALENTI=4`.
   - **AK1d** : `next-avoir.js` arrive après le cœur, on l'attend.
   - **AO4, déconnexion** : se déconnecter recharge la page. On attend la page neuve, au lieu de 700 ms fixes.
+- **suiteK-fiscal.mjs**, « Profil modifié » (02/01/2027) : joué dans une page à part, horloge figée sur `REF`. À la vraie date, l'ACRE de son profil d'essai finit le 30/06/2027.

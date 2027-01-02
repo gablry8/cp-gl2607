@@ -1,9 +1,10 @@
 # ClimPilot — ESSAI AF5-B sur la copie d'essai (base ClimPilot-TEST)
 
-> Écrit le 01/01/2027. Zip : `ClimPilot-ESSAI-1151-production.zip`, branche `correctif/af5b-ecrans`. Aucun script SQL à coller.
+> Écrit le 01/01/2027, complété le 02/01/2027 (C14 à C16). Zip : `ClimPilot-ESSAI-1151-production.zip` **du 02/01**, branche `correctif/af5b-ecrans`. Aucun script SQL à coller.
+> Un zip 1151 du 01/01 a existé : jette-le, il porte le même nom.
 > Deux listes : **trois gestes pour Gab** sur son iPhone, tout le reste pour Claude dans un navigateur PC.
 > Tout se passe sous le **bandeau rouge « VERSION D'ESSAI »**. Pas de bandeau rouge = ferme, c'est la vraie appli.
-> Les deux listes ont été jouées par un robot sur ce zip, avec un serveur simulé (`docs/AF5B-COMPTE-RENDU.md` § 10).
+> Les deux listes ont été jouées par un robot sur ce zip, avec un serveur simulé (`docs/AF5B-COMPTE-RENDU.md` § 12).
 
 ## Préparation (Gab, une fois)
 1. Décompresse le zip. Reprends le `essai-config.js` de ta copie précédente (adresse et clé **anon** du projet **TEST**).
@@ -40,5 +41,8 @@ Préparation : Paramètres › « Nom et prénom de l'entrepreneur » = `Prénom
 | C11 | Le client enregistré avec un espace à la fin du nom (vu le 01/01) : « Nouveau dépannage », taper le début du nom, le choisir. Puis « Clients ». | Téléphone, adresse et « Professionnel » se remplissent. Dans « Clients », ses devis sont comptés. | Fiche déjà corrigée à la main : sans objet. |
 | C12 | « Ma journée », « Commencer » une intervention, « Soir », écrire dans « Vide ta tête », attendre deux minutes, continuer à écrire, « Terminer ». | Texte et curseur restent, la durée avance. | |
 | C13 | Navigateur **hors ligne** (outils de développement), cliquer la tuile. | La liste s'affiche, même nombre et même total. Remettre en ligne. | |
+| C14 | Tableau de bord, cliquer la tuile, taper un nom dans la recherche de la liste. Puis menu « Gestion » › « Registre des documents ». | Pendant la recherche, on reste sur « À encaisser ». Par le menu : registre entier, « Tous les types », recherche vide, contrôle des numéros et « Export CSV » présents. Recliquer la tuile rouvre « À encaisser ». | |
+| C15 | Liste « À encaisser » › « ✉️ Relancer » (ne rien envoyer). Puis « Factures en retard » du tableau de bord, la liste des locations, et un devis facturé › « Récapitulatif » › « Facturation du chantier ». | Partout « 24/10/2026 », jamais « 2026-10-24 » : « du … » dans le mail, « émise le … », colonne « du → au ». | Sans retard de plus de 30 jours ou sans location : regarder le reste. « payée le … » est encore à l'envers : connu. |
+| C16 | Registre : lire « À encaisser (toutes années) ». Changer d'année. Cliquer dessus. | Même nombre et même total que la tuile du tableau de bord, quelle que soit l'année. Le clic ouvre la liste. | |
 
 **Ce que ces listes ne montrent pas** : les montants de la carte « Facturation réelle » (lot 7). Elle n'affiche les anciennes factures que **tant que la facturation réelle n'est pas démarrée**, et elle l'est sur TEST. La suite AQ le prouve (AQ7).

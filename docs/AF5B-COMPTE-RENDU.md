@@ -1,15 +1,15 @@
 # ClimPilot — Mission AF5-B : compte rendu
 
-> Rédigé le 01/01/2027 par Claude (Opus 5.6), **exécutant**. Huit petits lots, rien d'autre. Accord écrit de Gab dans le prompt : questions 5 à 8 du dossier (11/11/2026), exception au gel pour le lot 1, T7 et lot 8 (01/01/2027).
+> Rédigé le 01/01/2027 par Claude (Opus 5.6), **exécutant** ; complété le 02/01/2027 par les retouches après relecture (§ 12), acceptées par Gab. Huit petits lots, rien d'autre. Accord écrit de Gab dans le prompt : questions 5 à 8 du dossier (11/11/2026), exception au gel pour le lot 1, T7 et lot 8 (01/01/2027).
 > **Pas d'outil Projects dans cette session** : la copie dans le Project n'est pas faite. La mission n'en dépendait pas.
 > Tout est **sur une branche**, `correctif/af5b-ecrans`, demande de fusion [#44](https://github.com/gablry8/cp-gl2607/pull/44) en brouillon, base `main` (1150 : AF5-A y est). Rien en ligne (main). Aucune base Supabase lue ni écrite, aucun script à coller.
 
 ## Ce que Gab décide / fait (dans l'ordre)
-1. **Relecture** par l'autre modèle (`relecture-p10`).
-2. **Essai** avec le zip **1151** : `docs/ESSAI-AF5B-TEST.md`. **Trois étapes pour toi** sur l'iPhone, 13 pour Claude sur le site d'essai.
+1. **Relecture des retouches** par l'autre modèle (§ 12 : code du commit `e47b01d`).
+2. **Essai** avec le **nouveau zip 1151** (jette l'ancien) : `docs/ESSAI-AF5B-TEST.md`. **Trois étapes pour toi** sur l'iPhone, 16 pour Claude sur le site d'essai.
 3. **Fusion**, puis **F5** (iPhone : fermer et rouvrir) sur chaque appareil le même jour : cache 1151.
-4. **Ce qui change pour toi** : touche « Facturé — en attente » et tu vois qui te doit quoi, avec « ✉️ Relancer » sur chaque ligne.
-5. **À trancher** : le Registre affiche son propre « À encaisser », qui ne déduit pas les avoirs partiels. Il peut donc être plus haut que la tuile (§ 9, point 1). Je propose de le calculer comme la tuile. Oui ou non ?
+4. **Ce qui change pour toi** : touche « Facturé — en attente » et tu vois qui te doit quoi, avec « ✉️ Relancer ». Le menu « Registre des documents » ouvre toujours le registre entier.
+5. **À trancher** : le mail « Confirmation de location » écrit encore ses dates à l'envers chez le client (§ 9, point 8). Je propose de le corriger dans la prochaine mission. Oui ou non ?
 6. **Pour ta comptable, si tu passes à la TVA** : la liste et les mails de relance des interventions, locations et contrats diraient le montant **HT**, pas le TTC à payer (§ 9, point 2). Sans effet tant que tu es en franchise.
 7. **Vérifie « Nom et prénom de l'entrepreneur »** dans Paramètres : c'est lui qui signe maintenant tes mails et SMS de signature et tes demandes de prix.
 8. **Garde le même nom de client** : si tu en renommes un, ses devis, interventions et contrats ne sont plus reliés à sa fiche (§ 8).
@@ -23,7 +23,7 @@
   - elle ouvre le Registre sur un filtre « À encaisser », toutes années, la plus ancienne d'abord : client, numéro, reste dû, « depuis N jours », « ✉️ Relancer » et « Ouvrir » ;
   - le total est en tête. Le nombre et le total viennent de `allImpayes()`, comme la tuile. Pas de deuxième calcul ;
   - le Registre trie d'abord, coupe ensuite.
-- `mailRelancePaiement` est inchangée. Pas de bouton « Payée », pas de trace des relances, comme demandé.
+- `mailRelancePaiement` n'a pas changé dans ce lot (sa date est corrigée au § 12). Pas de bouton « Payée », pas de trace des relances, comme demandé.
 - **Trace des relances, « relancée le … »** (certain, lu) :
   - le type `note` du journal `climpilot_doc_events` **suffirait pour l'enregistrer, sans migration**. Le serveur l'accepte déjà avec un contenu libre, et la file d'attente `evenement()` garde l'événement sans réseau puis l'envoie une seule fois ;
   - **pour la relire, il manque tout** : l'appli ne lit ce journal que pour l'export complet. Et une fois l'événement parti, l'appareil n'en garde rien. Il faudrait lire les notes au démarrage et en garder une petite copie sur l'appareil ;
@@ -80,38 +80,42 @@ Certain, lu. Le lien passe par le **nom écrit** sur les devis, interventions, l
 **Ce qu'il faudrait** : un identifiant de client sur chaque document, posé à la création ; une reprise prudente de l'existant (nom exact et unique, sinon question) ; le nom écrit sur une facture émise reste celui du jour de l'émission. C'est une mission à part, à mettre avec le module clients.
 
 ## 9. Trouvé, pas corrigé
-1. **« À encaisser » du Registre** (certain, exécuté) : il suit l'année affichée, compte les factures d'essai et ne déduit pas les avoirs partiels. Sur les données du test : 3 082 € contre 2 555 € pour la tuile.
+1. ~~« À encaisser » du Registre~~ : **fait le 02/01** (§ 12, point 3). Il suivait l'année affichée, comptait les factures d'essai et ne déduisait pas les avoirs partiels.
 2. **Écart HT / TTC** (certain, exécuté, entreprise à la TVA) : `allImpayes()` rend le HT pour une intervention, une location et un contrat (185 / 640 / 180 €), `nxrgLignesImpayes` le TTC (203,50 / 768 / 198 €). Devis : identiques. Aucun montant changé.
 3. **Deux seuils de retard** (certain, lu) : « À faire » et le bandeau comptent dès 30 jours, « Objectifs » et « Ma journée » après 30 jours. Le jour 30, les nombres diffèrent.
 4. **« Meilleurs clients » du tableau de bord** (certain, lu) : « Garage » et « Garage␠ » y font encore deux lignes.
 5. **Doublons déjà créés** par l'espace : pas fusionnés. Les deux fiches comptent les mêmes devis.
 6. **Client d'une location** (certain, lu) : enregistrer une location réécrit les coordonnées de sa fiche, même vides. Ça existait avant.
 7. **Onglets d'un devis sur iPhone** (probable, lu) : changer d'onglet demande de remonter en haut d'une façon qui ne marche pas sur téléphone.
-8. **La CI deviendra rouge toute seule le 01/07/2027**, sur toutes les branches (certain, exécuté : vert au 30/06, rouge au 01/07, sur le code de départ aussi). Un contrôle de la suite K (« Profil modifié ») lit la vraie date et suppose que l'ACRE d'un profil fictif de juillet 2026 court encore. **Le test est à corriger, pas l'appli**, avant fin juin.
+8. **Autres dates à l'envers** (certain, lu le 02/01) : le mail « Confirmation de location » écrit « du 2026-10-24 au 2026-11-07 » chez le client. À l'écran seulement : « payée le 2026-10-18 » dans « Facturation du chantier », la fiche complète d'un client (interventions, locations) et l'avertissement de location en conflit. Pas touché : hors des quatre points.
+9. ~~La CI rouge toute seule le 01/07/2027~~ (ancien point 8) : **fait le 02/01** (§ 12, point 4).
 
 ## 10. Vérifications
 | Quoi | Résultat |
 |---|---|
+| *Avant les retouches (01/01)* | |
 | Suite AQ (neuve), code de départ `db1750c` | **110 échecs**, 47 réussis (journal gardé hors dépôt) |
 | Suite AQ, branche | **159 / 0** en Chromium, **159 / 0** en WebKit |
 | Défauts remis exprès | **18 sur 18 attrapés**, au moins un par lot |
 | Suites demandées | E, H, I, K, L, O, P, S, T, AB, AD, AK, AM, AO, AP, U, W, X, Y, Z : **0 échec** |
 | Suite Q, deux fois | **64 / 0** les deux fois |
 | Batterie complète | commit `f777805` (même contenu que `84936b9`, après fusion de `main`) : **3111 / 0**, code 0. Les 5 « À TRANCHER » de la suite Y sont les mêmes qu'avant |
-| `faketime` | 26 suites à chaque date. Samedi 02/01/2027 et dimanche 03/01/2027 : **2356 / 0**. Mercredi 05/01/2028 : **1 échec, suite K**, le même sur le code de départ : § 9, point 8 |
+| `faketime` | 26 suites à chaque date. Samedi 02/01/2027 et dimanche 03/01/2027 : **2356 / 0**. Mercredi 05/01/2028 : **1 échec, suite K**, le même sur le code de départ : corrigé depuis (§ 12, point 4) |
 | Copie d'essai 1151, robot (serveur simulé) | **16 étapes sur 16** (3 + 13), bandeau rouge vu sur les deux formats |
 | Golden | tous identiques, **aucune régénération** |
 | Règles | aucune enveloppe, aucune clé synchronisée, aucun `catch` vide en plus ; CSP, `VERSION`, `NX_VERSION` inchangés ; cache 1150 → 1151, une fois ; rien dans `supabase/` |
 | Contrôle des secrets | avant chaque commit et chaque push, aucune dérogation |
 | CI | commit `84936b9` : « batterie complète » **verte sur les deux événements** (push et demande de fusion), 3107 réussis, 0 échec, 2 SKIP connus. WebKit (indicatif) : aucun rouge de l'appli, aucun rouge nouveau ; AG7, AK1d et la déconnexion d'AO4 n'y sont plus rouges. Le résultat du dernier commit (documents seuls) est sur la demande #44 |
 
-`git diff --stat` contre `main` :
+Les vérifications des retouches sont au § 12.
+
+`git diff --stat` contre `main`, retouches comprises :
 ```
- docs/AF5B-COMPTE-RENDU.md   | 146 ++++++++++++++++++++++++++++++++
- docs/ESSAI-AF5B-TEST.md     |  44 ++++++++++
+ docs/AF5B-COMPTE-RENDU.md   | 179 ++++++++++++++++++++++++++++++++
+ docs/ESSAI-AF5B-TEST.md     |  48 +++++++++
  docs/FILE-DES-MISSIONS.md   |   7 +-
- index.html                  | 126 +++++++++++++++------------
- next-addons.js              |  54 ++++++++----
+ index.html                  | 146 +++++++++++++++-----------
+ next-addons.js              |  60 ++++++++---
  next-assistant.js           |   6 +-
  next-avoir.js               |   2 +-
  next-cerfa.js               |   2 +-
@@ -119,28 +123,57 @@ Certain, lu. Le lien passe par le **nom écrit** sur les devis, interventions, l
  next-einvoice.js            |   1 +
  next-emission.js            |   2 +-
  next-fournisseur.js         |   3 +-
- next-journee.js             |  21 ++++-
+ next-journee.js             |  21 +++-
  next-messages.js            |   2 +-
  next-mobile.js              |   1 +
  next-mod-depannage.js       |   2 +-
  next-mod-entretien.js       |   4 +-
  next-objectifs.js           |   2 +-
  next-particuliers.js        |   2 +-
- next-signature.js           |  10 +--
+ next-raccourcis.js          |   1 +
+ next-signature.js           |  10 +-
  next-terrain.js             |   8 +-
  sw.js                       |   2 +-
- tests/LISEZMOI.md           |  13 +++
+ tests/LISEZMOI.md           |  15 +++
  tests/isolation/rapport.mjs |   2 +-
  tests/run-all.sh            |   3 +-
  tests/suiteAG-p11-sante.mjs |   4 +-
  tests/suiteAK-factures.mjs  |   4 +-
  tests/suiteAO-petits-3.mjs  |   6 +-
- tests/suiteAQ-ecrans.mjs    | 202 ++++++++++++++++++++++++++++++++++++++++++++
+ tests/suiteAQ-ecrans.mjs    | 245 ++++++++++++++++++++++++++++++++++++++++++++
+ tests/suiteK-fiscal.mjs     |  10 +-
  tests/webkit/classement.mjs |   3 +-
- 30 files changed, 584 insertions(+), 106 deletions(-)
+ 32 files changed, 691 insertions(+), 118 deletions(-)
 ```
 
 ## 11. Ce qui n'a pas pu être vérifié
 - **Un vrai iPhone** : le clavier, Mail et le défilement au doigt. Ce sont tes trois étapes.
 - **Le serveur TEST** : rien n'y a été joué. Les liens de signature et l'avoir de l'essai passent par un serveur simulé.
 - **Cowork** : simulé. Les textes « Notion » sont vérifiés, pas la lecture de Notion.
+
+## 12. Retouches après relecture (02/01/2027)
+Quatre points et un contrôle en plus, acceptés par Gab. Même branche, même demande #44, cache toujours **1151** (jamais mis en ligne).
+
+| Point | Constat sur `1433350` (certain, exécuté) | Correction |
+|---|---|---|
+| **1. Menu › Registre** | la tuile, puis le menu : l'écran restait sur « À encaisser » | le menu ouvre toujours le registre entier : « Tous les types », recherche vidée, contrôle des numéros, export. Les trois entrées (tuile, Objectifs, Ma journée) ouvrent toujours la liste |
+| **2. Dates à l'envers** | « la facture F-… du 2026-10-24 » dans le mail au client | « du 24/10/2026 » ; facture sans date : pas de « du ». Le reste du mail est identique, vérifié au mot près |
+| **3. « À encaisser » du Registre** | 3 082 €, et le nombre suivait l'année | nombre et total d'`allImpayes()`, toutes années, écrit dans le libellé : 2 555 € comme la tuile. C'est un bouton, il ouvre la liste |
+| **4. Test du 01/07/2027** | suite K rouge à cette date | le contrôle « Profil modifié » a sa propre page, à horloge figée. L'appli n'est pas touchée |
+| **En plus** | équipements d'un devis d'entretien, client avec un espace : rien ne l'attrapait | contrôle ajouté, dans les deux sens. Le défaut remis exprès est maintenant attrapé aux deux endroits |
+
+**À savoir**
+- **Un écart avec le message de Gab** : la liste des locations n'écrit pas « émise le ». Ses dates à l'envers étaient dans la colonne « du → au ». Le deuxième « émise le » est dans « Facturation du chantier » d'un devis (onglet « Récapitulatif »). **Les deux sont corrigés**, avec « Factures en retard ».
+- **Redessin** : la liste reste ouverte pendant une recherche, quand l'appli relit les tarifs, et quand une mise à jour de l'autre appareil recharge la page. Ce dernier cas la perdait aussi.
+- **Le menu oublie aussi un type choisi à la main** (« Facture », par exemple) et la recherche. L'année et le tri choisis restent.
+
+| Vérification | Résultat |
+|---|---|
+| Suite AQ, code `1433350` | **30 échecs** (journal gardé hors dépôt), parties 8 et 9 |
+| Suite AQ, branche | **212 / 0** (53 contrôles ajoutés) |
+| Défauts remis exprès | **14 sur 14 attrapés** |
+| Suite K, `faketime` | 30/06/2027, 01/07/2027 et 05/01/2028 : **0 échec**. Sur `1433350` au 01/07/2027 : 1 échec |
+| Batterie complète | commit `e47b01d` : en cours au moment de ce commit |
+| Golden | tous identiques, **aucune régénération** |
+| Copie d'essai 1151 reconstruite, robot (serveur simulé) | **19 étapes sur 19** (3 + 16) |
+| CI | résultat du dernier commit sur la demande #44, et dans le message de fin |
