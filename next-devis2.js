@@ -734,7 +734,7 @@
     h+='</div>';
     /* totaux */
     h+='<div class="card"><h2>💰 Totaux</h2><div class="recap-line"><div class="lbl">Total HT</div><div><b>'+money(c.totalHT)+'</b></div></div>'+
-      (fr?'<div class="recap-line"><div class="lbl">TVA</div><div class="sub2">non applicable — art. 293 B du CGI</div></div><div class="recap-line tot"><div class="lbl">Net à payer</div><div>'+money(c.totalHT)+'</div></div>'
+      (fr?'<div class="recap-line"><div class="lbl">TVA</div><div class="sub2">'+esc(cpMentionFranchise().replace(/^TVA /,''))+'</div></div><div class="recap-line tot"><div class="lbl">Net à payer</div><div>'+money(c.totalHT)+'</div></div>'
         :c.tvaBreak.map(function(t){ return '<div class="recap-line"><div class="lbl">TVA '+String(t.rate).replace('.',',')+' % sur '+money(t.base)+'</div><div>'+money(t.tva)+'</div></div>'; }).join('')+'<div class="recap-line tot"><div class="lbl">Total TTC</div><div>'+money(c.totalTTC)+'</div></div>')+
       (c.acomptePct>0?'<div class="recap-line"><div class="lbl">Acompte ('+fq(c.acomptePct)+' %)</div><div style="font-weight:700;color:var(--blue)">'+money(c.acompte)+'</div></div><div class="recap-line"><div class="lbl">Solde fin de travaux</div><div>'+money(c.solde)+'</div></div>':'')+'</div>';
     /* santé */

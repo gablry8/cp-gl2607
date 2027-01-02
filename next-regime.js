@@ -327,8 +327,9 @@
     window.buildMail=function(to,subject,body){
       try{
         if(nxrgAssujetti()&&typeof body==='string'){
-          body=body.replace(/\s*[—-]\s*TVA non applicable, art\. 293 B du CGI\.?/g,' HT — TVA en sus selon le taux du devis (voir PDF joint)').replace(/\s*HT\s+HT/g,' HT');
-          body=body.replace(/\(TVA non applicable, art\. 293 B\)/g,'(TVA en sus, voir facture)');
+          /* PETITS-4 : la mention arrive aussi sous sa forme 2027 (next-einvoice.js passe avant) */
+          body=body.replace(/\s*[—-]\s*TVA non applicable, art\. (?:293 B du CGI|L\. 233-3 du CIBS)\.?/g,' HT — TVA en sus selon le taux du devis (voir PDF joint)').replace(/\s*HT\s+HT/g,' HT');
+          body=body.replace(/\(TVA non applicable, art\. (?:293 B(?: du CGI)?|L\. 233-3 du CIBS)\)/g,'(TVA en sus, voir facture)');
         }
       }catch(e){}
       return orig.call(this,to,subject,body);

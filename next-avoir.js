@@ -219,7 +219,7 @@
   };
   window.nxavSync=function(){
     var t=(document.getElementById('avType')||{}).value, ml=document.getElementById('avMontL'), lib=document.getElementById('avLibL');
-    if(ml) ml.style.display=t==='partiel'?'':'none'; if(lib) lib.style.display=t==='partiel'?'none':'';
+    if(ml) ml.style.display=t==='partiel'?'':'none'; if(lib){ if(t==='partiel') lib.style.setProperty('display','none','important'); else lib.style.removeProperty('display'); } /* PETITS-4 : .nxd2-chk pose display:flex!important */
     var mo=(document.getElementById('avMotif')||{}).value, al=document.getElementById('avAutreL'); if(al) al.style.display=mo==='Autre'?'':'none';
     var ok=(document.getElementById('avRembOk')||{}).checked; ['avRembDL','avRembML'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display=ok?'':'none'; });
   };

@@ -1124,6 +1124,10 @@ function isoLocal(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMont
 function todayISO(){return isoLocal(new Date());}
 /* AF5-B : date écrite « 24/10/2026 » ; pas de date : rien ; autre texte : rendu tel quel */
 function cpDateFr(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?m[3]+'/'+m[2]+'/'+m[1]:String(s||'');}
+/* PETITS-4 : période de location ; une date vide ne laisse pas de « du — au — » */
+function cpPeriode(a,b){return a&&b?'du '+cpDateFr(a)+' au '+cpDateFr(b):a?'à partir du '+cpDateFr(a):b?'jusqu\'au '+cpDateFr(b):'';}
+/* PETITS-4 : mention de franchise à la date du document (aujourd'hui s'il n'est pas émis) : la règle est celle de next-einvoice.js */
+function cpMentionFranchise(d){return typeof window.nxFranchiseMention==='function'?window.nxFranchiseMention(d):'TVA non applicable, art. 293 B du CGI';}
 /* identifiant court (6 caractères) garanti UNIQUE : on vérifie qu'il n'existe pas déjà (id ou fin de numéro) avant de le donner */
 function nxIdTaken(s){try{const L=[DEVIS,CLIENTS,DEP,LOC,EQUIP,CTR,FLU];for(const a of L){if(!Array.isArray(a))continue;for(const x of a){if(!x)continue;if(x.id===s)return true;if(x.num&&String(x.num).slice(-6)===s)return true;if(Array.isArray(x.lots)&&x.lots.some(l=>l&&l.id===s))return true;}}}catch(e){}return false;}
 const uid=()=>{let s='',t=0;do{s='';while(s.length<6)s+=Math.random().toString(36).slice(2);s=s.slice(0,6).toUpperCase();t++;}while(t<30&&nxIdTaken(s));return s;};
@@ -1853,7 +1857,7 @@ function recalc(){formToDevis();const c=compute(cur);cpAbsentsWizard(c);
   document.getElementById('recapDetail').innerHTML=c.lines.map(l=>`<div class="recap-line"><div class="lbl">${cpEsc(l.label)}${l.detail?` <span class="sub2">— ${cpEsc(l.detail)}</span>`:''}</div><div>${eur(l.ht)}</div></div>`).join('')||'<div class="empty">Rien à chiffrer.</div>';
   document.getElementById('recapTotals').innerHTML=`<h2>💰 Totaux</h2>
     <div class="recap-line"><div class="lbl">Total HT</div><div><b>${eur(c.totalHT)}</b></div></div>
-    ${c.franchise?`<div class="recap-line"><div class="lbl">TVA</div><div class="sub2">non applicable — art. 293 B du CGI</div></div>
+    ${c.franchise?`<div class="recap-line"><div class="lbl">TVA</div><div class="sub2">${cpMentionFranchise().replace(/^TVA /,'')}</div></div>
     <div class="recap-line tot"><div class="lbl">Net à payer</div><div>${eur(c.totalHT)}</div></div>`:`
     <div class="recap-line"><div class="lbl">TVA (${c.tvaRate}%)</div><div>${eur(c.tva)}</div></div>
     <div class="recap-line tot"><div class="lbl">Total TTC</div><div>${eur(c.totalTTC)}</div></div>`}
@@ -2296,7 +2300,7 @@ function renderParams(){
   document.getElementById('paramGen').innerHTML=
     `<label class="full">Régime TVA<select id="pg_regime"><option value="franchise" ${P.regimeTVA!=='assujetti'?'selected':''}>Franchise en base (micro — je ne facture pas la TVA)</option><option value="assujetti" ${P.regimeTVA==='assujetti'?'selected':''}>Assujetti à la TVA (je facture et récupère)</option></select><span class="note-inline">franchise = mention « 293 B » sur le devis + matériel compté en TTC pour ta marge réelle</span></label>`+
     numRow('TVA sur tes achats (%)','pg_achattva',P.achatTVA,'utilisée en franchise pour le coût réel de ton matériel')+
-    numRow('Taux horaire par défaut (€/h)','pg_taux',P.defaultRate,'pré-sélectionné (45 et '+(P.rates[1]||75)+' dispo au choix sur le devis)')+
+    numRow('Taux horaire par défaut (€/h)','pg_taux',P.defaultRate,'pré-sélectionné ('+[...new Set(P.rates||[45,75])].join(', ').replace(/, ([^,]+)$/,' et $1')+' dispo au choix sur le devis)')+
     numRow('Acompte par défaut (% du TTC)','pg_acpt',P.acomptePctDefaut,'demandé si tu coches « acompte » sur le devis')+
     numRow('Objectif CA annuel (€)','pg_obj',P.objectifCA,'jauge du tableau de bord — business plan : 74 450 €')+
     numRow('Coût interne MO (€/h)','pg_cout',P.coutInterne,'déboursé réel par heure — '+src+' : coût interne technicien')+
@@ -2591,7 +2595,7 @@ function recalcDep(){
     (c.consoV>0?'<div class="recap-line"><div class="lbl">'+(c.consoLbl||'Consommables mise en service')+'</div><div>'+eur(c.consoV)+'</div></div>':'')+
     (c.piecesVente>0?'<div class="recap-line"><div class="lbl">Pièces / fluide ('+c.pieces.length+' ligne'+(c.pieces.length>1?'s':'')+')</div><div>'+eur(c.piecesVente)+'</div></div>':'')+
     '<div class="recap-line tot"><div class="lbl">Net à payer</div><div>'+eur(c.totalHT)+'</div></div>'+
-    '<div class="sub" style="margin-top:6px">TVA non applicable — art. 293 B du CGI.</div>';
+    '<div class="sub" style="margin-top:6px">'+cpMentionFranchise(curDep.facNum&&curDep.facDate)+'.</div>';
   const low=c.margePct<20&&c.totalHT>0, lowH=c.heures>0&&c.gainHNet<45;
   document.getElementById('dp_sante').innerHTML='<h2>📈 Santé de l\'intervention</h2>'+
     '<div class="recap-line"><div class="lbl">Coût réel<div class="sub2">pièces + conso achat TTC '+eur((c.piecesAchat+c.consoAchat)*((P.regimeTVA!=='assujetti')?(1+(Number(P.achatTVA)||0)/100):1))+' + MO interne '+eur(c.heures*(P.coutInterne||0))+'</div></div><div>'+eur(c.coutReel)+'</div></div>'+
@@ -3206,7 +3210,7 @@ function recalcLoc(){if(!curLoc)return;formToLoc();const c=computeLoc(curLoc);
    '<div class="recap-line"><div class="lbl">Livraison + MES ('+(curLoc.zone||'—')+')</div><div>'+eur(c.liv)+'</div></div>'+
    '<div class="recap-line"><div class="lbl">Reprise</div><div>'+eur(c.rep)+'</div></div>'+
    '<div class="recap-line"><div class="lbl">Nettoyage / désinfection retour</div><div>'+eur(c.net)+'</div></div>'+
-   '<div class="recap-line tot"><div class="lbl">TOTAL HT (TVA non applicable, 293 B)</div><div><b>'+eur(c.totalHT)+'</b></div></div>'+
+   '<div class="recap-line tot"><div class="lbl">TOTAL HT ('+cpMentionFranchise(curLoc.fac&&curLoc.fac.date)+')</div><div><b>'+eur(c.totalHT)+'</b></div></div>'+
    '<div class="recap-line"><div class="lbl">Caution (non encaissée)</div><div>'+eur(c.caution)+'</div></div>'+warn;}
 function locUpsertClient(l){const cle=cpNomCle(l.cNom);if(!cle)return;const i=CLIENTS.findIndex(c=>cpNomCle(c.nom)===cle);
   const o={nom:i>=0?CLIENTS[i].nom:String(l.cNom).trim(),type:l.cType,tel:l.cTel,mail:l.cMail,adr:l.cAdr,ville:l.cVille};
@@ -3220,7 +3224,7 @@ function saveLoc(printAfter){formToLoc();
     &&nd(o.dateDebut)<=nd(curLoc.dateFin)&&nd(curLoc.dateDebut)<=nd(o.dateFin)
     &&(o.items||[]).some(i=>(curLoc.items||[]).some(j=>j.ref===i.ref)));
   if(confl.length&&!confirm('⚠ CHEVAUCHEMENT : la même machine est déjà réservée/louée sur ces dates :\n'
-    +confl.map(o=>'· '+(o.num||'?')+' — '+o.cNom+' ('+o.dateDebut+' → '+o.dateFin+')').join('\n')
+    +confl.map(o=>'· '+(o.num||'?')+' — '+o.cNom+' ('+cpPeriode(o.dateDebut,o.dateFin)+')').join('\n')
     +'\n\nEnregistrer quand même ? (vérifie ton stock réel)'))return;
   if(!curLoc.num)curLoc.num=nextLocNum();
   locUpsertClient(curLoc);
@@ -3420,7 +3424,7 @@ function renderFBloc(){
   const el=document.getElementById('fBloc');if(!el)return;
   if(!cur||(cur.statut!=='accepte'&&!cur.facAcompte&&!cur.facSolde)){el.innerHTML='';return;}
   const c=compute(cur);
-  const row=(f,lbl,which)=>'<div class="recap-line"><div><b>'+lbl+' — '+cpEsc(f.num)+'</b><div class="sub2">'+(f.date?'émise le '+cpEsc(cpDateFr(f.date))+' · ':'')+eur(f.montant)+(f.payeLe?' · ✔ payée le '+cpEsc(f.payeLe)+' ('+cpEsc(f.mode||'—')+')':' · ⌛ en attente de paiement')+'</div></div><div class="row-actions">'
+  const row=(f,lbl,which)=>'<div class="recap-line"><div><b>'+lbl+' — '+cpEsc(f.num)+'</b><div class="sub2">'+(f.date?'émise le '+cpEsc(cpDateFr(f.date))+' · ':'')+eur(f.montant)+(f.payeLe?' · ✔ payée le '+cpEsc(cpDateFr(f.payeLe))+' ('+cpEsc(f.mode||'—')+')':' · ⌛ en attente de paiement')+'</div></div><div class="row-actions">'
     +(f.payeLe?'<button class="iconbtn" title="Annuler l\'encaissement (enregistré par erreur)" onclick="annulerEncaissement(\'devis\',cur.id,\''+which+'\')">↺</button>':'<button class="btn-pri btn-sm" onclick="payerFacture(\'devis\',cur.id,\''+which+'\')">💶 Payée</button>')
     +'<button class="iconbtn" title="PDF" onclick="printFactureDevis(cur,\''+which+'\')">🖨️</button></div></div>';
   let h='<div class="card" style="border-top:3px solid var(--green);margin-top:14px"><h2>💰 Facturation du chantier</h2>'
@@ -4054,8 +4058,8 @@ function renderClient360(){
    +'<div class="kpi blue"><div class="lab">Marge brute cumulée<span>📈</span></div><div class="val">'+eur0(marge)+'</div></div>'
    +'<div class="kpi purple"><div class="lab">Devis / Interv. / Loc.<span>🗂️</span></div><div class="val">'+devis.length+' / '+deps.length+' / '+locs.length+'</div></div></div>'
    +'<div class="grid2"><div class="card"><h2>📝 Devis</h2>'+(devis.length?devis.map(d=>'<div class="recap-line" style="cursor:pointer" onclick="openDevis(\''+d.id+'\')"><div><b>'+cpEsc(d.type)+'</b><div class="sub2">'+cpEsc(d.num)+' · '+st(d.statut)+(d.facSolde?' · '+cpEsc(d.facSolde.num)+(d.facSolde.payeLe?' ✔':' ⌛'):'')+'</div></div><b>'+eur0(d._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucun devis.</div>')+'</div>'
-   +'<div class="card"><h2>🔧 Interventions</h2>'+(deps.length?deps.map(x=>'<div class="recap-line" style="cursor:pointer" onclick="openDep(\''+x.id+'\')"><div><b>'+(x.itype==='mes'?'Mise en service':'Dépannage')+'</b><div class="sub2">'+cpEsc(x.date||'')+' · '+cpEsc(x.facNum||'non facturée')+(x.statut==='payee'?' ✔':'')+'</div></div><b>'+eur0(x._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucune intervention.</div>')+'</div></div>'
-   +'<div class="grid2"><div class="card"><h2>💨 Locations</h2>'+(locs.length?locs.map(l=>'<div class="recap-line" style="cursor:pointer" onclick="go(\'loc\');openLoc(\''+l.id+'\')"><div><b>'+cpEsc(l.num||'—')+'</b><div class="sub2">'+cpEsc(l.dateDebut||'')+' → '+cpEsc(l.dateFin||'')+' · '+locTag(l.statut).replace(/<[^>]*>/g,'')+'</div></div><b>'+eur0(l._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucune location.</div>')+'</div>'
+   +'<div class="card"><h2>🔧 Interventions</h2>'+(deps.length?deps.map(x=>'<div class="recap-line" style="cursor:pointer" onclick="openDep(\''+x.id+'\')"><div><b>'+(x.itype==='mes'?'Mise en service':'Dépannage')+'</b><div class="sub2">'+(x.date?cpEsc(cpDateFr(x.date))+' · ':'')+cpEsc(x.facNum||'non facturée')+(x.statut==='payee'?' ✔':'')+'</div></div><b>'+eur0(x._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucune intervention.</div>')+'</div></div>'
+   +'<div class="grid2"><div class="card"><h2>💨 Locations</h2>'+(locs.length?locs.map(l=>'<div class="recap-line" style="cursor:pointer" onclick="go(\'loc\');openLoc(\''+l.id+'\')"><div><b>'+cpEsc(l.num||'—')+'</b><div class="sub2">'+(l.dateDebut||l.dateFin?cpEsc(cpPeriode(l.dateDebut,l.dateFin))+' · ':'')+locTag(l.statut).replace(/<[^>]*>/g,'')+'</div></div><b>'+eur0(l._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucune location.</div>')+'</div>'
    +'<div class="card"><h2>🤝 Contrats d\'entretien</h2>'+(ctrs.length?ctrs.map(x=>'<div class="recap-line"><div><b>'+cpEsc(x.type||'')+' — '+eur0(x.prix||0)+'/an</b><div class="sub2">'+(x.prochaineVisite?'prochaine visite : '+new Date(x.prochaineVisite+'T00:00:00').toLocaleDateString('fr-FR'):x.devisId?'1re visite : à fixer':'prochaine visite : —')+(x.actif===false?' · inactif':'')+'</div></div><button class="iconbtn" onclick="openCtr(\''+x.id+'\')">✏️</button></div>').join(''):'<div class="empty">Aucun contrat — c\'est le moment d\'en proposer un.</div>')
    +'<div class="row-actions" style="margin-top:8px"><button class="btn-pri btn-sm" data-nom="'+cpEsc(c.nom)+'" onclick="openCtr(null,this.dataset.nom)">+ Contrat</button></div></div></div>'
    +'<div class="card"><h2>🏷️ Équipements installés (parc SAV)</h2>'
@@ -4150,7 +4154,7 @@ function mailDemandePrix(){
 'Bonjour,\n\nPourriez-vous me communiquer vos prix et disponibilités pour :\n\n'+items.map(x=>'- '+x.nom+' : '+fmtQ(Math.ceil((x.qte-(STOCK[x.nom]||0))*100)/100)+' '+x.unite).join('\n')+'\n\nMerci de préciser les délais de livraison ou de retrait.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:'')+(E.email?'\n'+E.email:''));}
 function mailLoc(id){const l=LOC.find(x=>x.id===id);if(!l)return;const c=computeLoc(l);const E=P.entreprise||{};
   buildMail(l.cMail,'Confirmation de location '+(l.num||''),
-'Bonjour'+(l.cNom?' '+l.cNom:'')+',\n\nJe vous confirme la location suivante :\n\n'+(l.items||[]).map(x=>'- '+x.qte+' × '+x.ref+' à '+eur(x.tarif)+'/semaine').join('\n')+'\nPériode : du '+(l.dateDebut||'—')+' au '+(l.dateFin||'—')+' ('+c.sem+' semaine'+(c.sem>1?'s':'')+')\nLivraison + mise en service : '+eur(c.liv)+' · Reprise : '+eur(c.rep)+(c.net>0?' · Nettoyage retour : '+eur(c.net):'')+'\nTotal : '+eur(c.totalHT)+' HT (TVA non applicable, art. 293 B) · Caution : '+eur(c.caution)+' (chèque non encaissé)\n\nL\'entretien courant est inclus pendant la location. Merci de prévoir une arrivée d\'eau, une alimentation électrique et une bonne ventilation du local (l\'air soufflé doit pouvoir s\'évacuer).\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
+'Bonjour'+(l.cNom?' '+l.cNom:'')+',\n\nJe vous confirme la location suivante :\n\n'+(l.items||[]).map(x=>'- '+x.qte+' × '+x.ref+' à '+eur(x.tarif)+'/semaine').join('\n')+'\n'+(cpPeriode(l.dateDebut,l.dateFin)?'Période : '+cpPeriode(l.dateDebut,l.dateFin)+' ('+c.sem+' semaine'+(c.sem>1?'s':'')+')':'Durée : '+c.sem+' semaine'+(c.sem>1?'s':''))+'\nLivraison + mise en service : '+eur(c.liv)+' · Reprise : '+eur(c.rep)+(c.net>0?' · Nettoyage retour : '+eur(c.net):'')+'\nTotal : '+eur(c.totalHT)+' HT ('+cpMentionFranchise()+') · Caution : '+eur(c.caution)+' (chèque non encaissé)\n\nL\'entretien courant est inclus pendant la location. Merci de prévoir une arrivée d\'eau, une alimentation électrique et une bonne ventilation du local (l\'air soufflé doit pouvoir s\'évacuer).\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
 function setStock(nom,v){STOCK[nom]=Math.max(0,Number(String(v).replace(',','.'))||0);save('cp2_stock',STOCK);renderCommander();}
 
 /* ============ WEB : PRIX EMBARQUÉS (copie Notion du 02/07/2026, modifiables dans Base de prix) ============ */

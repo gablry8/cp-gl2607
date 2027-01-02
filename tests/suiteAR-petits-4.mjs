@@ -111,6 +111,53 @@ for (const [F, tel] of FORMATS) {
     for (const v of ['tous', 'clients']) { await va(A, 'dash'); await va(A, v); await descendre(A, 600); await Promise.all([A.p.waitForEvent('load', { timeout: 15000 }), A.p.evaluate(() => { setTimeout(() => cpReload(), 50); })]); await A.p.waitForFunction((v) => window._curView === v, v, { timeout: 15000 }); await pause(A, 2600); const y = await Y(A); r(N + `mise à jour reçue d'un autre appareil : « ${v} » revient au même endroit`, pres(y, 600) && await A.p.evaluate(() => window._curView) === v, y); } });
 }
 
+/* ================= AR2 — TEXTES ET AFFICHAGE ================= */
+const FAC = (n) => 'F-' + REF.an + '-00' + n, AN = { [REF.an]: 'art. 293 B du CGI', 2027: 'art. L. 233-3 du CIBS' }, H26 = '2026-11-16T10:00:00', H27 = '2027-02-15T10:00:00';
+const TEXTES = (D) => {
+  D.cp2_clients = [client('c1', 'Atelier Loué', { type: 'Professionnel', mail: 'loue@exemple.invalid' })];
+  D.cp2_devis = [devis('v1', 'Atelier Loué', { statut: 'accepte', acceptedAt: Date.parse(REF.horloge), facAcompte: { num: FAC(1), date: jour(-12), montant: 300, payeLe: jour(-9), mode: 'Virement' } }), devis('v2', 'Atelier Loué', { statut: 'envoye' })];
+  D[CLE_DEP] = [dep('p1', 'Atelier Loué', { date: jour(-6), facNum: FAC(2), facDate: jour(-5), statut: 'facturee' }), dep('p2', 'Atelier Loué', { date: '' }), dep('p3', 'Atelier Loué', { date: jour(-2) })];
+  const M = [{ ref: 'Mobile 34 000', qte: 1, tarif: 180 }];
+  D[CLE_LOC] = [location({ id: 'l1', num: 'L-1', items: M }), location({ id: 'l2', num: 'L-2', dateDebut: '', dateFin: '' }), location({ id: 'l3', num: 'L-3', dateFin: '' })]; };
+for (const [F, tel] of FORMATS) essai(2, 'AR2a — ' + F, async (O) => { const N = `AR2a — ${F} : `, A = await O(tel ? 'tel' : 'pc', { tel, change: TEXTES });
+  const etat = () => A.p.evaluate(() => { const b = (s) => { const e = document.querySelector(s); return !!e && e.getBoundingClientRect().height > 0; }; return { caseVisible: b('#avLibL'), montant: b('#avMontL') }; });
+  await A.p.evaluate((n) => nxavOpen(n), FAC(2)); await pause(A, 200); const t = await etat(); await A.p.selectOption('#avType', 'partiel'); const q = await etat(); await A.p.selectOption('#avType', 'total'); const u = await etat();
+  r(N + 'avoir partiel : la case « Refaire ensuite une facture corrigée » est cachée ; total : elle revient', t.caseVisible && !t.montant && !q.caseVisible && q.montant && u.caseVisible && !u.montant, { t, q, u });
+  await A.p.selectOption('#avType', 'partiel'); await A.p.fill('#avMont', '10'); A.p.on('dialog', () => {}); await A.p.evaluate(() => { window.confirm = () => true; }); await clic(A, '#mAvoir button[onclick="nxavValider()"]'); await pause(A, 500);
+  const av = await A.p.evaluate((n) => { const a = (window.nxAvoirs() || [])[0], d = DEP.find((x) => x.id === 'p1'); return { m: a && a.montant, libere: !!(a && a.libere), fac: d.facNum === n }; }, FAC(2)); r(N + 'l\'avoir partiel fait la même chose qu\'avant : montant saisi, facture gardée', av.m === 10 && !av.libere && av.fac, av); });
+essai(2, 'AR2b', async (O) => { const N = 'AR2b — ', A = await O('pc', { change: TEXTES });
+  const mail = async (id) => { await A.p.evaluate((i) => mailLoc(i), id); return (await mails(A)).join('|'); }, ENVERS = /\d{4}-\d{2}-\d{2}/;
+  const a = await mail('l1'), b = await mail('l2'), c = await mail('l3');
+  r(N + 'mail de location : dates écrites jour/mois/année', a.includes(`Période : du ${frDate(jour(-20))} au ${frDate(jour(20))} (`) && !ENVERS.test(a), a);
+  r(N + 'mail de location sans dates, ou sans fin : pas de texte bancal', /\nDurée : \d+ semaine/.test(b) && !/Période|—\s*au|du —|undefined/.test(b) && c.includes(`Période : à partir du ${frDate(jour(-20))} (`), { b, c });
+  await A.p.evaluate(() => openClient360('c1')); await pause(A, 200); const T = await A.p.evaluate(() => [...document.querySelectorAll('#c360 .recap-line .sub2')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+  r(N + 'fiche complète : interventions et locations, dates dans le bon sens, rien de bancal sans date', T.some((x) => x.startsWith(frDate(jour(-6)) + ' · ' + FAC(2))) && T.includes('non facturée') && T.includes(`${frDate(jour(-2))} · non facturée`) && T.some((x) => x.startsWith(`du ${frDate(jour(-20))} au ${frDate(jour(20))} · `)) && T.some((x) => x.startsWith(`à partir du ${frDate(jour(-20))} · `)) && !T.some((x) => ENVERS.test(x) || /^(·|→)/.test(x)), T);
+  await A.p.evaluate(() => { openDevis('v1'); nxd2.tab('recap'); }); await pause(A, 300); const f = await A.p.evaluate(() => (document.getElementById('fBloc') || {}).textContent || ''); r(N + '« Facturation du chantier » : payée le …', f.includes('payée le ' + frDate(jour(-9)) + ' (Virement)') && !ENVERS.test(f), f.slice(0, 300));
+  const k = await A.p.evaluate((M) => { const vus = []; window.confirm = (x) => { vus.push(x); return false; }; go('loc'); openLoc('l1'); curLoc.id = 'neuve'; curLoc.num = ''; curLoc.cNom = 'Autre Client'; curLoc.dateDebut = M[0]; curLoc.dateFin = M[1]; fillLocForm(); saveLoc(); return vus; }, [jour(1), jour(8)]).catch((e) => [String(e.message).split('\n')[0]]);
+  r(N + 'location en conflit : dates dans le bon sens', k.length === 1 && k[0].includes(`L-1 — Atelier Loué (du ${frDate(jour(-20))} au ${frDate(jour(20))})`) && !ENVERS.test(k[0]), k); });
+/* mention de franchise : même règle que les documents (next-einvoice.js), à la date du document */
+for (const [an, H] of [[2026, H26], [2027, H27]]) for (const tva of [false, true]) essai(2, `AR2c — ${an}${tva ? ', à la TVA' : ''}`, async (O) => { const N = `AR2c — ${an}${tva ? ', entreprise à la TVA' : ''} : `;
+  const A = await O('pc', { horloge: H, change: (D) => { TEXTES(D); const d = (n) => new Date(Date.parse(H) + n * 86400000).toISOString().slice(0, 10); D[CLE_LOC][0].dateDebut = d(-20); D[CLE_LOC][0].dateFin = d(20); D[CLE_LOC].push(location({ id: 'l9', num: 'L-9', items: D[CLE_LOC][0].items, fac: { num: FAC(3), date: '2026-10-05', montant: 720, payeLe: null, mode: '' } })); D[CLE_DEP][0].facDate = '2026-10-05'; if (tva) D.cp2_params_over = Object.assign({}, D.cp2_params_over, { regimeTVA: 'assujetti' }); } });
+  const M = an === 2027 ? 'TVA non applicable, art. L. 233-3 du CIBS' : 'TVA non applicable, art. 293 B du CGI', M26 = 'TVA non applicable, art. 293 B du CGI';
+  const regime = await A.p.evaluate(() => P.regimeTVA); if (tva && regime !== 'assujetti') r(N + 'mise en place : entreprise à la TVA', false, regime);
+  await A.p.evaluate(() => mailLoc('l1')); const l = (await mails(A)).join('|'); await A.p.evaluate(() => { openDevis('v2'); mailDevis(); }); const d = (await mails(A)).join('|');
+  const E = await A.p.evaluate(() => { const T = (s) => ((document.querySelector(s) || {}).textContent || '').replace(/\s+/g, ' '); const o = {}; openDevis('v2'); nxd2.tab('recap'); o.devis = T('#v-nx_devis2'); openDep('p3'); o.dep = T('#dp_recap'); openDep('p1'); o.depFac = T('#dp_recap'); openLoc('l1'); o.loc = T('#locRecap'); openLoc('l9'); o.locFac = T('#locRecap'); return o; });
+  if (!tva) {
+    r(N + 'mail de location : la mention est celle du jour de l\'envoi', l.includes(' HT (' + M + ') · Caution'), l);
+    r(N + 'mail du devis : inchangé, mention du jour', d.includes(' HT — ' + M + '.'), d);
+    r(N + 'récapitulatif d\'un devis', E.devis.includes('TVA' + M.replace('TVA ', '')), E.devis.slice(E.devis.indexOf('Totaux'), E.devis.indexOf('Totaux') + 160));
+    r(N + 'intervention non facturée : mention du jour ; déjà facturée en 2026 : celle de sa facture', E.dep.includes(M + '.') && E.depFac.includes(M26 + '.'), [E.dep.slice(-120), E.depFac.slice(-120)]);
+    r(N + 'location non facturée : mention du jour ; déjà facturée en 2026 : celle de sa facture', E.loc.includes('TOTAL HT (' + M + ')') && E.locFac.includes('TOTAL HT (' + M26 + ')'), [E.loc.slice(-160), E.locFac.slice(-160)]);
+  } else {
+    r(N + 'mail de location : « TVA en sus », aucune mention de franchise', l.includes(' HT (TVA en sus, voir facture) · Caution') && !/non applicable/.test(l), l);
+    r(N + 'mail du devis : « TVA en sus », aucune mention de franchise', d.includes(' HT — TVA en sus selon le taux du devis') && !/non applicable/.test(d), d);
+    r(N + 'récapitulatif d\'un devis : aucune mention de franchise', !/non applicable/.test(E.devis), '');
+  } });
+essai(2, 'AR2d', async (O) => { const N = 'AR2d — '; const lire1 = (A) => A.p.evaluate(() => { go('params'); const n = document.getElementById('pg_taux').closest('label').querySelector('.note-inline').textContent; openDevis('v2'); nxd2.tab('recap'); return { n, rates: [...new Set(P.rates)], def: P.defaultRate }; });
+  const R = []; for (const def of [null, 45, 60, 75]) { const A = await O('pc', { change: (D) => { TEXTES(D); if (def) D.cp2_params_over = Object.assign({}, D.cp2_params_over, { defaultRate: def }); } }); R.push(Object.assign(await lire1(A), { voulu: def })); }
+  const bon = (x) => x.n === `pré-sélectionné (${x.rates.length > 1 ? x.rates.slice(0, -1).join(', ') + ' et ' + x.rates.slice(-1) : x.rates[0]} dispo au choix sur le devis)` && new Set(x.n.match(/\d+/g)).size === x.n.match(/\d+/g).length && x.rates.includes(x.def);
+  r(N + 'taux horaire par défaut : l\'aide écrit les vrais taux du devis, sans doublon', R.every(bon) && R.some((x) => x.def === 60), R); });
+
 /*__SUITE__*/
 await Promise.all([1, 2, 3].map(async () => { while (essais.length) await essais.shift()(); }));
 await fermerNavigateur();
