@@ -185,9 +185,12 @@ essai(2, 'AK2b', async (O) => {
 });
 /* N12 : SIRET vidé, appareil CONNECTÉ : changer mode() ne suffit pas, la demande partirait quand même */
 essai(2, 'AK2c', async (O) => {
-  const A = await O('pc', {}); await calme(A.S, A); const e0 = await facturerContratEcran(A); await fermerPdf(A); await lire(A.S, A, () => { P.entreprise.siret = ''; });
+  /* PETITS-4 (02/01/2027) : calme() rend la main après 10 s ; sur une machine lente (WebKit de la CI) l'émission n'était pas encore branchée et le refus lu était « finit de démarrer ».
+     On attend cpEmissionBranchee, comme cpFactureAttend dans l'appli, avant chaque geste */
+  const branchee = (A) => A.p.waitForFunction(() => window.cpEmissionBranchee === true, null, { timeout: 40000 });
+  const A = await O('pc', {}); await branchee(A); await calme(A.S, A); const e0 = await facturerContratEcran(A); await fermerPdf(A); await calme(A.S, A); await branchee(A); await lire(A.S, A, () => { P.entreprise.siret = ''; });
   const a = await etat(A), m = await modeDe(A), n0 = appels(A, 'cp_emettre_document');
-  for (const [quoi, geste] of LES4.slice(0, 3)) { A.dialogues.length = 0; const e = await geste(A); await A.p.waitForTimeout(700); await calme(A.S, A); const b = await etat(A);
+  for (const [quoi, geste] of LES4.slice(0, 3)) { await branchee(A); A.dialogues.length = 0; const e = await geste(A); await A.p.waitForTimeout(700); await calme(A.S, A); const b = await etat(A);
     r(`AK2c (N12) — SIRET vide, connecté, ${quoi} : refusé « SIRET manque », aucune demande au serveur`, !e0 && a.ctr === F1 && !e && rien(a, b).length === 0 && messages(A).length === 1 && /^Facture NON émise : le SIRET de l'entreprise manque/.test(messages(A)[0]) && appels(A, 'cp_emettre_document') === n0, { e0, e, change: rien(a, b), b, m: messages(A), appels: appels(A, 'cp_emettre_document') - n0 }); await fermerPdf(A); }
   const av = await avoirEcran(A, F1), b = await etat(A);
   r('AK2c (N12) — SIRET vide, connecté, avoir : refusé, aucune demande au serveur', rien(a, b).length === 0 && /^Avoir NON émis : le SIRET de l'entreprise manque/.test(av.txt) && appels(A, 'cp_emettre_document') === n0, { av, change: rien(a, b), b });
