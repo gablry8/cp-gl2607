@@ -1399,7 +1399,7 @@ function cpParamsEcoute(){const v=document.getElementById('v-params');if(!v||v._
 function cpParamsGarde(v){if(window._curView!=='params'||v==='params'||!_cpParamsDirty)return;
   if(confirm('Paramètres modifiés et non enregistrés.\n\nOK = enregistrer\nAnnuler = PERDRE les modifications'))saveParams();
   _cpParamsDirty=false;}
-/* PETITS-4 (lot 1) — un écran s'ouvre en haut. Sur téléphone, c'est <body> qui défile ; sur PC, la fenêtre : toujours les deux.
+/* PETITS-4 (lot 1) — un écran s'ouvre en haut. Sur téléphone, c'est le corps de la page (body) qui défile ; sur PC, la fenêtre : toujours les deux.
    Exception : ouvrir une ligne d'une liste (devis, intervention, fiche client) puis revenir à cette liste la remontre au même endroit.
    Positions en mémoire seulement, oubliées dès qu'on passe par un autre écran. Le même écran, rouvert ou redessiné, ne bouge pas. */
 const CP_LISTES=['verifier','pret','envoye','accepte','tous','brouillon','dash','clients','client360','dep','commander','plan','recettes','contrats','fluides','loc',
