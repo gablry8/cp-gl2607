@@ -227,6 +227,7 @@
   function card(){
     var v=document.getElementById('nxDocs'); if(!v) return;
     var old=document.getElementById('nxeiCard'); if(old) old.remove();
+    if((document.getElementById('nxDocsType')||{}).value==='du') return; /* AF5-B : liste « À encaisser » : rien entre le total et les factures */
     var w=checks(null), y=String(new Date().getFullYear());
     var c=document.createElement('div'); c.className='card'; c.id='nxeiCard';
     c.innerHTML='<h2>⚡ Facture électronique</h2>'+

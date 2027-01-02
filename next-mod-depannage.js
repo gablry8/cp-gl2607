@@ -100,7 +100,7 @@
         K.secMachines(d,i,{title:'Machines (ancien devis)',row:'Machine',add:true})+K.secExtras(d,i)+
         K.sec('Main-d\'œuvre','<div class="frm">'+A.fSel('Mode','data.moMode',d.moMode,[['forfait','Forfait (ancien réglage)'],['heures','Heures × taux']],{re:'lot'})+A.fIn('Heures','data.heures',d.heures,{t:'n',step:0.5})+'</div>');
     }
-    var e=d.equip||{}, eqs=[]; try{ eqs=(EQUIP||[]).filter(function(x){ var c=String((A.cur()||{}).cNom||'').toLowerCase(); return !c||String(x.client||'').toLowerCase()===c; }); }catch(err){}
+    var e=d.equip||{}, eqs=[]; try{ eqs=(EQUIP||[]).filter(function(x){ var c=cpNomCle((A.cur()||{}).cNom); return !c||cpNomCle(x.client)===c; }); }catch(err){}
     h+=K.sec('Équipement',(eqs.length?'<div class="frm"><label class="full">Parc du client<select onchange="nxd2.act(\'pickEq\','+i+',null,this.value)"><option value="">— choisir un équipement enregistré —</option>'+eqs.map(function(x){ return '<option value="'+esc(x.id)+'"'+(x.id===e.eqId?' selected':'')+'>'+esc([x.type,x.marque,x.modele].filter(Boolean).join(' '))+(x.fluide?' — '+esc(x.fluide):'')+'</option>'; }).join('')+'</select></label></div>':'')+
       '<div class="frm nxk2">'+A.fIn('Type','data.equip.type',e.type,{ph:'split, vitrine, chambre positive…'})+A.fIn('Marque','data.equip.marque',e.marque)+A.fIn('Modèle','data.equip.modele',e.modele)+A.fIn('N° de série','data.equip.serie',e.serie)+
       A.fIn('Fluide','data.equip.fluide',e.fluide,{ph:'R32, R410A…'})+A.fIn('Charge (kg)','data.equip.charge',e.charge||'',{t:'n',step:0.01})+'</div>');

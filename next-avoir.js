@@ -34,7 +34,7 @@
   function avoirs(){ return AV; }
   window.nxAvoirs=avoirs;
   function franchise(){ try{ return P.regimeTVA!=='assujetti'; }catch(e){ return true; } }
-  function clientObj(nom){ try{ var n=String(nom||'').toLowerCase(); return (CLIENTS||[]).find(function(c){ return (c.nom||'').toLowerCase()===n; })||{}; }catch(e){ return {}; } }
+  function clientObj(nom){ try{ var n=cpNomCle(nom); return (CLIENTS||[]).find(function(c){ return cpNomCle(c.nom)===n; })||{}; }catch(e){ return {}; } }
 
   /* ---------- toutes les factures émises, sous une seule forme ---------- */
   function depMontant(x){ try{ return r2(computeDep(x).totalHT); }catch(e){ return 0; } }

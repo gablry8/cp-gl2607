@@ -1064,7 +1064,7 @@
   function carteParams(){
     var v=document.getElementById('v-params'); if(!v) return;
     var c=document.getElementById('nxReelCard'); if(!c){ c=document.createElement('div'); c.className='card'; c.id='nxReelCard'; v.insertBefore(c,v.firstChild); }
-    var o=decision(), eur=function(x){ try{ return money(Number(x)||0); }catch(e){ return (Number(x)||0).toFixed(2)+' €'; } };
+    var o=decision();
     if(o){
       var es=Object.keys(o.anciens||{}).filter(function(n){ return o.anciens[n]==='essai'; }).length, im=Object.keys(o.anciens||{}).filter(function(n){ return o.anciens[n]==='importer'; });
       c.innerHTML='<h2>🧾 Facturation réelle</h2><div class="sub">'+(reelDemarre()?'Démarrée le <b>'+esc(fr(o.debut))+'</b>':'Démarrage prévu le <b>'+esc(fr(o.debut))+'</b> (d\'ici là : mode démonstration, numéros TEST)')+

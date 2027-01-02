@@ -343,7 +343,7 @@
     return derive(d);
   }
   function applyClient(d,name){
-    var c=(CLIENTS||[]).find(function(x){ return (x.nom||'').toLowerCase()===String(name||'').trim().toLowerCase(); });
+    var c=(CLIENTS||[]).find(function(x){ return cpNomCle(x.nom)===cpNomCle(name); });
     d.cNom=name||d.cNom;
     if(!c) return false;
     d.cTel=c.tel||''; d.cMail=c.mail||''; d.cType=c.type||'Particulier'; d.cAdr=c.adr||''; d.cVille=c.ville||''; d.cSiren=c.siren||'';
@@ -399,7 +399,7 @@
     if(cur.statut==='envoye'&&!cur.sentAt) cur.sentAt=Date.now();
     try{ upsertClient();
       /* la fiche client garde une zone que l'ancien formulaire connaît (sinon il retomberait sur 0-10 km) */
-      var cl=(CLIENTS||[]).find(function(x){ return (x.nom||'').toLowerCase()===String(cur.cNom||'').toLowerCase(); });
+      var cl=(CLIENTS||[]).find(function(x){ return cpNomCle(x.nom)===cpNomCle(cur.cNom); });
       if(cl&&cl.lastZone&&!(P.zone&&P.zone[cl.lastZone]!=null)){ cl.lastZone='+50 km'; persist(LS.clients,CLIENTS); }
     }catch(e){}
     /* AF1-bis (1c) : un avenant ne passe pas « Accepté » si son original a été facturé entre-temps (règle dans index.html) */
@@ -849,6 +849,8 @@
       if(!(isNav||RX_NEW.test(oc)||m||dn!=null)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       try{ if(typeof nxCloseNav==='function') nxCloseNav(); }catch(_){}
+      /* AF5-B (T5) : le clic s'arrête ici, le menu « ＋ Créer » ne le voyait pas et restait ouvert derrière la fenêtre */
+      document.querySelectorAll('.nx-top-actions details[open]').forEach(function(d){ d.removeAttribute('open'); });
       chooser({client:client});
     }catch(err){}
   },true);

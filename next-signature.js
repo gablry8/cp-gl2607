@@ -35,10 +35,10 @@
   function civ(nom){ nom=String(nom||'').trim(); return /^(m\.|mme|mr|monsieur|madame|mlle)\b/i.test(nom) ? nom.replace(/^mme\.?\s*/i,'Madame ').replace(/^(m\.|mr\.?)\s*/i,'Monsieur ') : ''; }
   function mailText(o){
     var c=civ(o.client), bj='Bonjour'+(c?' '+c:'')+',';
-    if(o.type==='fluide') return bj+'\n\nSuite à mon intervention, voici la fiche d\'intervention n° '+o.num+' relative aux fluides frigorigènes de votre installation. La réglementation impose qu\'elle soit signée par vous et par moi, et conservée 5 ans.\n\nVous pouvez la consulter et la signer en ligne, depuis votre téléphone ou votre ordinateur :\n'+o.url+'\n\nMerci d\'avance, et n\'hésitez pas si vous avez une question.\n\nBien cordialement,\nGabriel Leroy';
-    return bj+'\n\nComme convenu, voici votre devis n° '+o.num+(o.titre?' ('+o.titre+')':'')+'. Vous pouvez le consulter et, s\'il vous convient, le signer en ligne depuis votre téléphone ou votre ordinateur :\n'+o.url+'\n\nJe reste à votre disposition pour toute question ou ajustement.\n\nBien cordialement,\nGabriel Leroy';
+    if(o.type==='fluide') return bj+'\n\nSuite à mon intervention, voici la fiche d\'intervention n° '+o.num+' relative aux fluides frigorigènes de votre installation. La réglementation impose qu\'elle soit signée par vous et par moi, et conservée 5 ans.\n\nVous pouvez la consulter et la signer en ligne, depuis votre téléphone ou votre ordinateur :\n'+o.url+'\n\nMerci d\'avance, et n\'hésitez pas si vous avez une question.\n\nBien cordialement,\n'+cpSignature('\n');
+    return bj+'\n\nComme convenu, voici votre devis n° '+o.num+(o.titre?' ('+o.titre+')':'')+'. Vous pouvez le consulter et, s\'il vous convient, le signer en ligne depuis votre téléphone ou votre ordinateur :\n'+o.url+'\n\nJe reste à votre disposition pour toute question ou ajustement.\n\nBien cordialement,\n'+cpSignature('\n');
   }
-  function smsText(o){ return 'Bonjour, voici '+(o.type==='fluide'?'la fiche d\'intervention n° ':'votre devis n° ')+o.num+' à consulter et signer en ligne : '+o.url+' — Gabriel Leroy'; }
+  function smsText(o){ var qui=cpSignature(' '); return 'Bonjour, voici '+(o.type==='fluide'?'la fiche d\'intervention n° ':'votre devis n° ')+o.num+' à consulter et signer en ligne : '+o.url+(qui?' — '+qui:''); }
 
   /* --------- création d'un lien --------- */
   function createLink(o){
@@ -155,7 +155,7 @@
   window.nxsSendFlu = function(id){
     try{
       var f=(FLU||[]).find(function(x){ return x.id===id; }); if(!f){ toastX('Enregistre d\'abord la fiche','warn'); return; }
-      var cl=(CLIENTS||[]).find(function(c){ return (c.nom||'').toLowerCase()===(f.client||'').toLowerCase(); })||{};
+      var cl=(CLIENTS||[]).find(function(c){ return cpNomCle(c.nom)===cpNomCle(f.client); })||{};
       /* AF1 D5 (03/11/2026) : sans adresse du détenteur, la fiche envoyée porterait « Adresse : — » → envoi refusé */
       if(!String(f.detAdr||cl.adr||'').trim()){ toastX('⚠ Adresse du détenteur manquante : complète-la sur la fiche avant d\'envoyer le lien de signature','warn'); return; }
       if(f.annulee){ toastX('Fiche annulée : pas de signature à demander','warn'); return; }
@@ -266,7 +266,7 @@
   window.nxsShare = function(token){
     var s=PENDING.find(function(x){ return x.token===token; }); if(!s) return;
     var d=s.doc_type==='devis'?(DEVIS||[]).find(function(x){ return x.id===s.doc_id; }):null;
-    var cl=(CLIENTS||[]).find(function(c){ return (c.nom||'').toLowerCase()===(s.client_nom||'').toLowerCase(); })||{};
+    var cl=(CLIENTS||[]).find(function(c){ return cpNomCle(c.nom)===cpNomCle(s.client_nom); })||{};
     showShare({type:s.doc_type,num:s.doc_num,client:s.client_nom,titre:d?d.type:'',email:(d&&d.cMail)||cl.mail,tel:(d&&d.cTel)||cl.tel,url:BASE+'#t='+s.token});
   };
 

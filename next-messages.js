@@ -25,7 +25,7 @@
   var norm=function(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim().slice(0,80); };
   function say(m,t){ try{ if(window.nxToast) return nxToast(m,t); }catch(e){} try{ toast(m); }catch(e){} }
   function ent(){ try{ return (P&&P.entreprise)||{}; }catch(e){ return {}; } }
-  function signature(){ var E=ent(); var n=String(E.nomEntrepreneur||E.nom||'').trim(); return n+(E.tel?' '+E.tel:''); }
+  function signature(){ return cpSignature(' '); } /* AF5-B : la même partout */
   function dateFR(iso,long){ try{ return new Date(iso+'T12:00:00').toLocaleDateString('fr-FR',long?{weekday:'long',day:'numeric',month:'long'}:{day:'numeric',month:'long'}); }catch(e){ return iso; } }
 
   /* ---------- journal des envois et exclusions ---------- */

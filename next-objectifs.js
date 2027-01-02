@@ -528,7 +528,7 @@
     var btn=function(x){
       if(x.act==='decl') return '<button class="btn-ghost btn-sm" onclick="nxobjDecl(\''+esc(x.id)+'\',true)">C’est déclaré</button>';
       if(x.act==='envoi') return '<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn-ghost btn-sm" onclick="nxobjVoir(\'nxo_suivi\')">Préparer</button><button class="btn-ghost btn-sm" onclick="nxobjEnvoi(\''+esc(x.id)+'\',true)">C’est envoyé</button></span>';
-      if(x.act==='impayes') return '<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn-ghost btn-sm" onclick="go(\'recettes\')">Ouvrir</button>'+(typeof window.nxbqChoisir==='function'?'<button class="btn-ghost btn-sm" onclick="nxbqChoisir()">Déjà payées ? Mon relevé</button>':'')+'</span>';
+      if(x.act==='impayes') return '<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn-ghost btn-sm" onclick="nxDocsAEncaisser()">Voir les factures</button>'+(typeof window.nxbqChoisir==='function'?'<button class="btn-ghost btn-sm" onclick="nxbqChoisir()">Déjà payées ? Mon relevé</button>':'')+'</span>';
       if(x.act==='treso') return '<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn-ghost btn-sm" onclick="nxobjVoir(\'nxo_tresoMontant\')">Saisir</button>'+(typeof window.nxbqChoisir==='function'?'<button class="btn-ghost btn-sm" onclick="nxbqChoisir()">Depuis mon relevé</button>':'')+'</span>';
       /* modules (1.12) : ouvrir un écran, ou appeler une fonction nx… avec un argument texte */
       if(x.act==='go'&&/^[a-z_]+$/.test(String(x.vue||''))) return '<button class="btn-ghost btn-sm" onclick="go(\''+x.vue+'\')">'+esc(x.btn||'Ouvrir')+'</button>';

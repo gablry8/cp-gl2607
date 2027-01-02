@@ -73,8 +73,22 @@
       '<button class="nx-sbtn" onclick="'+(n===1?'openDep(\''+esc(L[0].id)+'\')':'go(\'dep\')')+'">Voir</button></div></div>'; }
   function chip(n,label,go,cls){ return n?'<button class="nxj-chip '+(cls||'')+'" onclick="'+go+'"><b>'+n+'</b> '+label+'</button>':''; }
 
+  /* AF5-B : « Vide ta tête ». Pendant un pointage, l'écran se redessine chaque minute : la carte où Gab écrit reste EN PLACE (jamais retirée de la page), sinon le curseur
+     et le clavier du téléphone partent avec elle ; le reste est remplacé autour. NOTE garde le texte quand la carte disparaît (Matin, minuit) et revient. */
+  var NOTE='';
+  function carteDe(racine){ var c=racine.querySelector('#nxjBrain'); while(c&&c.parentNode!==racine) c=c.parentNode; return c; }
+  function poser(host,neuf){
+    var ici=carteDe(host), la=carteDe(neuf);
+    if(ici&&la){
+      Array.from(host.childNodes).forEach(function(n){ if(n!==ici) n.remove(); });
+      while(neuf.firstChild!==la) host.insertBefore(neuf.firstChild,ici);
+      la.remove();
+    } else { host.textContent=''; if(la) la.querySelector('#nxjBrain').value=NOTE; }
+    while(neuf.firstChild) host.appendChild(neuf.firstChild);
+  }
   function render(){
     var host=document.getElementById('nxJournee'); if(!host) return;
+    var ecrit=host.querySelector('#nxjBrain'); if(ecrit) NOTE=ecrit.value;
     var r=collect(), h=r.now.getHours(), mode=MODE||(h<14?'matin':'soir');
     var dayLbl=JOURS[r.now.getDay()]+' '+r.now.toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
     var todo=r.late.concat(r.dueToday), nTodo=todo.length+r.urgentNoDate.length;
@@ -91,7 +105,7 @@
         chip(r.relances.length,'devis à relancer (sans réponse depuis 7 j)',"go('relances')")+
         chip(r.aPlanifier.length,'chantier'+(r.aPlanifier.length>1?'s':'')+' accepté'+(r.aPlanifier.length>1?'s':'')+' à planifier',"go('plan')")+
         r.contratsAFixer.map(function(c){ return '<button class="nxj-chip" data-id="'+esc(c.id)+'" onclick="cpContratAFixer(this.dataset.id)">'+esc(cpContratAFixerTxt(c))+'</button>'; }).join('')+
-        chip(r.impayes.length,'facture'+(r.impayes.length>1?'s':'')+' impayée'+(r.impayes.length>1?'s':'')+' depuis +30 j ('+euro(r.impayes.reduce(function(s,x){return s+(x.montant||0);},0))+')',"go('recettes')",'hot')+
+        chip(r.impayes.length,'facture'+(r.impayes.length>1?'s':'')+' impayée'+(r.impayes.length>1?'s':'')+' depuis +30 j ('+euro(r.impayes.reduce(function(s,x){return s+(x.montant||0);},0))+')',"nxDocsAEncaisser()",'hot')+
         chip(r.sigPending.length,'lien'+(r.sigPending.length>1?'s':'')+' de signature en attente',"go('nx_assist')")+
         chip(r.fluNonSignees.length,'fiche'+(r.fluNonSignees.length>1?'s':'')+' fluide non signée'+(r.fluNonSignees.length>1?'s':'')+' par le client',"go('fluides')");
       html+=block('📌 Ce qui t\'attend', att?'<div class="nxj-chips">'+att+'</div>':'');
@@ -115,9 +129,10 @@
         '<div class="nxa-act"><button class="btn-pri" onclick="nxjBrain()">Enregistrer pour demain</button></div></div>';
       html+='<div class="nxj-bye">👋 Tout est noté. Tu peux décrocher.</div>';
     }
-    host.innerHTML=html;
+    var neuf=document.createElement('div'); neuf.innerHTML=html;
     /* 20/10/2026 : cartes ajoutées par d'autres modules (messages, terrain) : window.nxjAjouts = [{id, carte(r, mode) → html}] */
-    try{ (window.nxjAjouts||[]).slice().sort(function(a,b){ return (a.pos||50)-(b.pos||50); }).forEach(function(a){ try{ var h2=a&&a.carte?a.carte(r,mode):''; if(h2){ var div=document.createElement('div'); div.innerHTML=h2; var bye=host.querySelector('.nxj-bye'); while(div.firstChild){ if(bye) host.insertBefore(div.firstChild,bye); else host.appendChild(div.firstChild); } } }catch(e){} }); }catch(e){}
+    try{ (window.nxjAjouts||[]).slice().sort(function(a,b){ return (a.pos||50)-(b.pos||50); }).forEach(function(a){ try{ var h2=a&&a.carte?a.carte(r,mode):''; if(h2){ var div=document.createElement('div'); div.innerHTML=h2; var bye=neuf.querySelector('.nxj-bye'); while(div.firstChild){ if(bye) neuf.insertBefore(div.firstChild,bye); else neuf.appendChild(div.firstChild); } } }catch(e){} }); }catch(e){}
+    poser(host,neuf);
   }
   window.nxjRender=render; window.nxjCollect=collect;
   window.nxjMode=function(m){ MODE=m; render(); };

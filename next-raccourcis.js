@@ -123,6 +123,7 @@
         /* fiche client : rouverte sur le même client s'il existe encore, sinon la liste des clients */
         if(o.v==='client360'){ var cl=typeof CLIENTS!=='undefined'&&o.c&&CLIENTS.some(function(x){ return x&&String(x.id)===o.c; });
           if(cl&&typeof window.openClient360==='function') window.openClient360(o.c); else window.go('clients'); }
+        else if(o.v==='nx_docs'&&o.du===1&&typeof window.nxDocsAEncaisser==='function') window.nxDocsAEncaisser(); /* AF5-B */
         else if(window._curView!==o.v) window.go(o.v);
       }catch(e){ if(++essais<40) setTimeout(encore,150); return; }
       var y=Math.max(0,+o.y||0);

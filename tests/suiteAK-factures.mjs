@@ -126,7 +126,9 @@ essai(1, 'AK1c', async (O) => {
 for (const [quoi, re] of [['next-emission.js pas encore chargée', /next-emission\.js/], ['next-emission.js chargée, pas encore branchée', /next-particuliers\.js/]]) essai(1, 'AK1d — ' + quoi, async (O) => {
   const A = await O('pc', {}); await calme(A.S, A);
   await menu(A, 'contrats'); await clic(A, '[onclick*="facturerContrat(\'ctr-ak\')"]'); await A.p.waitForTimeout(1200); await calme(A.S, A); await fermerPdf(A); const f = await etat(A);
-  await A.rechargerEnRetenant(re); A.dialogues.length = 0; const a = await etat(A);
+  await A.rechargerEnRetenant(re); A.dialogues.length = 0;
+  /* AF5-B : rechargerEnRetenant n'attend que le cœur ; next-avoir.js arrive quelques millisecondes après (rouge vu en CI WebKit : nxavOpen pas encore là) */
+  await A.p.waitForFunction(() => typeof nxavOpen === 'function', null, { timeout: 15000 }); const a = await etat(A);
   await A.p.evaluate((n) => nxavOpen(n), 'F-' + AN + '-001'); await A.p.waitForTimeout(200); const e = await clic(A, '#mAvoir button:has-text("Émettre")'); await A.p.waitForTimeout(700);
   const b = await etat(A), txt = await A.p.locator('#avErr').innerText().catch(() => ''), direct = await A.p.evaluate((n) => { const x = nxCreateAvoir({ facNum: n, montant: 10, motif: 'Essai' }); return { err: x && x.err, num: x && x.av && x.av.num }; }, 'F-' + AN + '-001'), z = await etat(A);
   r(`AK1d — avoir pendant le démarrage (${quoi}) : refus avec le message, aucun numéro d'avoir, compteur inchangé, chantier toujours facturé`, f.ctr === 'F-' + AN + '-001' && !e && !b.branche && rien(a, b).length === 0 && txt.trim() === MSG_DEMARRE, { f: f.ctr, e, txt, change: rien(a, b), b });

@@ -86,6 +86,7 @@
     'input.nxdec-bad{border-color:var(--red,#c0392b)!important;background:#fdecea!important}'+
     'body.nx-ov-open #nxaFab{display:none!important}'+
     'body.nx-d2 #nxaFab{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}'+
+    '.content{padding-bottom:84px!important}'+ /* AF5-B (K13) : sur PC aussi, rien sous « Assistant » une fois la page en bas */
     '@media(max-width:860px){.content{padding-bottom:110px!important}#nxaFab{right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:11px 15px!important;font-size:13px!important}'+
       '.modal .box{max-height:calc(100dvh - 24px);overflow:auto;-webkit-overflow-scrolling:touch}'+
       '.modal .navbtns{position:sticky;bottom:0;background:var(--panel,#fff);padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:2;flex-wrap:wrap;gap:8px}'+

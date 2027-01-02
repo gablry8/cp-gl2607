@@ -64,6 +64,7 @@ h2{font-size:14px;margin:0 0 12px;display:flex;align-items:center;gap:8px;letter
 .kpi.blue:before{background:var(--blue)} .kpi.good:before{background:var(--green)} .kpi.warn:before{background:var(--orange)} .kpi.purple:before{background:var(--purple)} .kpi.red:before{background:var(--red)}
 .kpi .lab{color:var(--muted);font-size:11px;margin-bottom:7px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;display:flex;justify-content:space-between}
 .kpi .val{font-size:23px;font-weight:800;letter-spacing:-.02em}
+button.kpi{font:inherit;color:inherit;text-align:left;width:100%;white-space:normal} button.kpi .val,button.kpi .sub2{display:block} button.kpi .sub2{color:var(--muted);font-size:11.5px;text-decoration:underline}
 .kpi.good .val{color:var(--green)} .kpi.blue .val{color:var(--blue)} .kpi.warn .val{color:var(--orange)} .kpi.purple .val{color:var(--purple)} .kpi.red .val{color:var(--red)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
@@ -309,7 +310,7 @@ tbody tr:hover{background:#f7f9fd}
             <label>Taille chantier (consommables)<select id="f_taille" onchange="recalc()"><option value="auto">Auto</option><option value="petit">Petit</option><option value="moyen">Moyen</option><option value="gros">Gros</option></select></label>
           </div>
           <h3 style="font-size:13px;color:var(--blue);margin:16px 0 8px">➕ Matériel complémentaire — hydraulique, PAC air-eau, ballon, chambre froide, gainable</h3>
-          <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">💡 Rien n'est ajouté d'office. Les boutons « kit » pré-remplissent une liste type que tu ajustes ligne par ligne (quantité, suppression, ajout). Prix lus en direct de la base Notion « 📦 Matériel v2 » (77 articles).</div>
+          <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">💡 <span>Rien n'est ajouté d'office. Les boutons « kit » pré-remplissent une liste type que tu ajustes ligne par ligne (quantité, suppression, ajout). <span data-nt="devis">Prix du matériel : prix embarqués (07/2026), modifiables dans Base de prix.</span></span></div>
           <div class="pillbar" id="kitBar"></div>
           <div id="extraList"></div>
           <button class="btn-ghost btn-sm" onclick="addExtra()">+ Ajouter un article du catalogue</button></div>
@@ -782,21 +783,21 @@ tbody tr:hover{background:#f7f9fd}
 
       <!-- BASE DE PRIX -->
       <section class="view" id="v-prix">
-        <div class="flexhead"><div><h2>🏷️ Base de prix</h2><div class="sub">Source : base Notion « ⚙️ Tarifs automatiques 2026 » <b>en direct</b> — modifie tes prix là-bas, recharge l'app (⟳), c'est à jour. <b style="color:var(--orange)">Prix génériques à vérifier / remplacer par tes vrais prix fournisseurs.</b></div></div>
+        <div class="flexhead"><div><h2>🏷️ Base de prix</h2><div class="sub"><span data-nt="source">Source : prix embarqués (07/2026), modifiables ici.</span> <b style="color:var(--orange)">Prix génériques à vérifier / remplacer par tes vrais prix fournisseurs.</b></div></div>
           <div class="row-actions">
             <a class="btn-ghost btn-sm" style="text-decoration:none" href="https://app.notion.com/cdaad56505694680b7502cb596275c0e" target="_blank">✏️ Tarifs & forfaits ↗</a>
             <a class="btn-ghost btn-sm" style="text-decoration:none" href="https://app.notion.com/p/561996346b834f22947087ea4cb017cc" target="_blank">📦 Matériel v2 ↗</a>
             <button class="btn-pri btn-sm" onclick="editPrix()">+ Article local</button>
           </div></div>
         <div class="pillbar" id="prixCats"></div>
-        <div class="card"><div class="sub" style="margin-bottom:8px">Prix de vente HT = Prix d'achat HT ÷ (1 − marge%/100) — marge calculée <b>sur le prix de vente</b>. Un article local avec le même nom remplace le prix Notion.</div><div id="prixTable"></div></div>
+        <div class="card"><div class="sub" style="margin-bottom:8px">Prix de vente HT = Prix d'achat HT ÷ (1 − marge%/100) — marge calculée <b>sur le prix de vente</b>. Un article local avec le même nom remplace le prix <span data-nt="remplace">embarqué</span>.</div><div id="prixTable"></div></div>
       </section>
 
       <!-- PARAMETRES -->
       <section class="view" id="v-params">
         <h2>⚙️ Paramètres de chiffrage</h2>
-        <div class="warnbox">⚠️ Taux horaire : business plan = <b>45 €/h</b>, base Notion = <b>75 €/h</b>. Tu choisis le taux (45 / 75 / personnalisé) sur chaque devis. Définis ici celui pré-sélectionné par défaut.</div>
-        <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">🔄 Les tarifs (forfaits, zones, marges…) viennent de <b>Notion en direct</b>. Si tu modifies une valeur ici, elle prime sur Notion jusqu'à « Revenir aux valeurs Notion ».</div>
+        <div class="warnbox">⚠️ <span>Taux horaire : business plan = <b>45 €/h</b>, <span data-nt="taux">prix embarqués</span> = <b>75 €/h</b>. Tu choisis le taux (45 / 75 / personnalisé) sur chaque devis. Définis ici celui pré-sélectionné par défaut.</span></div>
+        <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">🔄 <span data-nt="tarifs">Les tarifs (forfaits, zones, marges…) sont les <b>prix embarqués</b> (07/2026). Si tu modifies une valeur ici, elle prime jusqu'à « Revenir aux prix embarqués ».</span></div>
         <div class="card"><h2>🏢 Mon entreprise (en-tête & pied de page du devis)</h2>
           <div class="warnbox" style="background:var(--blue-soft);border-color:#bcd3ff;color:#1d4fd0">Laisse vide ce que tu n'as pas encore (SIRET, TVA, RIB…). Rien n'est inventé : seuls les champs remplis apparaissent sur le devis.</div>
           <div class="frm" id="paramEnt"></div></div>
@@ -883,7 +884,7 @@ tbody tr:hover{background:#f7f9fd}
             <button class="btn-ghost btn-sm" onclick="pinRemove()">Désactiver le code</button>
           </div></div>
         <div class="card" id="nxaSauvParams" style="border-top:3px solid #1d5fa8"><h2>💾 Sauvegardes</h2></div><!-- P11-A : rempli par next-assistant.js (renderSauvParams), lecture seule -->
-        <div class="row-actions"><button class="btn-dark" onclick="saveParams()">💾 Enregistrer les paramètres</button><button class="btn-ghost" onclick="resetParams()">↺ Revenir aux valeurs Notion</button></div>
+        <div class="row-actions"><button class="btn-dark" onclick="saveParams()">💾 Enregistrer les paramètres</button><button class="btn-ghost" onclick="resetParams()">↺ Revenir aux <span data-nt="reset">prix embarqués</span></button></div>
       </section>
 
     </div>
@@ -1121,6 +1122,8 @@ function loadArr(k){const raw=localStorage.getItem(k);if(raw==null)return [];let
 function loadObj(k){const v=load(k,{});return (v&&typeof v==='object'&&!Array.isArray(v))?v:{};}
 function isoLocal(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function todayISO(){return isoLocal(new Date());}
+/* AF5-B : date écrite « 24/10/2026 » ; pas de date : rien ; autre texte : rendu tel quel */
+function cpDateFr(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?m[3]+'/'+m[2]+'/'+m[1]:String(s||'');}
 /* identifiant court (6 caractères) garanti UNIQUE : on vérifie qu'il n'existe pas déjà (id ou fin de numéro) avant de le donner */
 function nxIdTaken(s){try{const L=[DEVIS,CLIENTS,DEP,LOC,EQUIP,CTR,FLU];for(const a of L){if(!Array.isArray(a))continue;for(const x of a){if(!x)continue;if(x.id===s)return true;if(x.num&&String(x.num).slice(-6)===s)return true;if(Array.isArray(x.lots)&&x.lots.some(l=>l&&l.id===s))return true;}}}catch(e){}return false;}
 const uid=()=>{let s='',t=0;do{s='';while(s.length<6)s+=Math.random().toString(36).slice(2);s=s.slice(0,6).toUpperCase();t++;}while(t<30&&nxIdTaken(s));return s;};
@@ -1279,6 +1282,17 @@ function setSync(st,msg){
   if(st==='ok'){b.className='syncbanner';b.textContent='';}
   else{b.className='syncbanner warn';b.innerHTML='⚠️ Notion injoignable — prix utilisés : '+(st==='warn'?'derniers prix synchronisés (cache local).':'valeurs de secours intégrées.')+' Recharge l\'app (⟳ en haut du panneau) pour retenter. '+(msg?'<span class="sub">'+msg+'</span>':'');}
 }
+/* AF5-B (K1) : en version web les prix sont EMBARQUÉS, ils ne viennent pas de Notion ; dans Cowork, l'appli les y lit. Même condition que syncNotion, comme l'étiquette du haut. Aucun prix ne dépend de ces textes. */
+const cpPrixTxt=(web,notion)=>window.cowork&&window.cowork.callMcpTool?notion:web;
+function cpTextesNotion(){const T={devis:'Prix lus en direct de la base Notion « 📦 Matériel v2 » (77 articles).',
+    source:'Source : base Notion « ⚙️ Tarifs automatiques 2026 » <b>en direct</b> — modifie tes prix là-bas, recharge l\'app (⟳), c\'est à jour.',
+    remplace:'Notion',
+    taux:'base Notion',
+    tarifs:'Les tarifs (forfaits, zones, marges…) viennent de <b>Notion en direct</b>. Si tu modifies une valeur ici, elle prime sur Notion jusqu\'à « Revenir aux valeurs Notion ».',
+    reset:'valeurs Notion'};
+  document.querySelectorAll('[data-nt]').forEach(e=>{if(T[e.dataset.nt])e.innerHTML=T[e.dataset.nt];});TITLES.prix[1]='Tes tarifs matériel & main-d’œuvre — synchro Notion.';}
+/* AF5-B : tarifs relus : l'écran ouvert est redessiné. Le registre se redessine SUR PLACE : go('nx_docs') l'ouvrirait entier, comme le menu, et quitterait la liste « À encaisser » */
+function cpRedessin(){const v=window._curView;if(v==='wizard')recalc();else if(v==='nx_docs'&&typeof window.nxRenderDocs==='function')window.nxRenderDocs();else go(v||'dash');}
 async function syncNotion(){
   if(!(window.cowork&&window.cowork.callMcpTool)){ /* version web : prix embarqués (07/2026) + cache local modifiable */
     if(!load(LS.cache,null))save(LS.cache,WEB_TARIF);
@@ -1287,13 +1301,14 @@ async function syncNotion(){
     const d=document.getElementById('syncdot'),l=document.getElementById('synclbl');
     if(d)d.className='syncdot ok';if(l)l.textContent='Prix embarqués 07/2026 (modifiables)';
     const b=document.getElementById('syncbanner');if(b){b.className='syncbanner';b.textContent='';}
-    if(window._curView!=='wizard')go(window._curView||'dash');else recalc();
+    cpRedessin();
     return;
   }
+  cpTextesNotion();
   try{const T=await fetchTarifs();save(LS.cache,T);
     try{MATOS=await fetchMatos();save('cp2_tarif_cache2',MATOS);}catch(e2){/* cache Matériel v2 conservé */}
     applyTarif(T);setSync('ok');
-    if(window._curView!=='wizard')go(window._curView||'dash');else recalc();
+    cpRedessin();
   }catch(e){setSync(load(LS.cache,null)?'warn':'err',e.message);}
 }
 
@@ -1343,7 +1358,7 @@ const TITLES={dash:['Tableau de bord','Prépare tes devis, vérifie la marge, su
   verifier:['À vérifier','Devis à contrôler avant envoi.'],pret:['Prêts à envoyer','Devis validés, prêts pour le client.'],
   envoye:['Envoyés','En attente de réponse client.'],accepte:['Acceptés','Chantiers gagnés.'],
   tous:['Tous les devis','Toute ta base de devis.'],commander:['À commander','Matériel des chantiers signés.'],
-  clients:['Clients','Ta clientèle.'],prix:['Base de prix','Tes tarifs matériel & main-d’œuvre — synchro Notion.'],params:['Paramètres','Règle ton chiffrage.'],
+  clients:['Clients','Ta clientèle.'],prix:['Base de prix','Tes tarifs matériel & main-d’œuvre — prix embarqués, modifiables.'],params:['Paramètres','Règle ton chiffrage.'],
   dep:['Interventions','Dépannages & mises en service — factures et suivi des paiements.'],depform:['Intervention','Dépannage ou mise en service : chiffre, facture, encaisse.'],
   plan:['Planning','Chantiers, interventions, livraisons et reprises — semaine par semaine, avec ta charge en heures.'],
   recettes:['Livre des recettes','Registre chronologique de tes encaissements — obligation micro-entreprise, généré tout seul.'],
@@ -1425,10 +1440,12 @@ function renderDash(){
   const benefNet=accepted.reduce((s,d)=>s+d._c.benefNet,0);
   const margeMoy=caAccepte>0?benef/caAccepte*100:0;
   const k=[['Devis créés',a.length,'blue','📊'],['Acceptés',by('accepte').length,'good','✅'],
-   ['CA '+year+' HT (devis + interv. + loc.)',eur0(caTotal),'good','€'],['💶 ENCAISSÉ '+year,eur0(encYear),'good','💶'],['Facturé — en attente',eur0(impTot),'warn','⌛'],['dont interventions (dép.+MES)',eur0(caDepYear),'purple','🔧'],['dont locations adia',eur0(caLocYear),'blue','💨'],['Marge moyenne devis',pct(margeMoy),'good','📈'],
+   ['CA '+year+' HT (devis + interv. + loc.)',eur0(caTotal),'good','€'],['💶 ENCAISSÉ '+year,eur0(encYear),'good','💶'],['Facturé — en attente',eur0(impTot),'warn','⌛',impayes.length],['dont interventions (dép.+MES)',eur0(caDepYear),'purple','🔧'],['dont locations adia',eur0(caLocYear),'blue','💨'],['Marge moyenne devis',pct(margeMoy),'good','📈'],
    ['Bénéfice brut',eur0(benef),'good','💰'],['Net après cotis. '+cotisLbl()+' %',eur0(benefNet),'purple','🧾'],
    ['À vérifier',by('verifier').length,'warn','📋']];
-  document.getElementById('dashKpis').innerHTML=k.map(x=>`<div class="kpi ${x[2]}"><div class="lab">${x[0]}<span>${x[3]}</span></div><div class="val">${x[1]}</div></div>`).join('');
+  document.getElementById('dashKpis').innerHTML=k.map(x=>x[4]==null?`<div class="kpi ${x[2]}"><div class="lab">${x[0]}<span>${x[3]}</span></div><div class="val">${x[1]}</div></div>`
+   /* AF5-B : un vrai bouton (souris, doigt, clavier) : ouvre le registre sur « À encaisser » */
+   :`<button type="button" class="kpi ${x[2]}" id="dashDu" onclick="nxDocsAEncaisser()"><span class="lab">${x[0]}<span>${x[3]}</span></span><span class="val">${x[1]}</span><span class="sub2">${x[4]?x[4]+' facture'+(x[4]>1?'s':'')+' · voir la liste':'aucune facture'}</span></button>`).join('');
   const obj=P.objectifCA||74450; const progr=obj>0?Math.min(100,caTotal/obj*100):0; const reste=Math.max(0,obj-caTotal);
   document.getElementById('dashObjectif').innerHTML=`
     <div style="font-size:30px;font-weight:800">${eur0(caTotal)}</div>
@@ -1480,7 +1497,7 @@ function renderDash(){
      +'<div class="recap-line"><div class="lbl">🏦 À provisionner pour l\'URSSAF ('+u.q+' : '+eur0(encQ)+' encaissés × '+cotisLbl(qd)+' %)</div><div><b>'+eur0(prov)+'</b></div></div>'
      +'<div class="recap-line"><div class="lbl">📅 Prochaine déclaration '+u.q+'</div><div><b>avant le '+u.dl+'</b></div></div>'
      +(late.length?'<div style="margin-top:10px"><b style="color:var(--red)">Factures en retard (+30 j) :</b>'
-       +late.map(f=>'<div class="recap-line"><div><b>'+cpEsc(f.num)+' — '+cpEsc(f.client)+'</b><div class="sub2">émise le '+(f.date||'—')+' · '+f.days+' jours</div></div><div class="row-actions"><b>'+eur0(f.montant)+'</b><button class="iconbtn" title="Mail de rappel" onclick="mailRelancePaiement(\''+f.kind+'\',\''+f.id+'\',\''+f.which+'\')">✉️</button><button class="btn-pri btn-sm" onclick="payerFacture(\''+f.kind+'\',\''+f.id+'\',\''+f.which+'\')">💶 Payée</button></div></div>').join('')+'</div>'
+       +late.map(f=>'<div class="recap-line"><div><b>'+cpEsc(f.num)+' — '+cpEsc(f.client)+'</b><div class="sub2">émise le '+(cpEsc(cpDateFr(f.date))||'—')+' · '+f.days+' jours</div></div><div class="row-actions"><b>'+eur0(f.montant)+'</b><button class="iconbtn" title="Mail de rappel" onclick="mailRelancePaiement(\''+f.kind+'\',\''+f.id+'\',\''+f.which+'\')">✉️</button><button class="btn-pri btn-sm" onclick="payerFacture(\''+f.kind+'\',\''+f.id+'\',\''+f.which+'\')">💶 Payée</button></div></div>').join('')+'</div>'
        :'<div class="sub" style="margin-top:8px">✔ Aucune facture en retard de plus de 30 jours.</div>')
      +'</div>';
   }
@@ -1653,7 +1670,7 @@ function fillSelects(){
 }
 function onRateChange(){document.getElementById('f_rateCustom').style.display=document.getElementById('f_rateChoice').value==='custom'?'block':'none';recalc();}
 function updateWizName(){document.getElementById('wizTitle').textContent=(document.getElementById('f_cNom').value||'Sans nom');}
-function autofillClient(){const nom=document.getElementById('f_cNom').value.trim().toLowerCase();const c=CLIENTS.find(x=>(x.nom||'').toLowerCase()===nom);if(!c)return;
+function autofillClient(){const nom=cpNomCle(document.getElementById('f_cNom').value),c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(!c)return;
   document.getElementById('f_cTel').value=c.tel||'';document.getElementById('f_cMail').value=c.mail||'';document.getElementById('f_cType').value=c.type||'Particulier';document.getElementById('f_cAdr').value=c.adr||'';document.getElementById('f_cVille').value=c.ville||'';document.getElementById('f_cSiren').value=c.siren||'';
   if(c.lastZone&&P.zone[c.lastZone]!=null){const z=document.getElementById('f_zone');if(z){z.value=c.lastZone;}}
   recalc();toast('Client « '+c.nom+' » chargé'+(c.lastZone?' · zone '+c.lastZone:''));}
@@ -1839,9 +1856,10 @@ function cancelWizard(){if(confirm('Abandonner ce devis sans enregistrer ?')){cu
 /* AF1 A-N5 (03/11/2026) : une fiche client EXISTANTE garde ses coordonnées — seuls ses champs vides sont complétés (l'adresse d'un
    devis ou d'une intervention est celle du CHANTIER : pour une sous-traitance, l'adresse du donneur d'ordre devenait celle du chantier).
    Un client nouveau est créé avec les coordonnées du document. La zone (« dernière zone utilisée ») se met toujours à jour. */
-function cpCompleterClient(o){if(!o||!o.nom)return;const i=CLIENTS.findIndex(c=>(c.nom||'').toLowerCase()===String(o.nom).toLowerCase());
+/* AF5-B : un client se cherche par son nom avec cpNomCle (majuscules, espaces au bord, apostrophe) ; un nom NOUVEAU est enregistré sans espace au bord, un nom existant n'est jamais réécrit */
+function cpCompleterClient(o){const cle=cpNomCle(o&&o.nom);if(!cle)return;const i=CLIENTS.findIndex(c=>cpNomCle(c.nom)===cle);
   if(i>=0){const c=CLIENTS[i];Object.keys(o).forEach(k=>{if(k==='nom')return;if(k==='lastZone'){if(o[k])c[k]=o[k];return;}if(c[k]==null||c[k]==='')c[k]=o[k];});}
-  else{CLIENTS.push({id:uid(),notes:'',...o});}save(LS.clients,CLIENTS);}
+  else{CLIENTS.push({id:uid(),notes:'',...o,nom:String(o.nom).trim()});}save(LS.clients,CLIENTS);}
 function upsertClient(){if(!cur.cNom)return;
   cpCompleterClient({nom:cur.cNom,type:cur.cType,tel:cur.cTel,mail:cur.cMail,adr:cur.cAdr,ville:cur.cVille,siren:cur.cSiren||'',lastZone:cur.zone||''});}
 /* AF1 D0 (03/11/2026) : un devis SIGNÉ, ACCEPTÉ (accord papier compris : décision de Gabriel) ou FACTURÉ ne se modifie plus et ne se
@@ -2123,7 +2141,9 @@ function renderClients(){
   const q=(document.getElementById('csrch').value||'').toLowerCase();
   let a=CLIENTS.slice();if(q)a=a.filter(c=>(c.nom||'').toLowerCase().includes(q)||(c.ville||'').toLowerCase().includes(q));
   /* PETITS-2 (25/12/2026) : ces deux nombres ne servent qu'à l'affichage ; rangés dans la fiche (c._n, c._ca), ils faisaient passer tous les clients pour modifiés ici */
-  const nbDevis=c=>DEVIS.filter(d=>d.cNom===c.nom).length,caAccepte=c=>DEVIS.filter(d=>d.cNom===c.nom&&d.statut==='accepte').reduce((s,d)=>s+compute(d).totalHT,0);
+  /* AF5-B : comptés une fois pour toutes, par nom (cpNomCle) */
+  const parNom=new Map();DEVIS.forEach(d=>{const k=cpNomCle(d.cNom),x=parNom.get(k)||{n:0,ca:0};x.n++;if(d.statut==='accepte')x.ca+=compute(d).totalHT;parNom.set(k,x);});
+  const nbDevis=c=>(parNom.get(cpNomCle(c.nom))||{n:0}).n,caAccepte=c=>(parNom.get(cpNomCle(c.nom))||{ca:0}).ca;
   document.getElementById('clientTable').innerHTML=a.length?`<div class="scroll"><table>
    <thead><tr><th class="l">Nom</th><th class="l">Type</th><th class="l">Contact</th><th class="l">Ville</th><th>Devis</th><th>CA accepté HT</th><th></th></tr></thead>
    <tbody>${a.map(c=>`<tr>
@@ -2156,15 +2176,15 @@ function renderPrix(){
    <tbody>${a.map(p=>{const isLocal=p.src!=='notion';const overrides=isLocal&&NOTION_PRIX.some(n=>n.nom===p.nom);
      return `<tr>
      <td class="l"><b>${cpEsc(p.nom)}</b> ${p.verif?'<span class="tag verifier" style="font-size:9.5px">à vérifier</span>':''}</td>
-     <td class="l">${p.src==='notion'?'<span class="tag notion" style="font-size:9.5px">Notion</span>':overrides?'<span class="tag verifier" style="font-size:9.5px">local (remplace Notion)</span>':'<span class="tag local" style="font-size:9.5px">local</span>'}</td>
+     <td class="l">${p.src==='notion'?'<span class="tag notion" style="font-size:9.5px">'+cpPrixTxt('embarqué','Notion')+'</span>':overrides?'<span class="tag verifier" style="font-size:9.5px">local (remplace '+cpPrixTxt('le prix embarqué','Notion')+')</span>':'<span class="tag local" style="font-size:9.5px">local</span>'}</td>
      <td class="l">${cpEsc(p.cat)}</td><td class="l">${cpEsc(p.unite)}</td><td>${eur(p.achat)}</td><td>${p.marge!=null?p.marge+'%':'—'}</td><td><b>${eur(p.pv!=null?p.pv:priceVente(p.achat,p.marge))}</b></td>
-     <td><button class="iconbtn" title="${p.src==='notion'?'Créer une version locale qui remplace le prix Notion':'Modifier'}" onclick="editPrix('${p.id}')">✏️</button>
-     ${isLocal?`<button class="iconbtn d" title="${overrides?'Supprimer et revenir au prix Notion':'Supprimer'}" onclick="delPrix('${p.id}')">${overrides?'↺':'🗑'}</button>`:''}</td>
+     <td><button class="iconbtn" title="${p.src==='notion'?'Créer une version locale qui remplace le prix '+cpPrixTxt('embarqué','Notion'):'Modifier'}" onclick="editPrix('${p.id}')">✏️</button>
+     ${isLocal?`<button class="iconbtn d" title="${overrides?'Supprimer et revenir au prix '+cpPrixTxt('embarqué','Notion'):'Supprimer'}" onclick="delPrix('${p.id}')">${overrides?'↺':'🗑'}</button>`:''}</td>
    </tr>`;}).join('')}</tbody></table></div>`;
 }
 function editPrix(id){const p=id?PRIX.find(x=>x.id===id):{};
   document.getElementById('mpTitle').textContent=id?(p.src==='notion'?'Version locale de « '+p.nom+' »':'Modifier article'):'Nouvel article local';
-  document.getElementById('mpNote').innerHTML=p&&p.src==='notion'?'⚠️ Cet article vient de Notion. En enregistrant ici, tu crées une <b>version locale qui remplace le prix Notion</b> dans l\'app (icône ↺ pour revenir au prix Notion). Pour une modif durable, change plutôt le prix directement dans Notion.':'';
+  document.getElementById('mpNote').innerHTML=p&&p.src==='notion'?cpPrixTxt('Prix embarqué (07/2026). En enregistrant ici, tu crées une <b>version locale qui remplace le prix embarqué</b> (icône ↺ pour revenir au prix embarqué).','⚠️ Cet article vient de Notion. En enregistrant ici, tu crées une <b>version locale qui remplace le prix Notion</b> dans l\'app (icône ↺ pour revenir au prix Notion). Pour une modif durable, change plutôt le prix directement dans Notion.'):'';
   document.getElementById('mp_cat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
   document.getElementById('mp_id').value=(p&&p.src!=='notion'&&p.src!=='seed')?(p.id||''):'';
   document.getElementById('mp_nom').value=p.nom||'';document.getElementById('mp_cat').value=p.cat||'Consommables';document.getElementById('mp_unite').value=p.unite||'unité';document.getElementById('mp_achat').value=p.achat||0;document.getElementById('mp_marge').value=p.marge??35;document.getElementById('mp_verif').checked=!!p.verif;
@@ -2221,13 +2241,13 @@ function savePrix(){const id=document.getElementById('mp_id').value;
   save(LS.custom,customs);rebuildPrix();closeModal('mPrix');renderPrix();toast(propager.length?'Article renommé, aussi dans '+propager.length+' devis'+(stockSuivi?'':' — stock laissé sous l\'ancien nom (un devis accepté l\'utilise encore) : vérifie « À commander »'):'Article local enregistré');}
 function delPrix(id){
   const customs=load(LS.custom,[]);const p=customs.find(x=>x.id===id);
-  if(!p){toast('Les articles Notion se modifient dans Notion');return;}
+  if(!p){toast(cpPrixTxt('Crée une version locale pour modifier cet article','Les articles Notion se modifient dans Notion'));return;}
   const overrides=NOTION_PRIX.some(n=>n.nom===p.nom);
   /* C3 : l'article disparaît de la base (pas de prix Notion ou embarqué du même nom derrière) et des devis non facturés l'utilisent */
   const L=cpNomsApres(customs.filter(x=>x.id!==id)).has(p.nom)?[]:cpDevisConcernes(p.nom);
   if(L.length){if(!confirm('L\'article « '+p.nom+' » est utilisé par '+L.length+' devis non facturé'+(L.length>1?'s':'')+' :\n'+cpListeDevis(L)+'\n\nOK = supprimer quand même ('+(L.length>1?'ces devis afficheront':'ce devis affichera')+' l\'alerte : article absent de la base de prix, compté 0 €)\nAnnuler = ne rien supprimer'))return;}
-  else if(!confirm(overrides?'Supprimer la version locale et revenir au prix Notion ?':'Supprimer cet article ?'))return;
-  save(LS.custom,customs.filter(x=>x.id!==id));rebuildPrix();renderPrix();toast(overrides?'↺ Prix Notion rétabli':'Article supprimé');}
+  else if(!confirm(overrides?'Supprimer la version locale et revenir au prix '+cpPrixTxt('embarqué','Notion')+' ?':'Supprimer cet article ?'))return;
+  save(LS.custom,customs.filter(x=>x.id!==id));rebuildPrix();renderPrix();toast(overrides?'↺ Prix '+cpPrixTxt('embarqué','Notion')+' rétabli':'Article supprimé');}
 
 /* ============ PARAMS (Notion + surcharges locales) ============ */
 function selRow(label,id,val,opts){return '<label class="full">'+label+'<select id="'+id+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(String(val)===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>';}
@@ -2235,7 +2255,7 @@ function numRow(label,id,val,note){return `<label>${label}<input type="number" s
 function txtRow(label,id,val,full){return `<label class="${full?'full':''}">${label}<input type="text" id="${id}" value="${cpEsc(val||'')}"></label>`;}
 function renderParams(){
   _cpParamsRendu=true;_cpParamsDirty=false;setTimeout(()=>{_cpParamsRendu=false;_cpParamsDirty=false;},0); /* AF1 D3 : l'écran est reconstruit depuis les valeurs enregistrées */
-  const E=P.entreprise||{};
+  const E=P.entreprise||{},src=cpPrixTxt('Prix embarqués','Notion');
   document.getElementById('paramEnt').innerHTML=
     txtRow('Raison sociale','pe_nom',E.nom,true)+
     txtRow('Activité (sous-titre)','pe_act',E.activite,true)+
@@ -2257,13 +2277,13 @@ function renderParams(){
     numRow('Taux horaire par défaut (€/h)','pg_taux',P.defaultRate,'pré-sélectionné (45 et '+(P.rates[1]||75)+' dispo au choix sur le devis)')+
     numRow('Acompte par défaut (% du TTC)','pg_acpt',P.acomptePctDefaut,'demandé si tu coches « acompte » sur le devis')+
     numRow('Objectif CA annuel (€)','pg_obj',P.objectifCA,'jauge du tableau de bord — business plan : 74 450 €')+
-    numRow('Coût interne MO (€/h)','pg_cout',P.coutInterne,'déboursé réel par heure — Notion : coût interne technicien')+
+    numRow('Coût interne MO (€/h)','pg_cout',P.coutInterne,'déboursé réel par heure — '+src+' : coût interne technicien')+
     numRow('Cotisations micro — taux global (%)','pg_cotis',cotisPct(),'Calculé depuis ton profil fiscal (ci-dessous).')+
     numRow('TVA (%)','pg_tva',P.tva,'20% standard • 10% rénovation >2 ans • à vérifier')+
     numRow('Accessoires goulotte (€/m)','pg_accg',P.accGoulParM,'estimé auto au mètre — à vérifier')+
-    numRow('Consommables — petit chantier (€)','pg_cp',P.conso.petit,'Notion : visserie + imprévus')+
-    numRow('Consommables — moyen chantier (€)','pg_cm',P.conso.moyen,'Notion : visserie + imprévus')+
-    numRow('Consommables — gros chantier (€)','pg_cg',P.conso.gros,'Notion : visserie + imprévus')+
+    numRow('Consommables — petit chantier (€)','pg_cp',P.conso.petit,src+' : visserie + imprévus')+
+    numRow('Consommables — moyen chantier (€)','pg_cm',P.conso.moyen,src+' : visserie + imprévus')+
+    numRow('Consommables — gros chantier (€)','pg_cg',P.conso.gros,src+' : visserie + imprévus')+
     numRow('Frais administratifs devis (€)','pg_fadm',P.fraisAdmin)+
     numRow('Frais commande matériel (€)','pg_fcmd',P.fraisCommande);
   document.getElementById('paramForfait').innerHTML=Object.entries(P.forfait).map(([k,v])=>numRow(k,'pf_'+k,v)).join('');
@@ -2273,16 +2293,16 @@ function renderParams(){
     numRow('Tirage au vide','pt_vide',P.tests.vide)+numRow('Test azote','pt_azote',P.tests.azote)+numRow('Contrôle étanchéité','pt_etanch',P.tests.etanch)+numRow('Supplément accès difficile','pa_diff',P.acces.diff);
   document.getElementById('paramMarge').innerHTML=Object.entries(P.marges).map(([k,v])=>numRow(k==='securite'?'Marge sécurité':k,'pmg_'+k,v)).join('');
   document.getElementById('paramDep').innerHTML=
-    numRow('Taux horaire dépannage (€/h)','pd_taux',P.dep.taux,'Notion : « Taux horaire dépannage » — 75 / 80 / ce taux / perso au choix sur chaque intervention')+
+    numRow('Taux horaire dépannage (€/h)','pd_taux',P.dep.taux,src+' : « Taux horaire dépannage » — 75 / 80 / ce taux / perso au choix sur chaque intervention')+
     numRow('Forfait diagnostic (€)','pd_diag',P.dep.diag,'main-d\'œuvre de la 1re heure sur place (mode « forfait diagnostic + heures ») — le déplacement est facturé à part, selon la zone')+
     numRow('Déplacement urgent : majoration (%)','pd_urg',P.dep.urgDepl,'ajoutée au forfait déplacement de la zone quand l\'intervention est urgente (valeur de départ à ajuster)')+
     numRow('Minimum de départ (€)','pd_min',depMin(),'facturé quand tu te déplaces et que rien n\'a pu être fait (client absent, dépannage impossible), en plus du déplacement ; aussi le minimum de la main-d\'œuvre « au temps passé » — par défaut ½ h au taux dépannage')+
-    numRow('Majoration soir / samedi (%)','pd_majs',P.dep.majSoir,'Notion : « Majoration soir/samedi »')+
-    numRow('Majoration dimanche / férié (%)','pd_majd',P.dep.majDim,'Notion : « Majoration dimanche/férié »')+
+    numRow('Majoration soir / samedi (%)','pd_majs',P.dep.majSoir,src+' : « Majoration soir/samedi »')+
+    numRow('Majoration dimanche / férié (%)','pd_majd',P.dep.majDim,src+' : « Majoration dimanche/férié »')+
     numRow('Marge pièces (%)','pd_margep',P.dep.margeP,'marge sur prix de vente — pré-remplit la vente des pièces saisies à la main');
   document.getElementById('paramPannes').innerHTML=Object.entries(P.depPannes||{}).map(([k,v])=>numRow(k,'pp_'+slug(k),v)).join('');
   document.getElementById('paramMesOpt').innerHTML=
-    numRow('Prix par raccord dudgeon','pms_raccord',P.mesOpt.raccord,'Notion : « Prix raccord dudgeon » — 2 raccords par liaison, 4 par monosplit en général')+
+    numRow('Prix par raccord dudgeon','pms_raccord',P.mesOpt.raccord,src+' : « Prix raccord dudgeon » — 2 raccords par liaison, 4 par monosplit en général')+
     numRow('Appoint de fluide — MO & pesée','pms_appoint',P.mesOpt.appoint,'le fluide se facture en plus, au kg (catalogue Pièces)')+
     numRow('Mise en route seule','pms_route',P.mesOpt.miseEnRoute,'utilisée en MES « à la carte »')+
     numRow('Consommables dépannage et mise en service (forfait)','pms_conso',P.mesOpt.conso,'bande isolante, ruban, obus, bouchons, nettoyant… — ajouté tout seul à un dépannage dès qu\'une pièce est remplacée, et aux devis de réparation')+
@@ -2312,11 +2332,11 @@ function saveParams(){const g=id=>+document.getElementById(id).value;const t=id=
     if(String(cand[gp][k])!==String(PDEF[gp][k])){if(!ov[gp])ov[gp]={};ov[gp][k]=cand[gp][k];}});});
   save(LS.over,ov);rebuildP();toast('⚙️ Paramètres enregistrés');_cpParamsDirty=false;renderParams();
 }
-function resetParams(){if(!confirm('Revenir aux valeurs Notion pour tous les tarifs ? (tes infos entreprise et réglages généraux sont conservés)'))return;
+function resetParams(){if(!confirm('Revenir aux '+cpPrixTxt('prix embarqués','valeurs Notion')+' pour tous les tarifs ? (tes infos entreprise et réglages généraux sont conservés)'))return;
   const ov=load(LS.over,{});
   ['forfait','mes','zone','bras','tests','acces','conso','marges','dep','depPannes','mesOpt'].forEach(k=>delete ov[k]);
   ['coutInterne','tva','fraisAdmin','fraisCommande','accGoulParM'].forEach(k=>delete ov[k]);
-  save(LS.over,ov);rebuildP();renderParams();toast('↺ Tarifs Notion rétablis');}
+  save(LS.over,ov);rebuildP();renderParams();toast(cpPrixTxt('↺ Prix embarqués rétablis','↺ Tarifs Notion rétablis'));}
 
 /* ============ DIMENSIONNEMENT (pré-dimensionnement indicatif) ============ */
 const gv=id=>Number((document.getElementById(id)||{}).value)||0;
@@ -2479,7 +2499,7 @@ function applyItypeVis(){
 }
 function onItypeChange(){formToDep();applyItypeVis();recalcDep();}
 function onMesMode(){formToDep();applyItypeVis();recalcDep();}
-function autofillClientDep(){const nom=document.getElementById('dp_cNom').value.trim().toLowerCase();const c=CLIENTS.find(x=>(x.nom||'').toLowerCase()===nom);if(!c)return;
+function autofillClientDep(){const nom=cpNomCle(document.getElementById('dp_cNom').value),c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(!c)return;
   document.getElementById('dp_cTel').value=c.tel||'';document.getElementById('dp_cMail').value=c.mail||'';document.getElementById('dp_cType').value=c.type||'Particulier';document.getElementById('dp_cAdr').value=c.adr||'';document.getElementById('dp_cVille').value=c.ville||'';document.getElementById('dp_cSiren').value=c.siren||'';
   if(c.lastZone&&P.zone[c.lastZone]!=null){const z=document.getElementById('dp_zone');if(z){z.value=c.lastZone;recalcDep();}}
   toast('Client « '+c.nom+' » chargé'+(c.lastZone?' · zone '+c.lastZone:''));}
@@ -3120,8 +3140,8 @@ function fillLocForm(){const l=curLoc;
   document.getElementById('lc_entretien').checked=l.entretien!==false;
   document.getElementById('lc_notes').value=l.notes||'';
   renderLocItems();recalcLoc();}
-function autofillClientLoc(){const n=document.getElementById('lc_nom').value.trim().toLowerCase();
-  const c=CLIENTS.find(x=>(x.nom||'').toLowerCase()===n);if(!c)return;
+function autofillClientLoc(){const n=cpNomCle(document.getElementById('lc_nom').value);
+  const c=CLIENTS.find(x=>cpNomCle(x.nom)===n);if(!c)return;
   document.getElementById('lc_tel').value=c.tel||'';document.getElementById('lc_mail').value=c.mail||'';
   document.getElementById('lc_type').value=c.type||'Professionnel';
   document.getElementById('lc_adr').value=c.adr||'';document.getElementById('lc_ville').value=c.ville||'';
@@ -3166,8 +3186,8 @@ function recalcLoc(){if(!curLoc)return;formToLoc();const c=computeLoc(curLoc);
    '<div class="recap-line"><div class="lbl">Nettoyage / désinfection retour</div><div>'+eur(c.net)+'</div></div>'+
    '<div class="recap-line tot"><div class="lbl">TOTAL HT (TVA non applicable, 293 B)</div><div><b>'+eur(c.totalHT)+'</b></div></div>'+
    '<div class="recap-line"><div class="lbl">Caution (non encaissée)</div><div>'+eur(c.caution)+'</div></div>'+warn;}
-function locUpsertClient(l){if(!l.cNom)return;const i=CLIENTS.findIndex(c=>(c.nom||'').toLowerCase()===l.cNom.toLowerCase());
-  const o={nom:l.cNom,type:l.cType,tel:l.cTel,mail:l.cMail,adr:l.cAdr,ville:l.cVille};
+function locUpsertClient(l){const cle=cpNomCle(l.cNom);if(!cle)return;const i=CLIENTS.findIndex(c=>cpNomCle(c.nom)===cle);
+  const o={nom:i>=0?CLIENTS[i].nom:String(l.cNom).trim(),type:l.cType,tel:l.cTel,mail:l.cMail,adr:l.cAdr,ville:l.cVille};
   if(i>=0){CLIENTS[i]={...CLIENTS[i],...o};}else{CLIENTS.push({id:uid(),notes:'',...o});}save(LS.clients,CLIENTS);}
 function saveLoc(printAfter){formToLoc();
   if(!curLoc.cNom){toast('⚠ Renseigne le nom du client');return;}
@@ -3202,7 +3222,7 @@ function renderLoc(){
    a.map(l=>'<tr><td class="l"><b>'+cpEsc(l.num||'—')+'</b>'+(l.fac?'<div class="sub" style="font-size:10px">'+cpEsc(l.fac.num)+(l.fac.payeLe?' ✔ payée':' ⌛ à encaisser')+'</div>':'')+'</td>'+
     '<td class="l">'+cpEsc(l.cNom||'—')+((l.cAdr||l.cVille)?' '+mapsBtn([l.cAdr,l.cVille].filter(Boolean).join(', ')):'')+'<div class="sub" style="font-size:10.5px">'+cpEsc(l.cVille||'')+'</div></td>'+
     '<td class="l">'+(l.items||[]).map(x=>x.qte+'× '+cpEsc(x.ref)).join('<br>')+'</td>'+
-    '<td>'+(l.dateDebut||'—')+'<br>→ '+(l.dateFin||'—')+'</td>'+
+    '<td>'+(cpEsc(cpDateFr(l.dateDebut))||'—')+'<br>→ '+(cpEsc(cpDateFr(l.dateFin))||'—')+'</td>'+
     '<td>'+l._c.sem+'</td><td><b>'+eur0(l._c.totalHT)+'</b></td>'+
     '<td>'+locTag(l.statut)+'</td>'+
     '<td style="white-space:nowrap"><button class="iconbtn" title="Modifier" onclick="openLoc(\''+l.id+'\')">✏️</button>'+
@@ -3378,7 +3398,7 @@ function renderFBloc(){
   const el=document.getElementById('fBloc');if(!el)return;
   if(!cur||(cur.statut!=='accepte'&&!cur.facAcompte&&!cur.facSolde)){el.innerHTML='';return;}
   const c=compute(cur);
-  const row=(f,lbl,which)=>'<div class="recap-line"><div><b>'+lbl+' — '+cpEsc(f.num)+'</b><div class="sub2">émise le '+cpEsc(f.date)+' · '+eur(f.montant)+(f.payeLe?' · ✔ payée le '+cpEsc(f.payeLe)+' ('+cpEsc(f.mode||'—')+')':' · ⌛ en attente de paiement')+'</div></div><div class="row-actions">'
+  const row=(f,lbl,which)=>'<div class="recap-line"><div><b>'+lbl+' — '+cpEsc(f.num)+'</b><div class="sub2">'+(f.date?'émise le '+cpEsc(cpDateFr(f.date))+' · ':'')+eur(f.montant)+(f.payeLe?' · ✔ payée le '+cpEsc(f.payeLe)+' ('+cpEsc(f.mode||'—')+')':' · ⌛ en attente de paiement')+'</div></div><div class="row-actions">'
     +(f.payeLe?'<button class="iconbtn" title="Annuler l\'encaissement (enregistré par erreur)" onclick="annulerEncaissement(\'devis\',cur.id,\''+which+'\')">↺</button>':'<button class="btn-pri btn-sm" onclick="payerFacture(\'devis\',cur.id,\''+which+'\')">💶 Payée</button>')
     +'<button class="iconbtn" title="PDF" onclick="printFactureDevis(cur,\''+which+'\')">🖨️</button></div></div>';
   let h='<div class="card" style="border-top:3px solid var(--green);margin-top:14px"><h2>💰 Facturation du chantier</h2>'
@@ -3500,7 +3520,7 @@ function allImpayes(){
   DEP.forEach(x=>{if(x.statut==='facturee'&&x.facNum){const c=computeDep(x);
     out.push({kind:'dep',id:x.id,which:'',client:x.cNom||'—',num:x.facNum,montant:Math.round(c.totalHT*100)/100,date:x.facDate||'',days:age(x.facDate),mail:x.cMail||''});}});
   LOC.forEach(l=>{if(l.fac&&!l.fac.payeLe)out.push({kind:'loc',id:l.id,which:'',client:l.cNom||'—',num:l.fac.num,montant:l.fac.montant,date:l.fac.date,days:age(l.fac.date),mail:l.cMail||''});});
-  CTR.forEach(c=>{const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(c.clientNom||'').toLowerCase())||{};
+  CTR.forEach(c=>{const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
     (c.facs||[]).forEach(f=>{if(!f.payeLe)out.push({kind:'ctr',id:c.id,which:String(f.annee),client:c.clientNom||'—',num:f.num,montant:f.montant,date:f.date,days:age(f.date),mail:cl.mail||''});});});
   return out.filter(r=>!(window.nxNumEssai&&nxNumEssai(r.num))).sort((a,b)=>b.days-a.days); /* pas de relance pour un essai */
 }
@@ -3508,7 +3528,7 @@ function mailRelancePaiement(kind,id,which){
   const f=allImpayes().find(x=>x.kind===kind&&x.id===id&&x.which===which);if(!f)return;
   const E=P.entreprise||{};
   buildMail(f.mail,'Rappel — facture '+f.num+' en attente de règlement',
-'Bonjour'+(f.client!=='—'?' '+f.client:'')+',\n\nSauf erreur de notre part, la facture '+f.num+' du '+(f.date||'')+' d\'un montant de '+eur(f.montant)+' reste en attente de règlement.\n\nMerci de bien vouloir procéder au paiement à réception de ce message. Si le règlement a été effectué entre-temps, merci de ne pas tenir compte de ce rappel.\n\nPour rappel, des pénalités de retard (3 fois le taux d\'intérêt légal) sont applicables conformément aux conditions de la facture.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));
+'Bonjour'+(f.client!=='—'?' '+f.client:'')+',\n\nSauf erreur de notre part, la facture '+f.num+(f.date?' du '+cpDateFr(f.date):'')+' d\'un montant de '+eur(f.montant)+' reste en attente de règlement.\n\nMerci de bien vouloir procéder au paiement à réception de ce message. Si le règlement a été effectué entre-temps, merci de ne pas tenir compte de ce rappel.\n\nPour rappel, des pénalités de retard (3 fois le taux d\'intérêt légal) sont applicables conformément aux conditions de la facture.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));
 }
 function urssafNext(){const m=new Date().getMonth();const y=new Date().getFullYear();
   return m<3?{q:'T1',dl:'30/04/'+y}:m<6?{q:'T2',dl:'31/07/'+y}:m<9?{q:'T3',dl:'31/10/'+y}:{q:'T4',dl:'31/01/'+(y+1)};}
@@ -3599,7 +3619,7 @@ function garInfo(e){
   return {txt:'garantie jusqu\'au '+end.toLocaleDateString('fr-FR'),cls:'sub2',soon:false,over:false,end};
 }
 /* ============ CONTRATS D'ENTRETIEN ============ */
-function hasCtrActif(client){return CTR.some(c=>c.actif!==false&&(c.clientNom||'').toLowerCase()===(client||'').toLowerCase());}
+function hasCtrActif(client){return CTR.some(c=>c.actif!==false&&cpNomCle(c.clientNom)===cpNomCle(client));}
 function ctrTypeDefaults(){
   const t=document.getElementById('ct_type').value;
   if(t==='Adiabatique'){document.getElementById('ct_visites').value='2';
@@ -3667,7 +3687,7 @@ function facturerContrat(id){if(cpFactureAttend())return;const c=CTR.find(x=>x.i
   toast('🧾 Facture '+f.num+' émise');printFactureCtr(c,f);}
 function printFactureCtr(c,f){
   const E=P.entreprise||{},OR='#121417';
-  const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(c.clientNom||'').toLowerCase())||{};
+  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
   document.getElementById('devisDoc').innerHTML=`
    <div style="font-family:Arial,Helvetica,sans-serif;color:#222;max-width:780px">
    ${docTop(E,OR,IC_HAND,new Date(f.date+'T00:00:00').toLocaleDateString('fr-FR'))}
@@ -3692,12 +3712,12 @@ function printFactureCtr(c,f){
   window.print();
 }
 function mailEntretien(id){const c=CTR.find(x=>x.id===id);if(!c)return;
-  const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(c.clientNom||'').toLowerCase())||{};
+  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
   const E=P.entreprise||{};
   buildMail(cl.mail||'','Entretien '+(c.type||'')+' — planifions votre visite',
 'Bonjour '+c.clientNom+',\n\nDans le cadre de votre contrat d\'entretien '+(c.type||'')+', il est temps de planifier votre visite'+(Number(c.visites)===2?' (mise en route / hivernage selon la saison)':' annuelle')+'.\n\nJe vous propose de me communiquer vos disponibilités — l\'intervention dure environ 1 h à 1 h 30.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
 function mailProposeCtr(eqId){const e=EQUIP.find(x=>x.id===eqId);if(!e)return;
-  const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(e.client||'').toLowerCase())||{};
+  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(e.client))||{};
   const g=garInfo(e);const E=P.entreprise||{};
   buildMail(cl.mail||'','Votre '+(e.type||'équipement')+' — entretien & fin de garantie',
 'Bonjour '+e.client+',\n\nVotre '+(e.type||'équipement')+(e.marque?' '+e.marque:'')+(e.modele?' '+e.modele:'')+' installé le '+(e.datePose?new Date(e.datePose+'T00:00:00').toLocaleDateString('fr-FR'):'')+(g.end?' arrive en fin de garantie ('+g.end.toLocaleDateString('fr-FR')+')':'')+'.\n\nUn entretien régulier prolonge sa durée de vie, maintient ses performances (et sa consommation !) et permet de détecter les problèmes avant la panne. Je vous propose un contrat d\'entretien annuel — je peux vous faire une offre en fonction de votre équipement.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
@@ -3737,9 +3757,9 @@ function nextFluNum(){const y=new Date().getFullYear();let sq=load('cp2_fluseq',
 const FLU_NAT={mes:'Mise en service',entretien:'Entretien / maintenance',depannage:'Dépannage / réparation',etancheite:'Contrôle d\'étanchéité périodique',demantelement:'Démantèlement / récupération finale'};
 const FLU_CTRL={na:'Non réalisé lors de cette intervention',ok:'Réalisé — pas de fuite détectée',fuite_rep:'Fuite détectée et réparée',fuite_nonrep:'⚠ Fuite détectée NON réparée'};
 function fluEquipList(){
-  const nom=(document.getElementById('fl_client').value||'').trim().toLowerCase();
+  const nom=cpNomCle(document.getElementById('fl_client').value);
   const sel=document.getElementById('fl_equip');
-  sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>(e.client||'').toLowerCase()===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
+  sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>cpNomCle(e.client)===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
 }
 /* CORRECTIF-FLUIDES lot 5 : un fluide absent de la liste (fiche ou équipement plus ancien, plaque) y est ajouté — sinon la case se vidait et l'enregistrement effaçait le fluide */
 function cpFluOption(v){const s=document.getElementById('fl_fluide');
@@ -3835,7 +3855,7 @@ function delFlu(id){const f=FLU.find(x=>x.id===id);
 function printFicheFlu(id){
   const f=FLU.find(x=>x.id===id);if(!f)return;
   const E=P.entreprise||{};
-  const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(f.client||'').toLowerCase())||{};
+  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(f.client))||{};
   const B='#121417';
   const cell='padding:7px 10px;border:1px solid #bbb;font-size:10.5px';
   const sec=t=>'<div style="background:'+B+';color:#fff;font-weight:700;font-size:11px;padding:6px 10px;margin-top:12px">'+t+'</div>';
@@ -3985,20 +4005,20 @@ function printChecklist(){
 
 /* ============ FICHE CLIENT 360° ============ */
 function openClient360(id){window._cliId=id;go('client360');}
-function openClient360FromName(nom){const c=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(nom||'').toLowerCase());if(c)openClient360(c.id);}
+function openClient360FromName(nom){const c=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(nom));if(c)openClient360(c.id);}
 function renderClient360(){
   const el=document.getElementById('c360');if(!el)return;
   const c=CLIENTS.find(x=>x.id===window._cliId);
   if(!c){el.innerHTML='<div class="empty">Client introuvable — retourne à la liste.</div>';return;}
-  const nom=(c.nom||'').toLowerCase();
-  const devis=DEVIS.filter(d=>(d.cNom||'').toLowerCase()===nom).map(d=>({...d,_c:compute(d)}));
-  const deps=DEP.filter(x=>(x.cNom||'').toLowerCase()===nom).map(x=>({...x,_c:computeDep(x)}));
-  const locs=LOC.filter(l=>(l.cNom||'').toLowerCase()===nom).map(l=>({...l,_c:computeLoc(l)}));
-  const eqs=EQUIP.filter(e=>(e.client||'').toLowerCase()===nom);
-  const ctrs=CTR.filter(x=>(x.clientNom||'').toLowerCase()===nom);
-  const rec=allRecettes().filter(r=>(r.client||'').toLowerCase()===nom);
+  const nom=cpNomCle(c.nom);
+  const devis=DEVIS.filter(d=>cpNomCle(d.cNom)===nom).map(d=>({...d,_c:compute(d)}));
+  const deps=DEP.filter(x=>cpNomCle(x.cNom)===nom).map(x=>({...x,_c:computeDep(x)}));
+  const locs=LOC.filter(l=>cpNomCle(l.cNom)===nom).map(l=>({...l,_c:computeLoc(l)}));
+  const eqs=EQUIP.filter(e=>cpNomCle(e.client)===nom);
+  const ctrs=CTR.filter(x=>cpNomCle(x.clientNom)===nom);
+  const rec=allRecettes().filter(r=>cpNomCle(r.client)===nom);
   const enc=rec.reduce((s,r)=>s+r.montant,0);
-  const imp=allImpayes().filter(f=>(f.client||'').toLowerCase()===nom).reduce((s,f)=>s+f.montant,0);
+  const imp=allImpayes().filter(f=>cpNomCle(f.client)===nom).reduce((s,f)=>s+f.montant,0);
   const marge=devis.filter(d=>d.statut==='accepte').reduce((s,d)=>s+d._c.benefice,0);
   const st=s=>({brouillon:'Brouillon',verifier:'À vérifier',pret:'Prêt',envoye:'Envoyé',accepte:'✅ Accepté',refuse:'Refusé'})[s]||s;
   el.innerHTML=
@@ -4043,7 +4063,7 @@ function planEvents(off){
       if(l.dateDebut===iso&&l.statut!=='rendu')ev.push({i,k:'locd:'+l.id,ic:'🚚',lbl:'Livraison — '+(l.cNom||'?'),sub:(l.items||[]).map(x=>x.qte+'× '+x.ref).join(', '),h:1,adr:ad(l.cAdr,l.cVille),click:"openLoc('"+l.id+"')"});
       if(l.dateFin===iso&&l.statut!=='rendu')ev.push({i,k:'locf:'+l.id,ic:'↩️',lbl:'Reprise — '+(l.cNom||'?'),sub:(l.items||[]).map(x=>x.qte+'× '+x.ref).join(', '),h:1,adr:ad(l.cAdr,l.cVille),click:"openLoc('"+l.id+"')"});
     });
-    CTR.forEach(ct=>{if(ct.actif!==false&&ct.prochaineVisite===iso){const cl=CLIENTS.find(x=>(x.nom||'').toLowerCase()===(ct.clientNom||'').toLowerCase())||{};
+    CTR.forEach(ct=>{if(ct.actif!==false&&ct.prochaineVisite===iso){const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(ct.clientNom))||{};
       ev.push({i,k:'ctr:'+ct.id,ic:'🤝',lbl:'Entretien — '+(ct.clientNom||'?'),sub:(ct.type||'')+' · '+eur0(ct.prix||0)+'/an',h:1.5,adr:ad(cl.adr,cl.ville),click:"go('contrats')"});}});
   }
   return {ws,ev};
@@ -4079,6 +4099,8 @@ window.cpCopier=function(t){ t=String(t==null?'':t);
   function repli(){ try{ var a=document.createElement('textarea'); a.value=t; a.setAttribute('readonly',''); a.style.position='fixed'; a.style.top='-1000px'; document.body.appendChild(a); a.select(); var ok=document.execCommand&&document.execCommand('copy'); a.remove(); return !!ok; }catch(e){ return false; } }
   try{ if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function(){ return true; },function(){ return repli(); }); }catch(e){}
   return Promise.resolve(repli()); };
+/* AF5-B (K5) : signature des messages = Paramètres › « Nom et prénom de l'entrepreneur », sinon le nom de l'entreprise, puis le téléphone. sep : ' ' (SMS) ou retour à la ligne (mail) */
+function cpSignature(sep){const E=P.entreprise||{},n=x=>{const s=String(x||'').trim();return s==='—'?'':s;};return [n(E.nomEntrepreneur)||n(E.nom),n(E.tel)].filter(Boolean).join(sep);}
 function buildMail(to,subject,body){
   window.cpCopier(body);
   const a=document.createElement('a');
@@ -4300,7 +4322,9 @@ function cpEnvoiSiBesoin(){try{if(localStorage.getItem('cp2_dirty'))pushState();
    (next-raccourcis.js) au lieu de repartir sur « Ma journée ». Jamais pour un formulaire (devis, intervention). */
 function cpReload(){if(typeof window.cpTestReload==='function')return window.cpTestReload();cpGeler();try{sessionStorage.setItem('__cpRechargeAuto',String(Date.now()));const v=window._curView;
   if(typeof v==='string'&&/^[a-z0-9_]{1,40}$/.test(v)&&!/^(wizard|depform|nx_devis2|nx_scan)$/.test(v)){const o={v:v,y:Math.round(Math.max(window.scrollY||0,(document.body&&document.body.scrollTop)||0)),t:Date.now()};
-    if(v==='client360'&&/^[\w.\-]{1,80}$/.test(String(window._cliId||'')))o.c=String(window._cliId);sessionStorage.setItem('__cpVue',JSON.stringify(o));}}catch(e){}
+    if(v==='client360'&&/^[\w.\-]{1,80}$/.test(String(window._cliId||'')))o.c=String(window._cliId);
+    if(v==='nx_docs'&&(document.getElementById('nxDocsType')||{}).value==='du')o.du=1; /* AF5-B : liste « À encaisser » */
+    sessionStorage.setItem('__cpVue',JSON.stringify(o));}}catch(e){}
   if(window.nxStoreReload)return nxStoreReload();location.reload();}
 /* gel jusqu'au rechargement : les données synchronisées ne sont plus écrites (next-store, geler), plus rien n'est marqué
    à envoyer, et un voile empêche de cliquer sur l'écran d'avant (ses données en mémoire sont périmées). */

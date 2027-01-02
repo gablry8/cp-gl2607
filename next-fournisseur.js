@@ -105,7 +105,8 @@
       parts.join('\n\n')+
       (mat.length?'\n\nMatériel :\n'+mat.map(function(x){ var r=refOf(x.nom); return '- '+x.nom+' : '+fq(Math.ceil(x.qte*100)/100)+' '+x.unite+(r?' (réf. '+r+')':''); }).join('\n'):'')+
       '\n\nMerci d\'indiquer vos références exactes, le délai de livraison ou d\'enlèvement'+(parts.some(function(p){ return /Chambre froide/.test(p); })?', les plans de montage et le détail des panneaux (dimensions, épaisseur, finition)':'')+'.\n\nBien cordialement,\n\n'+
-      [E.nom&&E.nom!=='—'&&/gabriel/i.test(E.nom)?'':'Gabriel Leroy',E.nom&&E.nom!=='—'?E.nom:'',E.tel||'',E.email||E.mail||''].filter(Boolean).join('\n');
+      /* AF5-B (K5) : nom des Paramètres ; l'entrepreneur n'est répété que si l'entreprise ne porte pas déjà son nom */
+      [cpNomCle(E.nom).indexOf(cpNomCle(E.nomEntrepreneur))>=0?'':E.nomEntrepreneur,E.nom&&E.nom!=='—'?E.nom:'',E.tel||'',E.email||E.mail||''].filter(Boolean).join('\n');
     var subj='Demande de prix — '+Array.from(new Set((d.lots||[]).filter(function(l,i){ return sel[i]; }).map(function(l){ return nat(l.module).label; }))).join(' + ')+(d.cVille?' — '+d.cVille:'')+' — '+(d.num||'');
     return {subject:subj,body:body};
   }

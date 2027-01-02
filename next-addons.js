@@ -24,7 +24,7 @@
   const nxDays=(a,b)=>Math.ceil((new Date(b)-new Date(a))/86400000);
   const nxToday=()=>todayISO();
   const nxClone=o=>JSON.parse(JSON.stringify(o));
-  const nxGetClient=name=>(CLIENTS||[]).find(c=>(c.nom||'').trim().toLowerCase()===(name||'').trim().toLowerCase())||{};
+  const nxGetClient=name=>(CLIENTS||[]).find(c=>cpNomCle(c.nom)===cpNomCle(name))||{};
 
   let nxTasks=nxLoad(NX_KEYS.tasks,[]);
   let nxTrash=nxLoad(NX_KEYS.trash,[]);
@@ -159,7 +159,8 @@
     const docs=nxAllDocs(), sansPdf=typeof window.nxEmisSansPdf==='function'?window.nxEmisSansPdf():{};
     const years=[...new Set(docs.map(d=>(d.date||'').slice(0,4)).filter(Boolean))].sort().reverse();
     const y=(document.getElementById('nxDocsYear')||{}).value||years[0]||String(new Date().getFullYear());
-    const ty=(document.getElementById('nxDocsType')||{}).value||'';
+    const ty=window._nxDocsTy||(document.getElementById('nxDocsType')||{}).value||'';window._nxDocsTy='';
+    const du=ty==='du'?nxDocsDus():null; /* AF5-B : filtre « À encaisser », toutes les années, d'après allImpayes() seule */
     const tri=(document.getElementById('nxDocsTri')||{}).value||'num';
     /* recherche, filtres et tri portent sur TOUS les documents ; seul l'affichage est limité (NX_DOCS_PAGE lignes, puis « Afficher plus ») */
     const q=nxDocsNorm(window._nxDocsQ||''), mots=q?q.split(' '):[];
@@ -167,38 +168,62 @@
     const anneeOk=d=>y==='*'||(d.date||'').slice(0,4)===y;
     let rows=docs.filter(d=>anneeOk(d)&&(!ty||d.type===ty)&&trouve(d));
     const ailleurs=mots.length&&y!=='*'?docs.filter(d=>!anneeOk(d)&&(!ty||d.type===ty)&&trouve(d)).length:0;
+    /* AF5-B : trier D'ABORD, couper ensuite (la coupe passait avant le tri : l'affichage restait dans l'ordre de départ) ; à égalité, par numéro */
+    const parNum=(a,b)=>String(a.num).localeCompare(String(b.num),undefined,{numeric:true});
+    rows.sort((a,b)=>(tri==='date'?String(b.date||'').localeCompare(String(a.date||'')):tri==='montant'?(b.montant||0)-(a.montant||0):0)||parNum(a,b));
+    if(du)rows=du.filter(f=>!mots.length||mots.every(m=>nxDocsNorm([f.num,f.client,f.date?nxDate(f.date):''].join(' ')).indexOf(m)>=0));
     const max=Math.max(NX_DOCS_PAGE,window._nxDocsMax||NX_DOCS_PAGE), vus=rows.slice(0,max);
-    rows.sort((a,b)=>tri==='date'?((b.date||'')<(a.date||'')?-1:1):tri==='montant'?((b.montant||0)-(a.montant||0)):String(a.num).localeCompare(String(b.num),undefined,{numeric:true}));
     const chk=nxSerieCheck(docs.filter(d=>d.type==='Facture').map(d=>d.num));
     const chkL=nxSerieCheck(docs.filter(d=>d.type==='Contrat location').map(d=>d.num));
     const chkA=nxSerieCheck(docs.filter(d=>d.type==='Avoir').map(d=>d.num));
-    const nFac=docs.filter(d=>d.type==='Facture'&&anneeOk(d));
-    const att=nFac.filter(d=>d.statut.indexOf('encaisser')>=0);
+    const nFac=docs.filter(d=>d.type==='Facture'&&anneeOk(d)), att=du||nxDocsDus(); /* AF5-B : « À encaisser » = la tuile du tableau de bord, toutes années */
+    const plus=rows.length>vus.length?'<div class="row-actions" style="justify-content:center;margin:12px 0"><button class="btn-ghost" id="nxDocsPlus" onclick="window._nxDocsMax='+(vus.length+NX_DOCS_PAGE)+';nxRenderDocs()">Afficher plus ('+(rows.length-vus.length)+' autres)</button></div>':'';
     box.innerHTML=
-     '<div class="next-hero"><h2>📁 Registre des documents</h2><p>Chaque numéro à sa place : devis DV-, factures F- (série continue commune : chantiers, interventions, locations, entretien), contrats L-, fiches fluides FF-. Le registre contrôle la continuité tout seul.</p></div>'
+     (du?'<div class="next-hero"><h2 id="nxDuTitre">⌛ À encaisser</h2><p id="nxDuTotal">'+(du.length?'<b>'+du.length+' facture'+(du.length>1?'s':'')+' · '+eur0(du.reduce((s,f)=>s+f.montant,0))+'</b>, toutes années confondues, la plus ancienne d\'abord.':'Aucune facture à encaisser : tout est payé.')+'</p></div>'
+      :'<div class="next-hero"><h2>📁 Registre des documents</h2><p>Chaque numéro à sa place : devis DV-, factures F- (série continue commune : chantiers, interventions, locations, entretien), contrats L-, fiches fluides FF-. Le registre contrôle la continuité tout seul.</p></div>')
      +(chk.gaps.length?'<div class="warnbox" style="border-color:var(--red);color:var(--red)">🚨 <b>Trous dans la série de factures :</b> '+chk.gaps.join(', ')+'. Une série de factures doit être CONTINUE (obligation comptable). Une facture ratée ne se supprime pas : elle s\'annule par un avoir et garde son numéro. Vérifie la corbeille (Sécurité & corbeille) pour restaurer.</div>':'')
      +(chk.dups.length?'<div class="warnbox" style="border-color:var(--red);color:var(--red)">🚨 <b>Numéros de facture en DOUBLE :</b> '+chk.dups.join(', ')+' — à corriger immédiatement.</div>':'')
      +(chkL.dups.length?'<div class="warnbox">⚠ Contrats de location en double : '+chkL.dups.join(', ')+'</div>':'')
      +(chkA.gaps.length||chkA.dups.length?'<div class="warnbox" style="border-color:var(--red);color:var(--red)">🚨 <b>Série d\'avoirs :</b> '+(chkA.gaps.length?'manquants '+chkA.gaps.join(', '):'')+(chkA.dups.length?' en double '+chkA.dups.join(', '):'')+'</div>':'')
-     +(!chk.gaps.length&&!chk.dups.length?'<div class="warnbox" style="background:var(--green-soft);border-color:#b7e3c6;color:#0f6b39">✅ Séries de numéros propres : aucune facture manquante, aucun doublon.</div>':'')
-     +'<div class="kpis">'
+     +(!du&&!chk.gaps.length&&!chk.dups.length?'<div class="warnbox" style="background:var(--green-soft);border-color:#b7e3c6;color:#0f6b39">✅ Séries de numéros propres : aucune facture manquante, aucun doublon.</div>':'')
+     +(du?'':'<div class="kpis">'
      +'<div class="kpi blue"><div class="lab">Documents '+(y||'—')+'<span>📁</span></div><div class="val">'+rows.length+'</div></div>'
      +'<div class="kpi good"><div class="lab">Factures '+(y||'—')+'<span>🧾</span></div><div class="val">'+nFac.length+'</div></div>'
-     +'<div class="kpi warn"><div class="lab">À encaisser<span>⌛</span></div><div class="val">'+att.length+' ('+eur0(att.reduce((s,d)=>s+(d.montant||0),0))+')</div></div></div>'
+     +'<button type="button" class="kpi warn" onclick="nxDocsAEncaisser()"><span class="lab">À encaisser (toutes années)<span>⌛</span></span><span class="val">'+att.length+' ('+eur0(att.reduce((s,f)=>s+f.montant,0))+')</span><span class="sub2">voir la liste</span></button></div>')
      +'<div class="card"><div class="row-actions" style="margin-bottom:10px">'
      +'<input id="nxDocsQ" type="search" placeholder="🔎 N°, client, statut…" style="max-width:220px" value="'+nxEsc(window._nxDocsQ||'')+'" oninput="nxDocsRecherche(this.value)">'
-     +'<select id="nxDocsYear" style="max-width:150px" onchange="window._nxDocsMax=0;nxRenderDocs()"><option value="*"'+(y==='*'?' selected':'')+'>Toutes les années</option>'+years.map(x=>'<option'+(x===y?' selected':'')+'>'+x+'</option>').join('')+'</select>'
-     +'<select id="nxDocsType" style="max-width:170px" onchange="window._nxDocsMax=0;nxRenderDocs()"><option value=""'+(ty===''?' selected':'')+'>Tous les types</option>'+['Devis','Facture','Avoir','Contrat location','Fiche fluides'].map(t=>'<option'+(t===ty?' selected':'')+'>'+t+'</option>').join('')+'</select>'
-     +'<select id="nxDocsTri" style="max-width:150px" onchange="window._nxDocsMax=0;nxRenderDocs()"><option value="num"'+(tri==='num'?' selected':'')+'>Tri : n° croissant</option><option value="date"'+(tri==='date'?' selected':'')+'>Tri : plus récents</option><option value="montant"'+(tri==='montant'?' selected':'')+'>Tri : montant ↓</option></select>'
-     +'<button class="btn-ghost btn-sm" onclick="nxExportDocsCSV()">📊 Export CSV du registre</button></div>'
-     +'<div class="sub" id="nxDocsCompte" style="margin-bottom:6px">'+rows.length+' document(s)'+(rows.length>vus.length?' — '+vus.length+' affichés':'')+(ailleurs?' · '+ailleurs+' autre(s) résultat(s) dans d\'autres années : choisis « Toutes les années »':'')+'</div>'
-     +(rows.length?'<div class="scroll"><table><thead><tr><th class="l">N°</th><th class="l">Type</th><th class="l">Date</th><th class="l">Client</th><th>Montant HT</th><th class="l">Statut</th></tr></thead><tbody>'
+     +'<select id="nxDocsYear" style="max-width:150px'+(du?';display:none':'')+'" onchange="window._nxDocsMax=0;nxRenderDocs()"><option value="*"'+(y==='*'?' selected':'')+'>Toutes les années</option>'+years.map(x=>'<option'+(x===y?' selected':'')+'>'+x+'</option>').join('')+'</select>'
+     +'<select id="nxDocsType" style="max-width:170px" onchange="window._nxDocsMax=0;nxRenderDocs()"><option value=""'+(ty===''?' selected':'')+'>Tous les types</option><option value="du"'+(du?' selected':'')+'>⌛ À encaisser</option>'+['Devis','Facture','Avoir','Contrat location','Fiche fluides'].map(t=>'<option'+(t===ty?' selected':'')+'>'+t+'</option>').join('')+'</select>'
+     +'<select id="nxDocsTri" style="max-width:150px'+(du?';display:none':'')+'" onchange="window._nxDocsMax=0;nxRenderDocs()"><option value="num"'+(tri==='num'?' selected':'')+'>Tri : n° croissant</option><option value="date"'+(tri==='date'?' selected':'')+'>Tri : plus récents</option><option value="montant"'+(tri==='montant'?' selected':'')+'>Tri : montant ↓</option></select>'
+     +'<button class="btn-ghost btn-sm"'+(du?' style="display:none"':'')+' onclick="nxExportDocsCSV()">📊 Export CSV du registre</button></div>'
+     +'<div class="sub" id="nxDocsCompte" style="margin-bottom:6px">'+(du?(rows.length===du.length?rows.length:rows.length+' sur '+du.length)+' facture(s) à encaisser':rows.length+' document(s)')+(rows.length>vus.length?' — '+vus.length+' affichés':'')+(ailleurs&&!du?' · '+ailleurs+' autre(s) résultat(s) dans d\'autres années : choisis « Toutes les années »':'')+'</div>'
+     +(du?nxDocsDusHtml(vus,docs,sansPdf,du.length)+plus:rows.length?'<div class="scroll"><table><thead><tr><th class="l">N°</th><th class="l">Type</th><th class="l">Date</th><th class="l">Client</th><th>Montant HT</th><th class="l">Statut</th></tr></thead><tbody>'
        +vus.map(d=>'<tr style="cursor:pointer" onclick="'+d.open+'"><td class="l"><b>'+nxEsc(d.num||'—')+'</b></td><td class="l">'+nxEsc(d.stype||d.type)+'</td><td class="l">'+(d.date?nxDate(d.date):'—')+'</td><td class="l">'+nxEsc(d.client)+'</td><td>'+(d.montant!=null?eur(d.montant):'—')+'</td><td class="l">'+nxEsc(d.statut)+nxSansPdf(sansPdf[d.num])+'</td></tr>').join('')
        +'</tbody></table></div>'
-       +(rows.length>vus.length?'<div class="row-actions" style="justify-content:center;margin:12px 0"><button class="btn-ghost" id="nxDocsPlus" onclick="window._nxDocsMax='+(vus.length+NX_DOCS_PAGE)+';nxRenderDocs()">Afficher plus ('+(rows.length-vus.length)+' autres)</button></div>':'')
+       +plus
        +'<div class="sub" style="margin-top:8px">Clique une ligne pour ouvrir le document. Astuce classement PC : enregistre chaque PDF sous « N°_Client.pdf » (ex. F-2026-012_GarageMartin.pdf) dans le dossier GL_Entreprise correspondant.</div>'
        :'<div class="next-empty">Aucun document pour ce filtre.</div>')+'</div>';
   }
+  /* AF5-B — « QUI ME DOIT QUOI » : même source que la tuile « Facturé — en attente » (allImpayes : avoirs déduits, essais exclus, la plus ancienne d'abord).
+     Aucun calcul ici : le montant affiché est celui d'allImpayes(). */
+  function nxDocsDus(){return typeof window.allImpayes==='function'?window.allImpayes():[];}
+  function nxDocsDepuis(f){return !f.date?'date inconnue':f.days<0?'datée du '+nxDate(f.date):f.days===0?'facturée aujourd\'hui':'depuis '+f.days+' jour'+(f.days>1?'s':'');}
+  function nxDocsDusHtml(vus,docs,sansPdf,total){
+    if(!vus.length)return '<div class="next-empty">'+(total?'Aucune facture à encaisser ne correspond à ta recherche.':'Aucune facture à encaisser : tout est payé.')+'</div>';
+    const genre={};docs.forEach(d=>{if(d.type==='Facture')genre[d.num]=d.stype||d.type;});
+    const cle=f=>' data-kind="'+nxEsc(f.kind)+'" data-id="'+nxEsc(f.id)+'" data-which="'+nxEsc(f.which)+'"';
+    return '<div id="nxDuListe">'+vus.map(f=>'<div class="recap-line nxdu" data-num="'+nxEsc(f.num)+'" style="flex-wrap:wrap;gap:8px;align-items:center;padding:11px 0"><div style="flex:1 1 190px;min-width:0;overflow-wrap:anywhere"><b>'+nxEsc(f.client)+'</b>'
+      +'<div class="sub2">'+nxEsc(f.num)+' · '+nxEsc(genre[f.num]||'Facture')+(f.avoir?' · avoir de '+eur(f.avoir)+' déduit':'')+'</div>'+nxSansPdf(sansPdf[f.num])+'</div>'
+      +'<div style="text-align:right"><b>'+eur(f.montant)+'</b><div class="sub2">'+nxDocsDepuis(f)+'</div></div>'
+      +'<div class="row-actions"><button type="button" class="btn-pri btn-sm"'+cle(f)+' onclick="mailRelancePaiement(this.dataset.kind,this.dataset.id,this.dataset.which)">✉️ Relancer</button>'
+      +'<button type="button" class="btn-ghost btn-sm"'+cle(f)+' onclick="nxDocsOuvrir(this.dataset.kind,this.dataset.id)">Ouvrir</button></div></div>').join('')+'</div>';
+  }
+  /* mêmes écrans que les lignes du registre : le devis, l'intervention, la liste des locations, celle des contrats */
+  function nxDocsOuvrir(kind,id){if(kind==='devis')openDevis(id);else if(kind==='dep')openDep(id);else go(kind==='loc'?'loc':'contrats');}
+  /* la tuile du tableau de bord, « Objectifs » et « Ma journée » ouvrent cette liste, sans recherche restée d'avant */
+  function nxDocsAEncaisser(){window._nxDocsTy='du';window._nxDocsQ='';window._nxDocsMax=0;go('nx_docs');window.scrollTo(0,0);document.body.scrollTop=0;} /* sur téléphone, c'est <body> qui défile */
+  /* partout ailleurs (menu, recherche d'écran, « voir le registre ») : registre entier, sans le type ni la recherche restés dans la page */
+  function nxDocsEntier(){const t=document.getElementById('nxDocsType');if(t)t.value='';clearTimeout(window._nxDocsT);window._nxDocsQ='';window._nxDocsMax=0;}
   function nxDocsNorm(s){ return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); }
   /* recherche : relance l'affichage après une courte pause et garde le curseur dans le champ */
   function nxDocsRecherche(v){
@@ -216,7 +241,7 @@
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ClimPilot_registre_documents_'+nxToday()+'.csv';a.click();
     nxToast('📁 Registre exporté — archive-le avec ta compta','ok');
   }
-  Object.assign(window,{nxRenderDocs,nxExportDocsCSV,nxDocsRecherche});
+  Object.assign(window,{nxRenderDocs,nxExportDocsCSV,nxDocsRecherche,nxDocsAEncaisser,nxDocsOuvrir});
 
   const nxRenderers={
     nx_cockpit:nxRenderCockpit,nx_tasks:nxRenderTasks,nx_templates:nxRenderTemplates,
@@ -227,6 +252,7 @@
     const original=go;
     window.go=function(v){
       if(v==='nx_cockpit')v='dash'; /* le Cockpit est fondu dans le tableau de bord */
+      if(v==='nx_docs'&&!window._nxDocsTy)nxDocsEntier();
       original(v);
       if(nxRenderers[v])nxRenderers[v]();
       if(v==='dash'){nxRenderDashStrip();nxRenderDashPilot();}
