@@ -329,6 +329,27 @@ for (const abandon of [false, true]) essai(4, 'AR4v — ' + (abandon ? 'abandon'
       await p.tap('#logContinuer', { timeout: 2000 }).catch((e) => cons.push('pas de bouton')); await p.waitForTimeout(1200); const d = await voir(); r(N + '« Continuer ici » : connecté, session gardée sur l\'appareil, état lu', d.sess && !d.login && d.garde === 1 && !d.onglet && donnees4() > 0, [d, vus.slice(-4)]); }
     const t = cons.join('\n'); r(N + 'rien de secret dans la console, aucune erreur', ![NEUF, J.split('.')[1], 'rt-essai', COMPTE4].some((m) => t.includes(m)) && !/PAGEERR|Content Security/.test(t), cons.filter((x) => /PAGEERR|Security|pas de|absent/.test(x))); } finally { await ctx.close(); } });
 
+/* ================= AR5 — LECTURE DE PLAQUE (textes inventés) ================= */
+const LIRE = (A) => (t, type) => A.p.evaluate(([t, type]) => window.__lirePlaque(t, type), [t, type || 'equip']);
+/* nxParseOCR n'est pas publique : elle est lue par la vraie fenêtre « Scanner la plaque », avec un moteur de lecture qui rend le texte du test */
+const poser = (A) => A.p.evaluate(() => { window.__lirePlaque = async (t, type) => { window.Tesseract = { recognize: async () => ({ data: { text: t } }) }; const cible = type === 'fluide' ? 'fluide' : 'equip'; if (cible === 'equip') openEquip(); else openFlu(); nxOpenScanner(cible);
+  const dt = new DataTransfer(); dt.items.add(new File(['x'], 'plaque.png', { type: 'image/png' })); const i = document.getElementById('nxCtxOcrFile'); i.files = dt.files; i.onchange(); await nxRunContextOCR();
+  const o = {}; document.querySelectorAll('#nxCtxOcrFound [data-nx-ocr-field]').forEach((e) => { o[e.dataset.nxOcrField] = e.value; }); nxApplyContextOCR(); o.cases = cible === 'equip' ? ['eq_modele', 'eq_serie', 'eq_fluide', 'eq_charge'].map((x) => document.getElementById(x).value) : [document.getElementById('fl_fluide').value]; closeModal(cible === 'equip' ? 'mEquip' : 'mFlu'); return o; }; });
+const LISTE5 = ['R32', 'R410A', 'R407C', 'R404A', 'R134a', 'R290', 'R600a', 'R448A', 'R449A', 'R452A', 'R454B', 'R513A', 'R744', 'R1234yf', 'R22'];
+essai(5, 'AR5', async (O) => { const N = 'AR5 — plaque : ', A = await O('pc', {}); await poser(A); const L = LIRE(A), champs = (o) => [o.modele, o.serie, o.fluide, o.charge];
+  const cas = async (nom, t, attendu) => { const o = await L(t); r(N + nom, j(champs(o)) === j(attendu), [t, champs(o)]); };
+  await cas('déjà lue avant (1)', 'DAIKIN MODEL RXM35 SERIAL AB12345 REFRIGERANT R32 FACTORY CHARGE 1.25 kg', ['RXM35', 'AB12345', 'R32', '1.25']);
+  await cas('déjà lue avant (2)', 'Atlantic Référence : 873012\nN° de série : E0451-22\nFluide R410A charge 0,95 kg', ['873012', 'E0451-22', 'R410A', '0.95']);
+  await cas('« MODEL NAME: » n\'est plus pris pour le modèle', 'FICTIVE AIR\nMODEL NAME: RXM35\nREFRIGERANT R-32 0.85 kg', ['RXM35', '', 'R32', '0.85']);
+  await cas('« MODEL No. », « SERIAL NUMBER », « R 32 »', 'MODEL No. AB-25XZ/1\nSERIAL NUMBER: 0012345\nGAS R 32', ['AB-25XZ/1', '0012345', 'R32', '']);
+  await cas('étiquettes en deux langues', 'MODEL NAME / NOM DU MODELE : FTX25\nS/N : J004411\nR-410 A 1,1 kg', ['FTX25', 'J004411', 'R410A', '1.1']);
+  await cas('étiquette sans valeur, puis la bonne', 'TYPE SPLIT\nTYPE 220-240V\nMODEL MSZ-35B', ['MSZ-35B', '', '', '']);
+  await cas('« REFRIGERANT TYPE R-32 » : un fluide n\'est pas un modèle', 'REFRIGERANT TYPE R32 SERIAL No', ['', '', 'R32', '']);
+  await cas('douteux : modèle sans chiffre, numéro absent, deux fluides → vides', 'MODEL SERIAL NO. MADE IN\nUSE R32 OR R410A ONLY', ['', '', '', '']);
+  await cas('« R 32 » dans une mesure ou une référence : pas un fluide', 'RAYON R 32 mm  KIT AB-R-32-5  PIECE XR 32', ['', '', '', '']);
+  const mal = []; for (const f of LISTE5) { const m = f.match(/^R(\d+)(\D*)$/); for (const e of [f, f.toUpperCase(), 'R-' + m[1] + m[2], 'R ' + m[1] + m[2], m[2] ? 'R ' + m[1] + ' ' + m[2] : 'R - ' + m[1]]) { const o = await L('MODEL ZZ100 REFRIGERANT ' + e + ' 1.20 kg'); if (o.fluide !== f || o.cases[2] !== f || o.charge !== '1.2') mal.push([e, o.fluide, o.cases[2], o.charge]); } const q = await L('GAS R-' + m[1] + m[2] + ' 1.20 kg', 'fluide'); if (q.cases[0] !== f) mal.push(['fiche fluide', f, q.cases[0]]); }
+  r(N + 'les ' + LISTE5.length + ' fluides de l\'appli, collés, avec tiret ou avec espace, arrivent dans la case de l\'équipement et de la fiche fluide', !mal.length, mal.slice(0, 12)); });
+
 /*__SUITE__*/
 await Promise.all([1, 2, 3].map(async () => { while (essais.length) await essais.shift()(); }));
 await fermerNavigateur(); await closeBrowser();

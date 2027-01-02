@@ -3806,7 +3806,7 @@ function fluEquipList(){
   sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>cpClientCle(e.client,index)===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
 }
 /* CORRECTIF-FLUIDES lot 5 : un fluide absent de la liste (fiche ou équipement plus ancien, plaque) y est ajouté — sinon la case se vidait et l'enregistrement effaçait le fluide */
-function cpFluOption(v){const s=document.getElementById('fl_fluide');
+function cpFluOption(v,id){const s=document.getElementById(id||'fl_fluide'); /* PETITS-4 : sert aussi à « Mon équipement » (eq_fluide), plaque lue */
   if(v&&s&&![...s.options].some(o=>o.value===v)){const o=document.createElement('option');o.textContent=o.value=v;s.insertBefore(o,s.lastElementChild);}
   return v;}
 function fluEquipPick(){
