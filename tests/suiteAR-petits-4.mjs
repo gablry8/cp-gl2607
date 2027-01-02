@@ -2,7 +2,7 @@
 //  AR1 : un écran s'ouvre en haut ; une liste quittée par une ligne se retrouve au même endroit. AR2 : avoir partiel, dates, mention de franchise, taux horaires.
 //  AR3 : client renommé. AR4 : mot de passe oublié (serveur d'authentification simulé). AR5 : lecture de plaque (nxParseOCR).
 // Banc : tests/banc-appareils.mjs (vrai démarrage de l'appli, serveur commun simulé). Horloge tirée de REF (jamais la vraie date). PC 1300 px et iPhone 390 × 664. Données fictives. Aucun réseau.
-import { rec, RES, REF, SEED } from './lib.mjs';
+import { rec, RES, REF, SEED, getBrowser, closeBrowser } from './lib.mjs';
 import { ecrireResultats } from './env.mjs';
 import { serveurCommun, appareil, calme, lire, couper, retablir, jsonb, fermerNavigateur } from './banc-appareils.mjs';
 const G = 'Petits lots (PETITS-4)', j = (o) => JSON.stringify(o), HEURE = 3600000;
@@ -233,8 +233,104 @@ essai(3, 'AR3f', async (O) => { const N = 'AR3f — fusion d\'une fiche : ', A =
   const mm = await f(B, { ...B, tel: '3' }, { ...B, tel: '2' }); r(N + 'même champ changé des deux côtés : l\'appareil actuel gagne, comme avant ; pas de champ ajouté', mm.tel === '3' && !('anciensNoms' in mm), mm);
   const sb = await f(null, B, { ...B, nom: 'B', anciensNoms: ['A'] }), sc = await f(null, { ...B, nom: 'B', anciensNoms: ['A'] }, B); r(N + 'sans dernière version commune : le renommage reste, des deux côtés', sb.nom === 'B' && sc.nom === 'B' && j(sb.anciensNoms) === j(['A']) && j(sc.anciensNoms) === j(['A']), [sb, sc]); });
 
+/* ================= AR4 — MOT DE PASSE OUBLIÉ ================= */
+const NEUF = 'une phrase neuve et longue', CLE_LIEN = '__cpLienMdp', CLE_S = '__essai_session';
+/* un appareil qui ouvre une adresse ; connecte : il était déjà connecté. Journal complet de la console gardé */
+const arrive = (L) => async (dev, o) => { const S = o.S || serveurCommun(REF.horloge, { auth: {} }), V1 = new Date(Date.parse(REF.horloge) - HEURE).toISOString(); if (!S.etat) S.etat = { data: jsonb(K.data), updated_at: V1 };
+  const A = await appareil(S, dev, { mobile: !!o.tel, connecte: !!o.connecte, horloge: REF.horloge, attente: 1500, adresse: typeof o.adresse === 'function' ? o.adresse(S, dev) : o.adresse || '', contexte: Object.assign({ serviceWorkers: 'block' }, o.tel ? { viewport: { width: 390, height: 664 } } : {}),
+    avant: async (p) => { L[dev] = []; p.on('console', (m) => L[dev].push(m.text())); if (o.coupe) S.coupe[dev] = true; await p.addInitScript((D) => { if (localStorage.getItem('__ar')) return; localStorage.setItem('__ar', '1'); Object.entries(D).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))); }, Object.assign({}, K.data, { cp2_sync: { lastRemote: V1 }, cp2_sync_base: K.data })); } });
+  A.S = S; A.log = L[dev]; await A.p.waitForFunction(() => window.nxStore && nxStore.ready, null, { timeout: 15000 }); await pause(A, 500); return A; };
+const vu4 = (A) => A.p.evaluate(([CLE_LIEN, CLE_S]) => { const on = (i) => { const e = document.getElementById(i); return !!(e && e.getClientRects().length); }, T = (i) => (document.getElementById(i) || {}).innerText || '';
+  return { login: on('loginScreen'), mdp: on('logNouv1'), entree: on('logPass'), code: on('logCode'), fini: on('logContinuer'), sansCo: on('logSansCo'), oubli: on('logOubli'), msg: T('logMsg'), info: on('logInfo') ? T('logInfo') : '', texte: T('loginScreen'), sess: !!window.SESS, repere: sessionStorage.getItem(CLE_LIEN), onglet: !!sessionStorage.getItem(CLE_S), garde: !!localStorage.getItem(CLE_S), hash: location.hash, q: location.search }; }, [CLE_LIEN, CLE_S]);
+const etat4 = (A) => A.S.journal.filter((x) => x.dev === A.dev && (x.nom === 'climpilot_state' || x.nom === 'cp_state_push')).length;
+const taper = async (A, a, b) => { try { await A.p.fill('#logNouv1', a, { timeout: 2000 }); await A.p.fill('#logNouv2', b == null ? a : b, { timeout: 2000 }); } catch (e) { return 'champ absent'; } const c = await clic(A, '#logNouvBtn'); await pause(A, 350); return c; };
+const demander = async (A, em) => { await A.p.fill('#logEmail', em); await clic(A, '#logOubli'); await pause(A, 350); return vu4(A); };
+const donnees = (A) => A.p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter((k) => /^cp2_(clients|devis|dep|loc|contrats)$|^climpilot/.test(k)).sort().map((k) => [k, localStorage.getItem(k)])));
+/* rien de secret dans la console ni sur l'écran */
+const muet = (A, mots) => { const t = A.log.join('\n') + '\n' + A.errs.join('\n'); return mots.filter((m) => t.includes(m)); };
+const essai4 = (nom, f) => { const L = {}; essai(4, nom, async (O) => f((dev, o) => O(dev, Object.assign({}, o, { ouvrir: arrive(L) })))); };
+const COMPTE4 = 'essai@exemple.invalid';
+
+for (const [F, tel] of FORMATS) essai4('AR4a — ' + F, async (O) => { const N = `AR4a — ${F} : `, A = await O(tel ? 'tel' : 'pc', { tel, adresse: '?essai=1' }), S = A.S, a = await vu4(A), em = S.auth.compte.email;
+  r(N + '« Mot de passe oublié ? » à la place du renvoi vers Supabase', a.entree && a.oubli && /Mot de passe oublié \?/.test(a.texte) && !/Supabase/.test(a.texte), a);
+  const vide = await demander(A, ''); r(N + 'adresse vide : message, rien ne part', /Tape ton adresse e-mail/.test(vide.msg) && !S.auth.demandes.length, vide.msg);
+  const mal = await demander(A, 'sans-arobase'); r(N + 'adresse incomplète : message, rien ne part', /incomplète/.test(mal.msg) && !S.auth.demandes.length, mal.msg);
+  const b = await demander(A, em), c = await demander(A, 'personne@exemple.invalid'), u = new URL(A.p.url());
+  r(N + 'même réponse que le compte existe ou non', b.info && b.info === c.info && !b.msg && !c.msg && /Si un compte existe/.test(b.info) && j(S.auth.demandes.map((x) => x.parti)) === '[true,false]', [b.info, c.info, S.auth.demandes]);
+  r(N + 'le lien ramène à l\'adresse de la page, sans # ni ?', S.auth.demandes.length === 2 && S.auth.demandes.every((x) => x.redirectTo === u.origin + u.pathname && !/[?#]/.test(x.redirectTo)), S.auth.demandes);
+  S.auth.injecter('recover', S.auth.erreur(429, 'over_email_send_rate_limit', 'email rate limit exceeded')); const d = await demander(A, em); r(N + 'trop de demandes (429) : message simple', /Trop de demandes/.test(d.msg) && !d.info, d);
+  S.auth.injecter('recover', S.auth.erreur(400, 'email_address_invalid', 'Email address "' + em + '" is invalid')); const e = await demander(A, em); r(N + 'autre refus : message sans l\'adresse e-mail', /refusé la demande \(HTTP 400\)/.test(e.msg) && !e.msg.includes(em), e.msg);
+  S.coupe[A.dev] = true; const f = await demander(A, em); r(N + 'serveur qui ne répond pas : message', /Pas de réponse du serveur/.test(f.msg), f.msg);
+  await A.ctx.setOffline(true); const g = await demander(A, em); await A.ctx.setOffline(false); r(N + 'pas de réseau : message', /Pas de réseau/.test(g.msg), g.msg);
+  r(N + 'l\'appli n\'est pas entrée, aucune adresse e-mail dans la console', !(await vu4(A)).sess && !muet(A, [em, 'personne@']).length, muet(A, [em])); });
+
+for (const [F, tel] of FORMATS) for (const connecte of [false, true]) essai4(`AR4b — ${F}, ${connecte ? 'déjà connecté' : 'pas connecté'}`, async (O) => { const N = `AR4b — ${F}, appareil ${connecte ? 'déjà connecté' : 'pas connecté'} : `; let L;
+  const A = await O(tel ? 'tel' : 'pc', { tel, connecte, adresse: (S, d) => (L = S.auth.lien(d)).adresse }), S = A.S, a = await vu4(A), d0 = await donnees(A), etat0 = j(S.etat);
+  r(N + 'le lien ouvre « Nouveau mot de passe », l\'appli n\'entre pas, l\'état n\'est ni lu ni envoyé', a.login && a.mdp && !a.entree && !a.sess && etat4(A) === 0, [a, etat4(A)]);
+  r(N + 'jeton effacé de l\'adresse, session du lien gardée dans l\'onglet seulement, pas de « Continuer sans connexion »', !/access_token/.test(a.hash) && a.onglet && a.garde === connecte && !a.sansCo, a);
+  await taper(A, 'trop court'); const c = (await vu4(A)).msg; await taper(A, NEUF, NEUF + 's'); const d = (await vu4(A)).msg; r(N + 'mêmes règles que « Changer le mot de passe » : 12 caractères, deux fois', /Trop court : 12 caractères au moins \(tu en as tapé 10\)/.test(c) && /ne sont pas identiques/.test(d) && S.auth.compte.mdp !== NEUF, [c, d]);
+  for (let i = 0; i < 2; i++) { await A.p.reload(); await A.p.waitForFunction(() => window.nxStore && nxStore.ready); await pause(A, 900); } const e = await vu4(A);
+  r(N + 'page rechargée deux fois : toujours « Nouveau mot de passe », jamais l\'appli', e.mdp && !e.sess && etat4(A) === 0, e);
+
+  await taper(A, NEUF); const f = await vu4(A); r(N + 'réussite dite, avec la consigne pour l\'iPhone ; l\'appli attend « Continuer ici »', S.auth.compte.mdp === NEUF && f.fini && /Mot de passe changé/.test(f.texte) && /Sur iPhone/.test(f.texte) && /écran d'accueil/.test(f.texte) && !f.sess && etat4(A) === 0, f);
+  r(N + 'aucune donnée de l\'appareil ni du serveur n\'a bougé', d0.length > 50 && d0 === await donnees(A) && etat0 === j(S.etat), d0.length);
+  await clic(A, '#logContinuer'); await pause(A, 1200); await calme(S, A); const g = await lire(S, A, () => 1).then(() => vu4(A)); r(N + '« Continuer ici » : l\'appli s\'ouvre, connectée, et lit l\'état', g.sess && !g.login && g.garde && !g.onglet && !g.repere && etat4(A) > 0, [g, etat4(A)]);
+  await A.p.reload(); await pause(A, 1500); await calme(S, A); const h = await vu4(A); r(N + 'ouverture suivante : connecté normalement', h.sess && !h.login, h);
+  const sec = [NEUF, 'trop court', L.jeton, L.jeton.split('.')[1], S.auth.compte.email]; r(N + 'ni mot de passe, ni jeton, ni adresse e-mail dans la console ou sur l\'écran du lien', !muet(A, sec).length && ![a, e, f].some((x) => sec.some((m) => x.texte.includes(m))), muet(A, sec)); });
+
+essai4('AR4c', async (O) => { const N = 'AR4c — ', S = serveurCommun(REF.horloge, { auth: {} }); let L;
+  const B = await O('autre', { S, connecte: true }), A = await O('tel', { S, tel: true, connecte: true, adresse: (S, d) => (L = S.auth.lien(d)).adresse }), d0 = await donnees(A), q = await clic(A, '#logNouvAnnuler'); await pause(A, 500); const a = await vu4(A);
+  r(N + '« Annuler » : écran de connexion, session de cet appareil fermée, mot de passe inchangé', !q && a.entree && !a.mdp && !a.sess && !a.onglet && !a.garde && !a.repere && S.auth.sessions[L.sid].revoquee && S.auth.compte.mdp !== NEUF, [q, a]);
+  r(N + 'l\'autre appareil reste connecté', S.auth.sessionsActives('autre').length === 1 && (await vu4(B)).sess, j(S.auth.sessionsActives('autre').length));
+  await A.p.reload(); await pause(A, 1500); const b = await vu4(A); r(N + 'après « Annuler », recharger montre l\'écran de connexion ; données de l\'appareil intactes', b.login && b.entree && !b.sess && etat4(A) === 0 && d0 === await donnees(A), b);
+  await A.p.fill('#logEmail', S.auth.compte.email); await A.p.fill('#logPass', S.auth.compte.mdp); await clic(A, '#logBtn'); await pause(A, 900); await calme(S, A); const c = await vu4(A); r(N + 'puis connexion normale avec l\'ancien mot de passe, gardée sur l\'appareil', c.sess && !c.login && c.garde && !c.onglet, c);
+  /* onglet fermé sans choisir : le lien est oublié, la page suivante n'entre pas */
+  const C = await O('ferme', { S, adresse: (S, d) => S.auth.lien(d).adresse }), c1 = await vu4(C), p2 = await C.ctx.newPage(); await p2.route(/supabase/, (x) => x.abort()); await p2.exposeFunction('__srvCommun', (d, s, x, y, jt) => S.appel(d, s, x, y, jt)); await C.p.close();
+  const { FAUX_AUTH_PAGE } = await import('./faux-auth.mjs'); await p2.addInitScript(FAUX_AUTH_PAGE, { dev: 'ferme' }); await p2.goto(C.p.url().split('#')[0]); await p2.waitForTimeout(1500);
+  const s = await p2.evaluate((k) => ({ garde: !!localStorage.getItem(k), sess: !!window.SESS }), CLE_S); r(N + 'onglet fermé sans choisir : aucune session gardée sur l\'appareil', c1.mdp && !s.garde && !s.sess, s); });
+
+essai4('AR4b bis', async (O) => { const N = 'AR4b — double authentification : ', S = serveurCommun(REF.horloge, { auth: {} }), { SECRET_RFC, totp } = await import('./faux-auth.mjs'); S.auth.facteurs.push({ id: 'f1', friendly_name: 'Téléphone', factor_type: 'totp', status: 'verified', secret: SECRET_RFC, created_at: REF.horloge });
+  const bon = () => totp(SECRET_RFC, S.auth.maintenant()), A = await O('tel', { S, tel: true, adresse: (S, d) => S.auth.lien(d).adresse }), a = await vu4(A); r(N + 'le code d\'abord, par l\'étape qui existe', a.code && !a.mdp && !a.sess && !a.sansCo, a);
+  await A.p.reload(); await pause(A, 1500); const a2 = await vu4(A); await A.p.fill('#logCode', bon() === '123456' ? '654321' : '123456'); await clic(A, '#logCodeBtn'); await pause(A, 300); const b = await vu4(A); r(N + 'page rechargée : le code encore ; code faux : on reste là', a2.code && b.code && /Code refusé/.test(b.msg) && !b.sess, [a2, b]);
+  await A.p.fill('#logCode', bon()); await clic(A, '#logCodeBtn'); await pause(A, 500); const c = await vu4(A); r(N + 'bon code : « Nouveau mot de passe », pas l\'appli', c.mdp && !c.code && !c.sess && etat4(A) === 0, c);
+  await taper(A, NEUF); await clic(A, '#logContinuer'); await pause(A, 1000); await calme(S, A); const d = await vu4(A); r(N + 'puis réussite et « Continuer ici » sans redemander le code', S.auth.compte.mdp === NEUF && d.sess && !d.login, d);
+  /* niveau illisible : le serveur refuse sans le code, l'appli le demande */
+  S.auth.compte.mdp = 'ancien encore là'; const B = await O('pc', { S, adresse: (S, d) => S.auth.lien(d).adresse }); await B.p.evaluate(() => localStorage.setItem('__essai_aal_panne', 'erreur')); await clic(B, '#logLiens2 a:nth-child(2)'); await pause(B, 300); const e = await vu4(B); r(N + '« Recommencer » pendant le code = abandon du lien', e.entree && !e.repere && !e.garde && !e.onglet, e);
+  const C = await O('pc3', { S, adresse: (S, d) => S.auth.lien(d).adresse }); await C.p.evaluate(() => { sb.auth.mfa.getAuthenticatorAssuranceLevel = async () => ({ data: null, error: { name: 'x', status: 0 } }); cpLienMdpEcran(3); }); await pause(C, 200); await taper(C, NEUF); const f = await vu4(C); r(N + 'serveur qui réclame le code au dernier moment : étape du code', f.code && S.auth.compte.mdp !== NEUF, f); });
+
+essai4('AR4e', async (O) => { const N = 'AR4e — ', ERR = '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
+  for (const [nom, o] of [['lien expiré', { adresse: ERR }], ['lien expiré, appareil déjà connecté, iPhone', { adresse: ERR, connecte: true, tel: true }], ['erreur après le « ? »', { adresse: '?garde=1&error=access_denied&error_code=otp_expired' }]]) { const A = await O('d' + nom.length, o), a = await vu4(A);
+    r(N + nom + ' : écran de connexion, message clair, nouveau lien proposé, adresse nettoyée', a.entree && a.oubli && /expiré ou a déjà servi/.test(a.msg) && /Mot de passe oublié/.test(a.info) && !a.hash && !/error/.test(a.q) && (!/garde/.test(o.adresse) || a.q === '?garde=1') && !a.sess && etat4(A) === 0, a);
+    if (o.connecte) { await A.p.reload(); await pause(A, 1500); await calme(A.S, A); const b = await vu4(A); r(N + nom + ' : recharger reprend l\'appareil tel qu\'il était', /encore connecté/.test(a.info) && b.sess && !b.login, b); }
+    else { const b = await demander(A, A.S.auth.compte.email); r(N + nom + ' : un nouveau lien peut être demandé', A.S.auth.demandes.length === 1 && /Si un compte existe/.test(b.info) && !b.msg, b); } }
+  /* session du lien déjà fermée au serveur (lien servi, puis abandonné) */
+  const B = await O('mort', { adresse: (S, d) => { const L = S.auth.lien(d); S.auth.sessions[L.sid].revoquee = true; return L.adresse; } }), b = await vu4(B); r(N + 'jeton refusé par le serveur : écran de connexion et message clair', b.entree && /expiré ou a déjà servi/.test(b.msg) && !b.repere && !b.hash && !b.sess, b);
+  const C = await O('coupe', { coupe: true, adresse: (S, d) => S.auth.lien(d).adresse }), c = await vu4(C); C.S.coupe.coupe = false; await C.p.reload(); await pause(C, 1500); const d = await vu4(C); r(N + 'serveur injoignable à l\'arrivée : message, puis recharger reprend le lien', /recharge cette page/.test(c.msg) && !c.sess && !c.entree && d.mdp && !d.sess, [c, d]);
+  C.S.auth.sessions[Object.keys(C.S.auth.sessions).pop()].revoquee = true; await taper(C, NEUF); const e = await vu4(C); r(N + 'lien qui meurt pendant la saisie : écran de connexion, message clair', e.entree && /expiré ou a déjà servi/.test(e.msg) && C.S.auth.compte.mdp !== NEUF, e); });
+
+essai4('AR4g', async (O) => { const N = 'AR4g — refus du serveur : ', A = await O('pc', { adresse: (S, d) => S.auth.lien(d).adresse }), S = A.S, u = S.auth;
+  u.options.lienSansActuel = false; await taper(A, NEUF); const a = await vu4(A); r(N + 'mot de passe actuel réclamé (hypothèse) : message clair, rien de changé', /n'a PAS changé/.test(a.msg) && /Require current password/.test(a.msg) && a.mdp && u.compte.mdp !== NEUF, a.msg); u.options.lienSansActuel = true;
+  const essais4 = []; for (const [e, motif] of [[u.erreur(422, 'weak_password', 'x', { reasons: ['pwned'] }), /déjà divulgué/], [u.erreur(429, 'over_request_rate_limit', 'x'), /Trop d'essais/], [u.erreur(500, 'unexpected_failure', 'x'), /HTTP 500/], [{ name: 'AuthRetryableFetchError', status: 0 }, /Résultat inconnu/]]) { u.injecter('updateUser', e); await taper(A, NEUF); const v = await vu4(A); essais4.push([motif.test(v.msg) && v.mdp && !v.sess, v.msg]); } r(N + 'faible, trop d\'essais, panne, pas de réponse : un message chacun, on reste sur l\'écran', essais4.every((x) => x[0]), essais4);
+  await taper(A, u.compte.mdp); const s = await vu4(A); r(N + 'le même mot de passe qu\'avant : dit, avec la sortie', /déjà le mot de passe/.test(s.msg), s.msg); });
+
+/* VRAI supabase-js embarqué, réponses HTTP du serveur d'authentification simulées : c'est lui qui lit l'adresse, l'efface et range la session */
+for (const abandon of [false, true]) essai(4, 'AR4v — ' + (abandon ? 'abandon' : 'réussite'), async () => { const N = `AR4v — vrai supabase-js, ${abandon ? 'abandon' : 'réussite'} : `, { URL_LOCALE, devices } = await import('./env.mjs'), { jeton } = await import('./faux-auth.mjs'), b = await getBrowser(), ctx = await b.newContext({ ...devices['iPhone 13'], locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block' });
+  try { const t0 = Math.floor(Date.parse(REF.horloge) / 1000), vus = [], user = { id: 'u-essai-gab', aud: 'authenticated', role: 'authenticated', email: COMPTE4, factors: [] }, cons = []; let recu = null;
+    await ctx.route(/supabase\.co/, async (x) => { const q = x.request(), u = q.url().replace(/^https:\/\/[^/]+/, ''), m = q.method(); vus.push(m + ' ' + u.slice(0, 70)); const ok = (o, s = 200) => x.fulfill({ status: s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: s === 204 ? '' : JSON.stringify(o) });
+      if (m === 'OPTIONS') return ok({}); if (/\/auth\/v1\/user/.test(u)) { if (m === 'PUT') recu = JSON.parse(q.postData()); return ok(user); } if (/\/auth\/v1\/logout/.test(u)) return ok({}, 204); if (/cp_state_push/.test(u)) return ok({ ok: true, updated_at: REF.horloge }); return ok([]); });
+    const p = await ctx.newPage(); p.on('console', (m) => cons.push(m.text())); p.on('pageerror', (e) => cons.push('PAGEERR ' + e.message)); await p.clock.install({ time: new Date(REF.horloge) }); await p.clock.resume();
+    const J = jeton({ sub: user.id, aal: 'aal1', exp: t0 + 3600, session_id: 'sv' }); await p.goto(URL_LOCALE + 'index.html#' + new URLSearchParams({ access_token: J, expires_at: String(t0 + 3600), expires_in: '3600', refresh_token: 'rt-essai', token_type: 'bearer', type: 'recovery' }));
+    const voir = () => p.evaluate(() => { const on = (i) => { const e = document.getElementById(i); return !!(e && e.getClientRects().length); }, n = (s) => Object.keys(s).filter((k) => /auth-token$/.test(k)).length; return { mdp: on('logNouv1'), fini: on('logContinuer'), entree: on('logPass'), login: on('loginScreen'), sess: !!window.SESS, onglet: n(sessionStorage), garde: n(localStorage), hash: location.hash }; });
+    await p.waitForFunction(() => { const e = document.getElementById('logNouv1'); return e && e.getClientRects().length; }, null, { timeout: 8000 }).catch((e) => cons.push('écran absent')); const a = await voir(), donnees4 = () => vus.filter((x) => /\/rest\//.test(x)).length;
+    r(N + 'écran « Nouveau mot de passe », appli fermée, jeton effacé de l\'adresse, session dans l\'onglet seulement, aucune lecture', a.mdp && !a.sess && a.onglet === 1 && a.garde === 0 && !/access_token/.test(a.hash) && donnees4() === 0, [a, vus]);
+    if (abandon) { await p.tap('#logNouvAnnuler', { timeout: 2000 }).catch((e) => cons.push('pas de bouton')); await p.waitForTimeout(600); const c = await voir(); r(N + 'session fermée au serveur (cet appareil seulement), écran de connexion', c.entree && !c.onglet && !c.garde && vus.some((x) => /^POST .*logout\?scope=local/.test(x)) && donnees4() === 0, [c, vus]); }
+    else { await p.fill('#logNouv1', NEUF, { timeout: 2000 }).catch((e) => cons.push('pas de champ')); await p.fill('#logNouv2', NEUF, { timeout: 2000 }).catch((e) => cons.push('pas de champ')); await p.tap('#logNouvBtn', { timeout: 2000 }).catch((e) => cons.push('pas de bouton')); await p.waitForTimeout(600); const c = await voir();
+      r(N + 'mot de passe envoyé seul, réussite affichée', recu && recu.password === NEUF && !('current_password' in recu) && c.fini && !c.sess && donnees4() === 0, [Object.keys(recu || {}), c]);
+      await p.tap('#logContinuer', { timeout: 2000 }).catch((e) => cons.push('pas de bouton')); await p.waitForTimeout(1200); const d = await voir(); r(N + '« Continuer ici » : connecté, session gardée sur l\'appareil, état lu', d.sess && !d.login && d.garde === 1 && !d.onglet && donnees4() > 0, [d, vus.slice(-4)]); }
+    const t = cons.join('\n'); r(N + 'rien de secret dans la console, aucune erreur', ![NEUF, J.split('.')[1], 'rt-essai', COMPTE4].some((m) => t.includes(m)) && !/PAGEERR|Content Security/.test(t), cons.filter((x) => /PAGEERR|Security|pas de|absent/.test(x))); } finally { await ctx.close(); } });
+
 /*__SUITE__*/
 await Promise.all([1, 2, 3].map(async () => { while (essais.length) await essais.shift()(); }));
-await fermerNavigateur();
+await fermerNavigateur(); await closeBrowser();
 ecrireResultats('resAR.json', RES);
 [...RES].sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })).forEach((x) => console.log(x.ok.padEnd(5), '[' + x.group + ']', x.name, x.ok !== 'PASS' ? '— ' + x.detail : ''));

@@ -955,7 +955,7 @@ tbody tr:hover{background:#f7f9fd}
   <div style="background:#fff;border-radius:16px;padding:30px 34px;text-align:center;max-width:340px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,.4)">
     <div style="font-size:34px">🌬️</div>
     <h3 style="margin:0 0 4px;font-size:18px">ClimPilot</h3>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:14px">Connecte-toi pour retrouver tes données sur tous tes appareils</div>
+    <div id="logSous" style="font-size:12px;color:var(--muted);margin-bottom:14px">Connecte-toi pour retrouver tes données sur tous tes appareils</div>
     <div id="logEtape1">
     <input id="logEmail" type="email" autocomplete="username" placeholder="Email" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:14px;margin-bottom:8px">
     <input id="logPass" type="password" autocomplete="current-password" placeholder="Mot de passe" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:14px" onkeydown="if(event.key==='Enter')doLogin()">
@@ -967,15 +967,30 @@ tbody tr:hover{background:#f7f9fd}
       <select id="logFacteur" style="display:none;margin-bottom:8px" aria-label="Appareil qui donne le code"></select>
       <input id="logCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:18px;letter-spacing:.2em;text-align:center" onkeydown="if(event.key==='Enter')cpLoginCode()">
     </div>
+    <!-- PETITS-4 (02/01/2027) : arrivée par le lien « mot de passe oublié » (étape 3 : choisir, étape 4 : réussi). L'appli n'est pas ouverte tant que ce n'est pas fait -->
+    <div id="logEtape3" style="display:none;text-align:left">
+      <div style="font-size:15px;font-weight:700;margin-bottom:4px">Nouveau mot de passe</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">12 caractères au moins. Une phrase de 3 ou 4 mots fait l'affaire.</div>
+      <input id="logNouv1" type="password" autocomplete="new-password" placeholder="Nouveau mot de passe" aria-label="Nouveau mot de passe" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:14px;margin-bottom:8px">
+      <input id="logNouv2" type="password" autocomplete="new-password" placeholder="Le même, une 2e fois" aria-label="Le même mot de passe, une deuxième fois" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:14px" onkeydown="if(event.key==='Enter')cpLienMdpChoisir()">
+    </div>
+    <div id="logEtape4" style="display:none;text-align:left;font-size:13px;line-height:1.5">
+      <div style="font-size:15px;font-weight:700;margin-bottom:4px;color:var(--green)">✓ Mot de passe changé</div>
+      Note-le dans ton gestionnaire de mots de passe.<br><br><b>Sur iPhone</b> : ferme cette page, ouvre ClimPilot depuis l'écran d'accueil et connecte-toi avec le nouveau mot de passe.
+    </div>
     <div id="logMsg" style="color:var(--red);font-size:12px;font-weight:700;min-height:16px;margin-top:8px"></div>
     <button id="logBtn" onclick="doLogin()" style="width:100%;margin-top:6px;padding:12px;border:none;border-radius:10px;background:#0d6e7c;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Se connecter</button>
     <button id="logCodeBtn" onclick="cpLoginCode()" style="display:none;width:100%;margin-top:6px;padding:12px;border:none;border-radius:10px;background:#0d6e7c;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Valider le code</button>
+    <button id="logNouvBtn" onclick="cpLienMdpChoisir()" style="display:none;width:100%;margin-top:6px;padding:12px;border:none;border-radius:10px;background:#0d6e7c;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Enregistrer ce mot de passe</button>
+    <button id="logNouvAnnuler" onclick="cpLienMdpAbandon()" style="display:none;width:100%;margin-top:8px;padding:10px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer">Annuler</button>
+    <button id="logContinuer" onclick="cpLienMdpContinuer()" style="display:none;width:100%;margin-top:6px;padding:12px;border:none;border-radius:10px;background:#0d6e7c;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Continuer ici</button>
     <div id="logLiens2" style="display:none;margin-top:10px;font-size:12px"><a id="logTelPerdu" onclick="cpTelPerdu()" style="cursor:pointer;color:#0d6e7c;text-decoration:underline">Je n'ai plus mon téléphone</a> · <a onclick="cpLoginRecommencer()" style="cursor:pointer;color:#0d6e7c;text-decoration:underline">Recommencer</a></div>
     <div id="logTelPerduTxt" style="display:none;text-align:left;margin-top:10px;font-size:11.5px;line-height:1.5;color:var(--ink);background:#f6f8fb;border-radius:10px;padding:10px 12px">
       <b>Téléphone perdu</b><br>1. Avec ton appareil de secours (ou la clé gardée à part) : donne son code ici, puis Paramètres › Mon compte : retire l'appareil perdu, « Déconnecter mes autres appareils », change le mot de passe.<br>2. Sans moyen de secours : depuis un ordinateur, tableau de bord Supabase du projet, Authentication › Users › ton compte : retire la double authentification (procédure du compte rendu de la mission COMPTE), puis reconnecte-toi avec le mot de passe seul.<br>3. Note la perte dans le registre RGPD (violations de données).</div>
     <button id="logSansCo" onclick="cpLoginSansConnexion()" style="display:none;width:100%;margin-top:8px;padding:10px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer">Continuer sans connexion</button>
     <div id="logSansCoTxt" style="display:none;font-size:10.5px;color:var(--muted);margin-top:4px">Tes données de cet appareil, synchro en pause jusqu'à ta connexion.</div>
-    <div style="margin-top:12px;font-size:10.5px;color:var(--muted);line-height:1.5">Compte créé dans Supabase (Authentication → Users).<br>Mot de passe oublié : réinitialise-le au même endroit.</div>
+    <button id="logOubli" onclick="cpMdpOublie()" style="margin-top:12px;padding:8px;border:none;background:transparent;color:#0d6e7c;font-size:13px;text-decoration:underline;cursor:pointer">Mot de passe oublié ?</button>
+    <div id="logInfo" role="status" style="display:none;text-align:left;margin-top:6px;font-size:12px;line-height:1.5;color:var(--ink);background:#f6f8fb;border-radius:10px;padding:10px 12px"></div>
   </div>
 </div>
 
@@ -4810,7 +4825,7 @@ function showLogin(){const L=document.getElementById('loginScreen');L.style.disp
   setTimeout(()=>{try{document.getElementById(_cpCloud==='code'?'logCode':'logEmail').focus();}catch(e){console.warn('ClimPilot (COMPTE) focus de l\'écran de connexion :',e);}},80);}
 async function doLogin(){
   const em=document.getElementById('logEmail').value.trim(),pw=document.getElementById('logPass').value;
-  const msg=document.getElementById('logMsg');if(!em||!pw){msg.textContent='Remplis email et mot de passe';return;}
+  const msg=document.getElementById('logMsg');cpLoginInfo('');if(!em||!pw){msg.textContent='Remplis email et mot de passe';return;}
   if(!sb){msg.textContent='Cloud non chargé sur cet appareil : recharge l\'appli avec du réseau.';return;}
   msg.textContent='Connexion…';
   try{
@@ -4878,9 +4893,13 @@ async function cpFetchPause(url,opts){const r=await fetch(url,opts);return r.sta
 async function initCloud(){
   if(!_cpPanne.minuteur){_cpPanne.minuteur=setInterval(cpPanneAfficher,10000);window.addEventListener('offline',cpPanneAfficher);document.addEventListener('visibilitychange',cpPanneAfficher);}
   if(!(window.supabase&&window.supabase.createClient)){cloudLbl('⚠ cloud non chargé — mode local','err');cpSanteEchec();cpCompteAfficher();return;}
-  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:cpFetchPause}});
+  /* PETITS-4 : l'adresse est lue AVANT createClient, qui l'efface. Arrivée par un lien « mot de passe oublié » : la session du lien reste dans l'onglet */
+  const lien=cpLienLire(),opts={global:{fetch:cpFetchPause}};if(cpLienMdp())opts.auth={storage:cpLienStock};
+  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,opts);
   /* COMPTE : la session est tenue à jour (jeton renouvelé, session fermée par un autre appareil) ; les 9 couches qui lisent SESS suivent sans changement */
   try{sb.auth.onAuthStateChange(cpAuthEvenement);}catch(e){cpAuthJournal('écoute de la session',e);}
+  if(cpLienMdp()){await cpLienMdpReprendre();return;}
+  if(lien==='refuse'){await cpLienRefuse();return;}
   await cpCloudReprendre();
 }
 /* ============ COMPTE (12/11/2026) — mot de passe, appareils, double authentification (docs/MISSION-COMPTE.md § 3) ============
@@ -4952,13 +4971,17 @@ window.addEventListener('online',()=>cpCompteAfficher());window.addEventListener
 /* ---------- changer le mot de passe (§ 3.2 ; Q4 : mot de passe actuel demandé ; Q5 : 12 caractères) ---------- */
 function cpCompteMdpVider(){['acc_mdp_actuel','acc_mdp_nouv','acc_mdp_conf','acc_mdp_code'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});}
 function cpCompteMdpCodeBloc(v){['acc_mdp_code_bloc','acc_mdp_code_btn','acc_mdp_renvoi'].forEach(i=>{const e=document.getElementById(i);if(e)e.style.display=v?'':'none';});}
+/* une seule règle pour « Changer le mot de passe » et pour le lien « mot de passe oublié » : message de refus, ou '' */
+function cpMdpRegle(n1,n2){const nc=Array.from(n1).length; /* compté par caractère : un emoji ou une lettre accentuée compte pour un */
+  if(nc<12)return 'Trop court : 12 caractères au moins (tu en as tapé '+nc+'). Une phrase de 3 ou 4 mots fait l\'affaire.';
+  return n1!==n2?'Les deux nouveaux mots de passe ne sont pas identiques.':'';}
+function cpMdpFaible(e){const T={length:'trop court',characters:'il manque des caractères exigés (minuscule, majuscule, chiffre ou symbole)',pwned:'déjà divulgué sur internet'};
+  const L=(Array.isArray(e.reasons)?e.reasons:[]).map(x=>T[x]||String(x));return 'Supabase refuse ce mot de passe : '+(L.length?L.join(' ; '):String(e.message||'trop faible'))+'.';}
 async function cpCompteMdp(){const id='acc_mdp_msg',g=i=>String((document.getElementById(i)||{}).value||'');
   const cur=g('acc_mdp_actuel'),n1=g('acc_mdp_nouv'),n2=g('acc_mdp_conf');
   if(!cpCompteCo(id))return;
   if(!cur){cpCompteMsg(id,'Tape d\'abord ton mot de passe actuel.');return;}
-  const nc=Array.from(n1).length; /* compté par caractère : un emoji ou une lettre accentuée compte pour un */
-  if(nc<12){cpCompteMsg(id,'Trop court : 12 caractères au moins (tu en as tapé '+nc+'). Une phrase de 3 ou 4 mots fait l\'affaire.');return;}
-  if(n1!==n2){cpCompteMsg(id,'Les deux nouveaux mots de passe ne sont pas identiques.');return;}
+  const refus=cpMdpRegle(n1,n2);if(refus){cpCompteMsg(id,refus);return;}
   if(n1===cur){cpCompteMsg(id,'C\'est déjà ton mot de passe : choisis-en un autre.');return;}
   _cpMdpAttente={password:n1,current_password:cur};cpCompteMdpCodeBloc(false);
   await cpCompteMdpEnvoyer();}
@@ -4984,8 +5007,7 @@ async function cpCompteMdpEnvoyer(nonce){const id='acc_mdp_msg',a=_cpMdpAttente;
   if(c==='insufficient_aal'){cpCompteMsg(id,'Donne d\'abord ton code de double authentification (ci-dessous).','info');cpCodeDemander('Pour changer le mot de passe, donne d\'abord le code de ton application d\'authentification.',()=>cpCompteMdpEnvoyer(nonce));return;}
   _cpMdpAttente=null;cpCompteMdpCodeBloc(false);
   if(c==='same_password'){cpCompteMsg(id,'C\'est déjà ton mot de passe : choisis-en un autre.');return;}
-  if(c==='weak_password'||e.name==='AuthWeakPasswordError'){const T={length:'trop court',characters:'il manque des caractères exigés (minuscule, majuscule, chiffre ou symbole)',pwned:'déjà divulgué sur internet'};
-    const L=(Array.isArray(e.reasons)?e.reasons:[]).map(x=>T[x]||String(x));cpCompteMsg(id,'Supabase refuse ce mot de passe : '+(L.length?L.join(' ; '):String(e.message||'trop faible'))+'.');return;}
+  if(c==='weak_password'||e.name==='AuthWeakPasswordError'){cpCompteMsg(id,cpMdpFaible(e));return;}
   /* code exact du serveur pour un mot de passe actuel faux : à relever sur TEST (hypothèse du dossier) */
   if(/current_password|invalid_credentials/.test(c)){cpCompteMsg(id,'Mot de passe actuel incorrect.');return;}
   if(cpErreurReseau(e)){cpCompteMsg(id,'Résultat inconnu : le serveur n\'a pas répondu. Si ton ancien mot de passe ne marche plus à la prochaine connexion, c\'est le nouveau qui compte.');return;}
@@ -5152,6 +5174,7 @@ function cpAuthEvenement(ev,s){
       _cpCloud='ferme';cloudLbl('⚠ déconnecté du cloud','err');const ue=document.getElementById('cloudUser');if(ue)ue.textContent='';
       cpBandeauSession(true);setTimeout(cpCompteAfficher,0);return;}
     if(!s)return;
+    if(ev==='PASSWORD_RECOVERY'){if(cpLienMdp())setTimeout(()=>cpLienMdpReprendre(),0);return;} /* PETITS-4 : seulement l'onglet arrivé par le lien ; un autre onglet ne bouge pas */
     if(ev==='TOKEN_REFRESHED'||ev==='USER_UPDATED'||ev==='MFA_CHALLENGE_VERIFIED'||ev==='SIGNED_IN'){
       if(SESS)SESS=s;                                                                          /* jeton renouvelé, utilisateur mis à jour : SESS suit */
       else if(_cpCloud==='attente'&&ev==='TOKEN_REFRESHED')setTimeout(()=>cpCloudReprendre(),0); /* démarrage hors ligne : le réseau est revenu */
@@ -5166,7 +5189,7 @@ function cpCloudAttente(){_cpCloud='attente';cpSanteEchec();cloudLbl('⌛ hors l
   if(!_cpAttenteT)_cpAttenteT=setInterval(()=>{if(_cpCloud!=='attente'){cpCloudFinAttente();return;}if(navigator.onLine!==false)cpCloudReprendre();},30000);
   cpCompteAfficher();}
 async function cpCloudReprendre(){
-  if(!sb||_cpReprise)return;_cpReprise=true;cpSanteEssai();
+  if(!sb||_cpReprise||cpLienMdp())return;_cpReprise=true;cpSanteEssai();
   try{
     const {data,error}=await sb.auth.getSession();const session=data&&data.session;
     if(!session){
@@ -5187,9 +5210,9 @@ async function cpCloudReprendre(){
 
 /* ---------- écran de connexion : 2e étape, « Continuer sans connexion » (Q8), téléphone perdu ---------- */
 function cpLoginEtape(n){const d=(i,v)=>{const e=document.getElementById(i);if(e)e.style.display=v?'':'none';};
-  d('logEtape1',n===1);d('logBtn',n===1);d('logEtape2',n===2);d('logCodeBtn',n===2);d('logLiens2',n===2);if(n===1)d('logTelPerduTxt',false);}
+  d('logEtape1',n===1);d('logBtn',n===1);d('logOubli',n===1);d('logSous',n<3);d('logEtape3',n===3);d('logNouvBtn',n===3);d('logNouvAnnuler',n===0||n===3);d('logEtape4',n===4);d('logContinuer',n===4);if(n!==1)cpLoginInfo('');d('logEtape2',n===2);d('logCodeBtn',n===2);d('logLiens2',n===2);if(n===1)d('logTelPerduTxt',false);}
 /* seulement sur un appareil qui a déjà synchronisé : sur un appareil neuf, un état local fusionné « sans base » gagnerait en bloc (MISSION-P3 § 2.2) */
-function cpLoginSansCoMaj(){let ok=false;try{ok=!!(load('cp2_sync',{})||{}).lastRemote;}catch(e){console.warn('ClimPilot (COMPTE) lecture de cp2_sync :',e);}
+function cpLoginSansCoMaj(){let ok=false;try{ok=!cpLienMdp()&&!!(load('cp2_sync',{})||{}).lastRemote;}catch(e){console.warn('ClimPilot (COMPTE) lecture de cp2_sync :',e);}
   ['logSansCo','logSansCoTxt'].forEach(i=>{const e=document.getElementById(i);if(e)e.style.display=ok?'':'none';});}
 function cpLoginEtape2(session){_cpCloud='code';const L=document.getElementById('loginScreen');if(L)L.style.display='flex';
   const F=((session&&session.user&&session.user.factors)||[]).filter(f=>f&&f.status==='verified'&&f.factor_type==='totp');
@@ -5214,10 +5237,11 @@ async function cpLoginCode(){const msg=document.getElementById('logMsg'),ch=docu
         :(e.status===429||/rate_limit/.test(String(e.code||'')))?'Trop d\'essais : attends quelques minutes.'
         :cpErreurReseau(e)?'Serveur cloud injoignable : réessaie quand le réseau revient.':'Erreur cloud ('+(e.status||'?')+') : '+String(e.message||e.code||'').slice(0,160);return;}
     const {data}=await sb.auth.getSession();if(!data||!data.session){msg.textContent='Session introuvable : « Recommencer ».';return;}
+    if(cpLienMdp()){cpLienMdpEcran(3);return;} /* PETITS-4 : arrivée par le lien, le code donné ouvre « Nouveau mot de passe », pas l'appli */
     SESS=data.session;cpLoginFermer();afterLogin();
   }catch(e){cpAuthJournal('code à la connexion',e);msg.textContent='Serveur cloud injoignable : réessaie quand le réseau revient.';}}
 function cpLoginFermer(){const L=document.getElementById('loginScreen');if(L)L.style.display='none';cpLoginEtape(1);const m=document.getElementById('logMsg');if(m)m.textContent='';_cpCloud='connecte';}
-async function cpLoginRecommencer(){_cpDeconnexionVoulue=true;
+async function cpLoginRecommencer(){if(cpLienMdp()){await cpLienMdpAbandon();return;}_cpDeconnexionVoulue=true;
   try{await cpSessionFermerIci('abandon de la 2e étape');}finally{_cpDeconnexionVoulue=false;}
   _cpCloud='login';cpLoginEtape(1);const m=document.getElementById('logMsg');if(m)m.textContent='';cloudLbl('non connecté');}
 /* COMPTE-bis : fermer la session de CET appareil (portée local) dans tous les cas, même hors ligne : si la bibliothèque rend une erreur et que la
@@ -5232,6 +5256,106 @@ function cpTelPerdu(){const t=document.getElementById('logTelPerduTxt');if(t)t.s
 /* Q8 : données de l'appareil, synchro en pause (SESS reste vide : l'émission passe alors en mode démonstration — défaut C-N3, traité par AF1-B) */
 function cpLoginSansConnexion(){const L=document.getElementById('loginScreen');if(L)L.style.display='none';_cpCloud='local';SESS=null;cpCloudFinAttente();cpBandeauSession(false);
   cloudLbl('⏸ synchro en pause — non connecté');cpCompteAfficher();toast('Données de cet appareil — synchro en pause. Connecte-toi depuis Paramètres › Mon compte.');}
+
+/* ---------- mot de passe oublié (PETITS-4, 02/01/2027) : un lien par e-mail, puis « Nouveau mot de passe » ----------
+   Tant que le mot de passe n'est pas choisi, l'appli n'entre pas : ni SESS, ni afterLogin, ni lecture ou envoi de l'état. Le repère CLE_LIEN et la session
+   donnée par le lien restent dans l'ONGLET (sessionStorage) : recharger redemande le mot de passe, fermer l'onglet oublie le lien. Rien de ce qui est tapé,
+   aucun jeton, aucune adresse e-mail n'est journalisé ni affiché. */
+var CLE_LIEN='__cpLienMdp',_cpLienMem='',_cpLienEnCours=false; /* repère : '' = pas de lien, 'choisir', 'fait' */
+function cpLienMdp(){return _cpLienMem;}
+function cpLienPoser(v){_cpLienMem=v;try{if(v)sessionStorage.setItem(CLE_LIEN,v);else sessionStorage.removeItem(CLE_LIEN);}catch(e){console.warn('ClimPilot (PETITS-4) repère du lien :',e&&e.name);}}
+/* stockage donné à la bibliothèque : l'onglet pendant le parcours du lien, l'appareil ensuite (même client, aucune session permanente avant la réussite) */
+var cpLienStock={getItem:k=>(_cpLienMem?sessionStorage:localStorage).getItem(k),setItem:(k,v)=>(_cpLienMem?sessionStorage:localStorage).setItem(k,v),removeItem:k=>(_cpLienMem?sessionStorage:localStorage).removeItem(k)};
+/* 'mdp' : lien de réinitialisation ; 'refuse' : lien expiré ou déjà utilisé (#error…, retiré de l'adresse) ; '' : ouverture normale (ou page rechargée pendant le parcours) */
+function cpLienLire(){
+  const H=new URLSearchParams(String(location.hash||'').replace(/^#/,'')),u=new URL(location.href),E=['error','error_code','error_description'];
+  if(H.get('type')==='recovery'&&H.get('access_token')){cpLienPoser('choisir');return 'mdp';}
+  if(E.some(k=>H.has(k)||u.searchParams.has(k))){E.forEach(k=>u.searchParams.delete(k));cpLienPoser('');
+    try{history.replaceState(history.state,'',u.pathname+u.search);}catch(e){console.warn('ClimPilot (PETITS-4) adresse du lien :',e&&e.name);}return 'refuse';}
+  let v='';try{v=sessionStorage.getItem(CLE_LIEN)||'';}catch(e){console.warn('ClimPilot (PETITS-4) repère du lien :',e&&e.name);}
+  _cpLienMem=v;return '';}
+function cpLoginInfo(t){const e=document.getElementById('logInfo');if(e){e.textContent=t||'';e.style.display=t?'':'none';}}
+async function cpMdpOublie(){const msg=document.getElementById('logMsg'),b=document.getElementById('logOubli'),em=document.getElementById('logEmail').value.trim();
+  cpLoginInfo('');msg.textContent='';
+  if(!em){msg.textContent='Tape ton adresse e-mail ci-dessus, puis « Mot de passe oublié ? ».';return;}
+  if(!/^[^\s@]+@[^\s@]+$/.test(em)){msg.textContent='Cette adresse e-mail est incomplète.';return;}
+  if(navigator.onLine===false){msg.textContent='Pas de réseau : aucune demande envoyée. Réessaie quand le réseau revient.';return;}
+  if(!sb){msg.textContent='Cloud non chargé sur cet appareil : recharge l\'appli avec du réseau.';return;}
+  let e=null;if(b)b.disabled=true;cpLoginInfo('Envoi…');
+  try{const r=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});e=(r&&r.error)||null;}
+  catch(x){e={name:'AuthRetryableFetchError',status:0};}
+  finally{if(b)b.disabled=false;}
+  cpLoginInfo('');
+  if(!e){cpLoginInfo('Si un compte existe avec cette adresse, un e-mail vient de partir. Ouvre son lien ici, sur cet appareil : il sert une seule fois. Rien reçu dans 5 minutes ? Regarde dans les indésirables.');return;}
+  cpAuthJournal('demande de lien',e);
+  msg.textContent=cpErreurReseau(e)?'Pas de réponse du serveur : réessaie.':(e.status===429||/rate_limit/.test(String(e.code||'')))?'Trop de demandes : attends une heure, puis réessaie.'
+    :'Le serveur a refusé la demande (HTTP '+(e.status||'?')+'). Réessaie plus tard.';}
+/* arrivée par le lien, ou page rechargée pendant le parcours */
+async function cpLienMdpReprendre(){
+  if(!sb||!cpLienMdp()||_cpLienEnCours||_cpCloud==='mdp'||_cpCloud==='code')return;_cpLienEnCours=true;
+  try{
+    cpLienMdpEcran(0);cpLoginInfo('Vérification du lien…');
+    const {data,error}=await sb.auth.getSession(),session=data&&data.session;cpLoginInfo('');
+    if(!session){
+      /* jeton encore dans l'adresse = le serveur n'a pas pu vérifier le lien ; le repère reste : recharger réessaie */
+      if(error&&cpErreurReseau(error)||navigator.onLine===false||(/access_token=/.test(location.hash)&&await cpLienSansReponse())){document.getElementById('logMsg').textContent='Pas de réponse du serveur : vérifie le réseau, puis recharge cette page.';return;}
+      if(error)cpAuthJournal('lecture du lien',error);
+      await cpLienRefuse();return;}
+    if(cpLienMdp()==='fait'){cpLienMdpEcran(4);return;}
+    /* double authentification : le code d'abord, par l'étape qui existe. Niveau illisible : le serveur refusera sans le code (insufficient_aal) et on le demandera */
+    if(await cpCodeNecessaire(session)===true){cpLoginEtape2(session);return;}
+    cpLienMdpEcran(3);
+  }catch(e){cpAuthJournal('arrivée par le lien',e);document.getElementById('logMsg').textContent='Lien illisible : recharge cette page.';}
+  finally{_cpLienEnCours=false;}}
+/* le premier contrôle du lien a-t-il échoué faute de réponse ? (initialize rend le résultat déjà connu, sans nouvel appel) */
+async function cpLienSansReponse(){const r=await sb.auth.initialize();return !!(r&&r.error&&cpErreurReseau(r.error));}
+function cpLienMdpEcran(n){_cpCloud=n>=3?'mdp':'lien';cpCloudFinAttente();document.getElementById('loginScreen').style.display='flex';cpLoginEtape(n);cpLoginSansCoMaj();
+  document.getElementById('logMsg').textContent='';cpLienMdpVider();cloudLbl('🔑 nouveau mot de passe');
+  if(n===3)setTimeout(()=>{const c=document.getElementById('logNouv1');if(c&&_cpCloud==='mdp')c.focus();},80);}
+function cpLienMdpVider(){['logNouv1','logNouv2'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});}
+async function cpLienMdpChoisir(){const msg=document.getElementById('logMsg'),b=document.getElementById('logNouvBtn'),n1=document.getElementById('logNouv1').value,n2=document.getElementById('logNouv2').value;
+  if(b.disabled||cpLienMdp()!=='choisir')return;
+  const refus=cpMdpRegle(n1,n2);if(refus){msg.textContent=refus;return;}
+  if(navigator.onLine===false){msg.textContent='Pas de réseau : rien n\'a changé. Réessaie quand le réseau revient.';return;}
+  let e=null;b.disabled=true;msg.textContent='';cpLoginInfo('Envoi…');
+  try{const r=await sb.auth.updateUser({password:n1});e=(r&&r.error)||null;}
+  catch(x){e={name:'AuthRetryableFetchError',status:0};}
+  finally{b.disabled=false;cpLoginInfo('');}
+  if(cpLienMdp()!=='choisir')return; /* « Annuler » pendant l'envoi */
+  if(!e){cpLienPoser('fait');cpLienMdpEcran(4);return;}
+  cpAuthJournal('nouveau mot de passe par le lien',e);const c=String(e.code||'');
+  if(cpErreurReseau(e)){msg.textContent='Résultat inconnu : le serveur n\'a pas répondu. Réessaie avec le même mot de passe.';return;}
+  if(c==='insufficient_aal'){const {data}=await sb.auth.getSession();cpLienMdpVider();cpLoginEtape2(data&&data.session);return;}
+  if(c==='session_not_found'||c==='session_expired'||c==='bad_jwt'||c==='refresh_token_not_found'||e.name==='AuthSessionMissingError'){await cpLienRefuse();return;}
+  if(c==='same_password'){msg.textContent='C\'est déjà le mot de passe de ce compte. « Annuler », puis connecte-toi avec ; ou choisis-en un autre.';return;}
+  if(c==='weak_password'||e.name==='AuthWeakPasswordError'){msg.textContent=cpMdpFaible(e);return;}
+  /* HYPOTHÈSE (02/01/2027, à trancher sur TEST) : le réglage Supabase « mot de passe actuel demandé » pourrait refuser un changement fait par un lien */
+  if(/current_password|reauthentication|invalid_credentials/.test(c)||/current password|reauthenticat/i.test(String(e.message||''))){
+    msg.textContent='Ton mot de passe n\'a PAS changé : Supabase réclame aussi l\'ancien, même avec un lien. C\'est un réglage du projet (Authentication, « Require current password »). Coupe-le, puis redemande un lien.';return;}
+  msg.textContent=e.status===429?'Trop d\'essais : attends quelques minutes.':'Ton mot de passe n\'a pas changé : le serveur a refusé (HTTP '+(e.status||'?')+').';}
+/* « Annuler » : la session du lien et celle de CET appareil sont fermées ; les autres appareils et les données d'ici ne sont pas touchés */
+async function cpLienMdpFermer(){_cpDeconnexionVoulue=true;
+  try{await cpSessionFermerIci('abandon du lien');
+    const k=sb&&sb.auth&&sb.auth.storageKey;if(k)[k,k+'-user'].forEach(x=>{sessionStorage.removeItem(x);localStorage.removeItem(x);});
+  }catch(e){cpAuthJournal('abandon du lien',e);}
+  finally{_cpDeconnexionVoulue=false;cpLienPoser('');SESS=null;
+    if(location.hash)try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){console.warn('ClimPilot (PETITS-4) adresse du lien :',e&&e.name);}}}
+async function cpLienMdpAbandon(){cpLienMdpVider();await cpLienMdpFermer();_cpCloud='login';document.getElementById('logMsg').textContent='';showLogin();cloudLbl('non connecté');}
+/* lien expiré, déjà utilisé ou refusé : écran de connexion. Un appareil déjà connecté le reste (sa session n'est pas celle du lien) */
+async function cpLienRefuse(){
+  const k=sb.auth.storageKey;if(k)[k,k+'-user'].forEach(x=>sessionStorage.removeItem(x));
+  if(cpLienMdp()){cpLienPoser('');
+    if(location.hash)history.replaceState(history.state,'',location.pathname+location.search);}
+  cpLienMdpVider();_cpCloud='login';showLogin();cloudLbl('non connecté');
+  let deja=false;try{const {data}=await sb.auth.getSession();deja=!!(data&&data.session);}catch(e){cpAuthJournal('lecture de la session',e);}
+  document.getElementById('logMsg').textContent='Ce lien a expiré ou a déjà servi.';
+  cpLoginInfo('Pour en recevoir un nouveau : tape ton adresse e-mail, puis « Mot de passe oublié ? ».'+(deja?' Cet appareil est encore connecté : recharge la page pour reprendre sans changer de mot de passe.':''));}
+/* réussite, « Continuer ici » : la session du lien devient celle de l'appareil, puis reprise normale (code compris) */
+async function cpLienMdpContinuer(){
+  if(cpLienMdp()!=='fait')return;
+  try{const k=sb.auth.storageKey;if(k)[k,k+'-user'].forEach(x=>{const v=sessionStorage.getItem(x);if(v!=null)localStorage.setItem(x,v);else localStorage.removeItem(x);sessionStorage.removeItem(x);});}
+  catch(e){cpAuthJournal('session gardée sur cet appareil',e);document.getElementById('logMsg').textContent='Mot de passe changé, mais cet appareil ne garde pas la connexion : recharge la page et connecte-toi.';return;}
+  cpLienPoser('');cpLoginFermer();_cpCloud='demarrage';await cpCloudReprendre();}
 
 /* ---------- QR code fabriqué dans l'appli (norme ISO/IEC 18004 : mode octets, correction M, versions 1 à 40, masque choisi par pénalité) ----------
    Aucune bibliothèque, aucune image distante : l'image est un SVG en data: (img-src data: déjà permis par la CSP de S, inchangée).

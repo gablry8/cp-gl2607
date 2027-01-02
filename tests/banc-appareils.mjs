@@ -176,7 +176,7 @@ function FAUX_CLIENT(arg) {
     channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {},
   };
   let fixe = client;
-  try { Object.defineProperty(window, 'supabase', { configurable: true, get() { return { createClient: () => fixe }; }, set() {} }); } catch (e) {}
+  try { Object.defineProperty(window, 'supabase', { configurable: true, get() { return { createClient: (u, k, o) => { if (window.__fauxAuth) window.__fauxAuth.__creer(o); return fixe; } }; }, set() {} }); } catch (e) {}
   /* visibilité contrôlable (sortie / retour sur l'appli) */
   try {
     Object.defineProperty(Document.prototype, 'visibilityState', { configurable: true, get() { return window.__vis || 'visible'; } });
