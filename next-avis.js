@@ -40,18 +40,19 @@
     t=okDate(t)?t:today(); var since=iso(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10)-JOURS), rec=[];
     try{ rec=window.nxobjRecettes?nxobjRecettes(since,t):(window.nxrgLignesRecettes?nxrgLignesRecettes(since,t):[]); }catch(e){ rec=[]; }
     var deja={}; marks().forEach(function(x){ deja[x.id]=1; });
-    var g={};
-    rec.forEach(function(r){ var n=norm(r.client); if(!n||r.client==='—') return; var id='cli:'+n; if(deja[id]) return;
-      var x=g[id]=g[id]||{id:id,client:r.client,date:'',total:0}; x.total+=Number(r.ttc!=null?r.ttc:r.ht)||0; if(String(r.date)>x.date) x.date=String(r.date); });
+    var g={}, ix=cpClientIndex();
+    /* PETITS-4 : un client renommé reste une seule ligne ; un avis demandé sous son ancien nom n'est pas redemandé */
+    rec.forEach(function(r){ var nom=cpNomActuel(r.client,ix), n=norm(nom); if(!n||r.client==='—') return; var id='cli:'+n; if(deja[id]||cpNomsDe(nom,ix).some(function(q){ return deja['cli:'+norm(q)]; })) return;
+      var x=g[id]=g[id]||{id:id,client:nom,date:'',total:0}; x.total+=Number(r.ttc!=null?r.ttc:r.ht)||0; if(String(r.date)>x.date) x.date=String(r.date); });
     return Object.keys(g).map(function(k){ return g[k]; }).filter(function(x){ return x.total>0.005; }).sort(function(a,b){ return b.date.localeCompare(a.date); });
   }
   window.nxavisCandidats=candidats;
 
   /* coordonnées : fiche client, sinon le dernier devis / intervention de ce client */
   function contact(nom){
-    var n=norm(nom), r={mail:'',tel:''};
+    var ix=cpClientIndex(), n=norm(cpNomActuel(nom,ix)), r={mail:'',tel:''};
     liste('CLIENTS').forEach(function(c){ if(c&&norm(c.nom)===n){ r.mail=r.mail||String(c.mail||''); r.tel=r.tel||String(c.tel||''); } });
-    liste('DEVIS').concat(liste('DEP')).forEach(function(d){ if(d&&norm(d.cNom)===n){ r.mail=r.mail||String(d.cMail||''); r.tel=r.tel||String(d.cTel||''); } });
+    liste('DEVIS').concat(liste('DEP')).forEach(function(d){ if(d&&norm(cpNomActuel(d.cNom,ix))===n){ r.mail=r.mail||String(d.cMail||''); r.tel=r.tel||String(d.cTel||''); } });
     r.mail=r.mail.trim(); r.tel=r.tel.replace(/[^\d+]/g,'');
     return r;
   }

@@ -250,7 +250,7 @@
       if(m[1]==='openDep') return {kind:'dep',o:(DEP||[]).find(function(x){ return x.id===m[2]; })};
       return {kind:'loc',o:(LOC||[]).find(function(x){ return x.id===m[2]; })}; }catch(e){ return null; }
   }
-  function clientOf(name){ try{ var n=norm(name); return n?(CLIENTS||[]).find(function(c){ return norm(c.nom)===n; }):null; }catch(e){ return null; } }
+  function clientOf(name){ try{ var n=norm(name); return n?(CLIENTS||[]).find(function(c){ return norm(c.nom)===n; })||cpClientDe(name):null; }catch(e){ return null; } }
   function wrapPlan(){
     if(typeof window.planEvents!=='function'||window.planEvents._nxad) return;
     var o=window.planEvents;

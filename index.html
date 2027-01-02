@@ -1499,9 +1499,9 @@ function renderDash(){
     options:{responsive:true,maintainAspectRatio:false,
       plugins:{legend:{display:true,labels:{boxWidth:12,font:{size:11}}},tooltip:{callbacks:{label:cx=>cx.dataset.label+' : '+eur(cx.parsed.y)}}},
       scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true,ticks:{callback:v=>Number(v).toLocaleString('fr-FR')+' €'}}}}});}
-  const byClient={};
-  accepted.forEach(d=>{const n=d.cNom||'(sans client)';byClient[n]=(byClient[n]||0)+d._c.totalHT;});
-  const top=Object.entries(byClient).sort((x,y)=>y[1]-x[1]).slice(0,6);
+  const byClient=new Map(),index=cpClientIndex();
+  accepted.forEach(d=>{const k=cpClientCle(d.cNom,index),x=byClient.get(k)||[cpNomActuel(d.cNom,index)||'(sans client)',0];x[1]+=d._c.totalHT;byClient.set(k,x);});
+  const top=[...byClient.values()].sort((x,y)=>y[1]-x[1]).slice(0,6);
   const maxc=top.length?top[0][1]:1;
   document.getElementById('dashTop').innerHTML=top.length?top.map(([n,v])=>`
     <div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between"><b>${cpEsc(n)}</b><b>${eur0(v)}</b></div>
@@ -1696,7 +1696,7 @@ function fillSelects(){
 }
 function onRateChange(){document.getElementById('f_rateCustom').style.display=document.getElementById('f_rateChoice').value==='custom'?'block':'none';recalc();}
 function updateWizName(){document.getElementById('wizTitle').textContent=(document.getElementById('f_cNom').value||'Sans nom');}
-function autofillClient(){const nom=cpNomCle(document.getElementById('f_cNom').value),c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(!c)return;
+function autofillClient(){const c=cpClientDe(document.getElementById('f_cNom').value);if(!c)return;
   document.getElementById('f_cTel').value=c.tel||'';document.getElementById('f_cMail').value=c.mail||'';document.getElementById('f_cType').value=c.type||'Particulier';document.getElementById('f_cAdr').value=c.adr||'';document.getElementById('f_cVille').value=c.ville||'';document.getElementById('f_cSiren').value=c.siren||'';
   if(c.lastZone&&P.zone[c.lastZone]!=null){const z=document.getElementById('f_zone');if(z){z.value=c.lastZone;}}
   recalc();toast('Client « '+c.nom+' » chargé'+(c.lastZone?' · zone '+c.lastZone:''));}
@@ -1883,7 +1883,7 @@ function cancelWizard(){if(confirm('Abandonner ce devis sans enregistrer ?')){cu
    devis ou d'une intervention est celle du CHANTIER : pour une sous-traitance, l'adresse du donneur d'ordre devenait celle du chantier).
    Un client nouveau est créé avec les coordonnées du document. La zone (« dernière zone utilisée ») se met toujours à jour. */
 /* AF5-B : un client se cherche par son nom avec cpNomCle (majuscules, espaces au bord, apostrophe) ; un nom NOUVEAU est enregistré sans espace au bord, un nom existant n'est jamais réécrit */
-function cpCompleterClient(o){const cle=cpNomCle(o&&o.nom);if(!cle)return;const i=CLIENTS.findIndex(c=>cpNomCle(c.nom)===cle);
+function cpCompleterClient(o){if(!cpNomCle(o&&o.nom))return;const i=CLIENTS.indexOf(cpClientDe(o.nom));
   if(i>=0){const c=CLIENTS[i];Object.keys(o).forEach(k=>{if(k==='nom')return;if(k==='lastZone'){if(o[k])c[k]=o[k];return;}if(c[k]==null||c[k]==='')c[k]=o[k];});}
   else{CLIENTS.push({id:uid(),notes:'',...o,nom:String(o.nom).trim()});}save(LS.clients,CLIENTS);}
 function upsertClient(){if(!cur.cNom)return;
@@ -2167,8 +2167,8 @@ function renderClients(){
   const q=(document.getElementById('csrch').value||'').toLowerCase();
   let a=CLIENTS.slice();if(q)a=a.filter(c=>(c.nom||'').toLowerCase().includes(q)||(c.ville||'').toLowerCase().includes(q));
   /* PETITS-2 (25/12/2026) : ces deux nombres ne servent qu'à l'affichage ; rangés dans la fiche (c._n, c._ca), ils faisaient passer tous les clients pour modifiés ici */
-  /* AF5-B : comptés une fois pour toutes, par nom (cpNomCle) */
-  const parNom=new Map();DEVIS.forEach(d=>{const k=cpNomCle(d.cNom),x=parNom.get(k)||{n:0,ca:0};x.n++;if(d.statut==='accepte')x.ca+=compute(d).totalHT;parNom.set(k,x);});
+  /* AF5-B : comptés une fois pour toutes, par client (cpClientCle : nom actuel ou ancien) */
+  const parNom=new Map(),index=cpClientIndex();DEVIS.forEach(d=>{const k=cpClientCle(d.cNom,index),x=parNom.get(k)||{n:0,ca:0};x.n++;if(d.statut==='accepte')x.ca+=compute(d).totalHT;parNom.set(k,x);});
   const nbDevis=c=>(parNom.get(cpNomCle(c.nom))||{n:0}).n,caAccepte=c=>(parNom.get(cpNomCle(c.nom))||{ca:0}).ca;
   document.getElementById('clientTable').innerHTML=a.length?`<div class="scroll"><table>
    <thead><tr><th class="l">Nom</th><th class="l">Type</th><th class="l">Contact</th><th class="l">Ville</th><th>Devis</th><th>CA accepté HT</th><th></th></tr></thead>
@@ -2185,8 +2185,12 @@ function editClient(id){const c=id?CLIENTS.find(x=>x.id===id):{};document.getEle
   openModal('mClient');}
 function saveClient(){const id=document.getElementById('mc_id').value;const o={id:id||uid(),nom:document.getElementById('mc_nom').value.trim(),type:document.getElementById('mc_type').value,tel:document.getElementById('mc_tel').value,mail:document.getElementById('mc_mail').value,adr:document.getElementById('mc_adr').value,ville:document.getElementById('mc_ville').value,siren:document.getElementById('mc_siren').value.trim(),notes:document.getElementById('mc_notes').value};
   if(!o.nom){alert('Le nom est obligatoire.');return;}
-  const i=CLIENTS.findIndex(c=>c.id===o.id);if(i>=0)CLIENTS[i]=Object.assign({},CLIENTS[i],o);else CLIENTS.push(o); /* PETITS-3 (lot 2) : garde ce que le formulaire n'affiche pas (dernière zone…), comme saveCtr */
-  save(LS.clients,CLIENTS);closeModal('mClient');renderClients();toast('Client enregistré');}
+  const i=CLIENTS.findIndex(c=>c.id===o.id),ancien=i>=0?CLIENTS[i].nom:'',renomme=!!cpNomCle(ancien)&&cpNomCle(ancien)!==cpNomCle(o.nom);
+  /* PETITS-4 lot 3 : renommée, la fiche garde son ancien nom : ses documents y restent reliés (cpClientIndex) */
+  if(renomme){const vus=new Set([cpNomCle(o.nom)]);o.anciensNoms=(CLIENTS[i].anciensNoms||[]).concat(ancien).filter(n=>{const k=cpNomCle(n);return k&&!vus.has(k)&&!!vus.add(k);});}
+  if(i>=0)CLIENTS[i]=Object.assign({},CLIENTS[i],o);else CLIENTS.push(o); /* PETITS-3 (lot 2) : garde ce que le formulaire n'affiche pas (dernière zone…), comme saveCtr */
+  save(LS.clients,CLIENTS);closeModal('mClient');renderClients();toast('Client enregistré');
+  if(renomme){cpProposerRenommage(CLIENTS[i],ancien);renderClients();if(window._curView==='client360')renderClient360();}}
 function delClient(id){if(!confirm('Supprimer ce client ?'))return;CLIENTS=CLIENTS.filter(c=>c.id!==id);save(LS.clients,CLIENTS);renderClients();}
 
 /* ============ BASE DE PRIX (Notion live + articles locaux) ============ */
@@ -2525,7 +2529,7 @@ function applyItypeVis(){
 }
 function onItypeChange(){formToDep();applyItypeVis();recalcDep();}
 function onMesMode(){formToDep();applyItypeVis();recalcDep();}
-function autofillClientDep(){const nom=cpNomCle(document.getElementById('dp_cNom').value),c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(!c)return;
+function autofillClientDep(){const c=cpClientDe(document.getElementById('dp_cNom').value);if(!c)return;
   document.getElementById('dp_cTel').value=c.tel||'';document.getElementById('dp_cMail').value=c.mail||'';document.getElementById('dp_cType').value=c.type||'Particulier';document.getElementById('dp_cAdr').value=c.adr||'';document.getElementById('dp_cVille').value=c.ville||'';document.getElementById('dp_cSiren').value=c.siren||'';
   if(c.lastZone&&P.zone[c.lastZone]!=null){const z=document.getElementById('dp_zone');if(z){z.value=c.lastZone;recalcDep();}}
   toast('Client « '+c.nom+' » chargé'+(c.lastZone?' · zone '+c.lastZone:''));}
@@ -3166,8 +3170,7 @@ function fillLocForm(){const l=curLoc;
   document.getElementById('lc_entretien').checked=l.entretien!==false;
   document.getElementById('lc_notes').value=l.notes||'';
   renderLocItems();recalcLoc();}
-function autofillClientLoc(){const n=cpNomCle(document.getElementById('lc_nom').value);
-  const c=CLIENTS.find(x=>cpNomCle(x.nom)===n);if(!c)return;
+function autofillClientLoc(){const c=cpClientDe(document.getElementById('lc_nom').value);if(!c)return;
   document.getElementById('lc_tel').value=c.tel||'';document.getElementById('lc_mail').value=c.mail||'';
   document.getElementById('lc_type').value=c.type||'Professionnel';
   document.getElementById('lc_adr').value=c.adr||'';document.getElementById('lc_ville').value=c.ville||'';
@@ -3212,7 +3215,7 @@ function recalcLoc(){if(!curLoc)return;formToLoc();const c=computeLoc(curLoc);
    '<div class="recap-line"><div class="lbl">Nettoyage / désinfection retour</div><div>'+eur(c.net)+'</div></div>'+
    '<div class="recap-line tot"><div class="lbl">TOTAL HT ('+cpMentionFranchise(curLoc.fac&&curLoc.fac.date)+')</div><div><b>'+eur(c.totalHT)+'</b></div></div>'+
    '<div class="recap-line"><div class="lbl">Caution (non encaissée)</div><div>'+eur(c.caution)+'</div></div>'+warn;}
-function locUpsertClient(l){const cle=cpNomCle(l.cNom);if(!cle)return;const i=CLIENTS.findIndex(c=>cpNomCle(c.nom)===cle);
+function locUpsertClient(l){if(!cpNomCle(l.cNom))return;const i=CLIENTS.indexOf(cpClientDe(l.cNom));
   const o={nom:i>=0?CLIENTS[i].nom:String(l.cNom).trim(),type:l.cType,tel:l.cTel,mail:l.cMail,adr:l.cAdr,ville:l.cVille};
   if(i>=0){CLIENTS[i]={...CLIENTS[i],...o};}else{CLIENTS.push({id:uid(),notes:'',...o});}save(LS.clients,CLIENTS);}
 function saveLoc(printAfter){formToLoc();
@@ -3535,7 +3538,7 @@ function allRecettes(){
   DEP.forEach(x=>{if(x.statut==='payee'&&x.payeLe){const c=computeDep(x);
     out.push({date:x.payeLe,client:x.cNom||'—',nature:x.itype==='mes'?'Mise en service':'Dépannage',num:x.facNum||'',montant:Math.round(c.totalHT*100)/100,mode:x.modeReg||''});}});
   LOC.forEach(l=>{if(l.fac&&l.fac.payeLe)out.push({date:l.fac.payeLe,client:l.cNom||'—',nature:'Location adiabatique',num:l.fac.num,montant:l.fac.montant,mode:l.fac.mode||''});});
-  CTR.forEach(c=>{(c.facs||[]).forEach(f=>{if(f.payeLe)out.push({date:f.payeLe,client:c.clientNom||'—',nature:'Contrat entretien '+(c.type||''),num:f.num,montant:f.montant,mode:f.mode||''});});});
+  CTR.forEach(c=>{(c.facs||[]).forEach(f=>{if(f.payeLe)out.push({date:f.payeLe,client:f.client||c.clientNom||'—',nature:'Contrat entretien '+(c.type||''),num:f.num,montant:f.montant,mode:f.mode||''});});});
   /* essais (ESSAI-…) et période de démonstration une fois la facturation réelle démarrée : hors livre des recettes */
   return out.filter(r=>!(window.nxNumEssai&&nxNumEssai(r.num))).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 }
@@ -3546,8 +3549,8 @@ function allImpayes(){
   DEP.forEach(x=>{if(x.statut==='facturee'&&x.facNum){const c=computeDep(x);
     out.push({kind:'dep',id:x.id,which:'',client:x.cNom||'—',num:x.facNum,montant:Math.round(c.totalHT*100)/100,date:x.facDate||'',days:age(x.facDate),mail:x.cMail||''});}});
   LOC.forEach(l=>{if(l.fac&&!l.fac.payeLe)out.push({kind:'loc',id:l.id,which:'',client:l.cNom||'—',num:l.fac.num,montant:l.fac.montant,date:l.fac.date,days:age(l.fac.date),mail:l.cMail||''});});
-  CTR.forEach(c=>{const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
-    (c.facs||[]).forEach(f=>{if(!f.payeLe)out.push({kind:'ctr',id:c.id,which:String(f.annee),client:c.clientNom||'—',num:f.num,montant:f.montant,date:f.date,days:age(f.date),mail:cl.mail||''});});});
+  const index=cpClientIndex();CTR.forEach(c=>{const cl=cpClientDe(c.clientNom,index)||{};
+    (c.facs||[]).forEach(f=>{if(!f.payeLe)out.push({kind:'ctr',id:c.id,which:String(f.annee),client:f.client||c.clientNom||'—',num:f.num,montant:f.montant,date:f.date,days:age(f.date),mail:cl.mail||''});});});
   return out.filter(r=>!(window.nxNumEssai&&nxNumEssai(r.num))).sort((a,b)=>b.days-a.days); /* pas de relance pour un essai */
 }
 function mailRelancePaiement(kind,id,which){
@@ -3645,7 +3648,7 @@ function garInfo(e){
   return {txt:'garantie jusqu\'au '+end.toLocaleDateString('fr-FR'),cls:'sub2',soon:false,over:false,end};
 }
 /* ============ CONTRATS D'ENTRETIEN ============ */
-function hasCtrActif(client){return CTR.some(c=>c.actif!==false&&cpNomCle(c.clientNom)===cpNomCle(client));}
+function hasCtrActif(client){const index=cpClientIndex(),k=cpClientCle(client,index);return CTR.some(c=>c.actif!==false&&cpClientCle(c.clientNom,index)===k);}
 function ctrTypeDefaults(){
   const t=document.getElementById('ct_type').value;
   if(t==='Adiabatique'){document.getElementById('ct_visites').value='2';
@@ -3713,14 +3716,14 @@ function facturerContrat(id){if(cpFactureAttend())return;const c=CTR.find(x=>x.i
   toast('🧾 Facture '+f.num+' émise');printFactureCtr(c,f);}
 function printFactureCtr(c,f){
   const E=P.entreprise||{},OR='#121417';
-  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
+  const cl=cpClientDe(c.clientNom)||{};
   document.getElementById('devisDoc').innerHTML=`
    <div style="font-family:Arial,Helvetica,sans-serif;color:#222;max-width:780px">
    ${docTop(E,OR,IC_HAND,new Date(f.date+'T00:00:00').toLocaleDateString('fr-FR'))}
    <div style="display:flex;justify-content:flex-end;margin:6px 0 14px">
      <div style="border:1px solid #ccc;border-radius:4px;padding:10px 14px;font-size:12px;min-width:240px">
        <div style="font-size:10px;color:#999;text-transform:uppercase">Client</div>
-       <b>${cpEsc(c.clientNom)}</b><br>${cpEsc(cl.adr||'')}<br>${cpEsc(cl.ville||'')}<br>${cpEsc([cl.tel,cl.mail].filter(Boolean).join(' — '))}</div>
+       <b>${cpEsc(f.client||c.clientNom)}</b><br>${cpEsc(cl.adr||'')}<br>${cpEsc(cl.ville||'')}<br>${cpEsc([cl.tel,cl.mail].filter(Boolean).join(' — '))}</div>
    </div>
    <div style="text-align:center;margin-bottom:4px"><span style="font-size:18px;font-weight:800">FACTURE N° ${cpEsc(f.num)}</span></div>
    <div style="text-align:center;font-size:12px;color:#555;margin-bottom:14px">Contrat d'entretien ${cpEsc(c.type||'')} — ${ctrPeriodLbl(f)}</div>
@@ -3738,12 +3741,12 @@ function printFactureCtr(c,f){
   window.print();
 }
 function mailEntretien(id){const c=CTR.find(x=>x.id===id);if(!c)return;
-  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
+  const cl=cpClientDe(c.clientNom)||{};
   const E=P.entreprise||{};
   buildMail(cl.mail||'','Entretien '+(c.type||'')+' — planifions votre visite',
 'Bonjour '+c.clientNom+',\n\nDans le cadre de votre contrat d\'entretien '+(c.type||'')+', il est temps de planifier votre visite'+(Number(c.visites)===2?' (mise en route / hivernage selon la saison)':' annuelle')+'.\n\nJe vous propose de me communiquer vos disponibilités — l\'intervention dure environ 1 h à 1 h 30.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
 function mailProposeCtr(eqId){const e=EQUIP.find(x=>x.id===eqId);if(!e)return;
-  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(e.client))||{};
+  const cl=cpClientDe(e.client)||{};
   const g=garInfo(e);const E=P.entreprise||{};
   buildMail(cl.mail||'','Votre '+(e.type||'équipement')+' — entretien & fin de garantie',
 'Bonjour '+e.client+',\n\nVotre '+(e.type||'équipement')+(e.marque?' '+e.marque:'')+(e.modele?' '+e.modele:'')+' installé le '+(e.datePose?new Date(e.datePose+'T00:00:00').toLocaleDateString('fr-FR'):'')+(g.end?' arrive en fin de garantie ('+g.end.toLocaleDateString('fr-FR')+')':'')+'.\n\nUn entretien régulier prolonge sa durée de vie, maintient ses performances (et sa consommation !) et permet de détecter les problèmes avant la panne. Je vous propose un contrat d\'entretien annuel — je peux vous faire une offre en fonction de votre équipement.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
@@ -3783,9 +3786,9 @@ function nextFluNum(){const y=new Date().getFullYear();let sq=load('cp2_fluseq',
 const FLU_NAT={mes:'Mise en service',entretien:'Entretien / maintenance',depannage:'Dépannage / réparation',etancheite:'Contrôle d\'étanchéité périodique',demantelement:'Démantèlement / récupération finale'};
 const FLU_CTRL={na:'Non réalisé lors de cette intervention',ok:'Réalisé — pas de fuite détectée',fuite_rep:'Fuite détectée et réparée',fuite_nonrep:'⚠ Fuite détectée NON réparée'};
 function fluEquipList(){
-  const nom=cpNomCle(document.getElementById('fl_client').value);
+  const index=cpClientIndex(),nom=cpClientCle(document.getElementById('fl_client').value,index);
   const sel=document.getElementById('fl_equip');
-  sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>cpNomCle(e.client)===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
+  sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>cpClientCle(e.client,index)===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
 }
 /* CORRECTIF-FLUIDES lot 5 : un fluide absent de la liste (fiche ou équipement plus ancien, plaque) y est ajouté — sinon la case se vidait et l'enregistrement effaçait le fluide */
 function cpFluOption(v){const s=document.getElementById('fl_fluide');
@@ -3802,11 +3805,43 @@ function fluEquipPick(){
    sinon celles de la fiche client. Elles sont COPIÉES sur la fiche (detAdr, detVille, detSiret), visibles et modifiables. */
 /* AF1-bis (6) : l'apostrophe typographique ’ (clavier iPhone) et l'apostrophe droite ' désignent le même client */
 function cpNomCle(s){return String(s||'').trim().toLowerCase().replace(/[\u2019\u2018\u02BC`´]/g,"'");}
-function cpDetenteurCoord(nom){nom=cpNomCle(nom);if(!nom)return {adr:'',ville:'',siret:''};
+/* ============ PETITS-4 lot 3 (02/01/2027) — LE LIEN ENTRE UN CLIENT ET SES DOCUMENTS : le nom écrit, actuel ou ancien ============
+   Une fiche renommée garde ses anciens noms (champ « anciensNoms »). cpClientIndex() est la SEULE règle ; tout le reste passe par elle :
+   1. la fiche qui porte ce nom aujourd'hui gagne toujours ; 2. sinon la fiche qui l'a porté ; 3. deux fiches l'ont porté : aucun lien, on ne devine pas.
+   Il rend une fonction nom → fiche (ou null), valable pour l'état du moment : dans une boucle, la demander une fois avant. */
+function cpClientIndex(){const act=new Map(),anc=new Map();
+  CLIENTS.forEach(c=>{const k=cpNomCle(c&&c.nom);if(k&&!act.has(k))act.set(k,c);});
+  CLIENTS.forEach(c=>new Set((c&&Array.isArray(c.anciensNoms)?c.anciensNoms:[]).map(cpNomCle)).forEach(k=>{if(k&&!act.has(k))anc.set(k,anc.has(k)?null:c);}));
+  return nom=>{const k=cpNomCle(nom);return act.get(k)||anc.get(k)||null;};}
+function cpClientDe(nom,index){return (index||cpClientIndex())(nom);}
+/* le nom d'aujourd'hui pour un nom écrit sur un document ; un nom encore porté, ou inconnu, est rendu tel qu'il est écrit */
+function cpNomActuel(nom,index){const c=cpClientDe(nom,index);return c&&cpNomCle(c.nom)!==cpNomCle(nom)?c.nom:nom;}
+/* deux noms écrits sont le même client quand leurs clés sont égales */
+function cpClientCle(nom,index){return cpNomCle(cpNomActuel(nom,index));}
+/* tous les noms sous lesquels ce client a pu être noté (messages refusés, avis déjà demandés) */
+function cpNomsDe(nom,index){const f=index||cpClientIndex(),c=f(nom);return c?[nom,c.nom].concat((c.anciensNoms||[]).filter(n=>f(n)===c)):[nom];}
+/* Ce qui n'est pas figé et porte encore un ancien nom de la fiche. Un devis déjà parti chez le client (date d'envoi ou lien de signature) n'en fait pas partie, même remis en brouillon. */
+function cpARenommer(c){const f=cpClientIndex(),a=n=>f(n)===c&&cpNomCle(n)!==cpNomCle(c.nom);
+  return {devis:DEVIS.filter(d=>a(d.cNom)&&['brouillon','verifier','pret'].includes(d.statut||'brouillon')&&!cpDevisVerrou(d)&&!d.sentAt&&!d.signLink&&!(d.facAnnulees||[]).length),
+    dep:DEP.filter(x=>a(x.cNom)&&!x.facNum&&!x.signature&&!(x.facAnnulees||[]).length&&['facturee','payee'].indexOf(x.statut)<0),ctr:CTR.filter(x=>a(x.clientNom)),eq:EQUIP.filter(e=>a(e.client))};}
+function cpProposerRenommage(c,ancien){const R=cpARenommer(c),n=(l,un,des)=>l.length?'• '+l.length+' '+(l.length>1?des:un)+'\n':'';
+  const liste=n(R.devis,'devis en brouillon','devis en brouillon')+n(R.dep,'intervention ni signée ni facturée','interventions ni signées ni facturées')+n(R.ctr,'contrat d\'entretien','contrats d\'entretien')+n(R.eq,'machine','machines');
+  if(!liste)return;
+  if(!confirm('« '+ancien+' » s\'appelle maintenant « '+c.nom+' ».\n\nÉcrire aussi le nouveau nom sur :\n'+liste+'\nAnnuler = rien n\'est réécrit ; ces documents restent rangés dans la fiche du client.\n\n'
+    +'Jamais réécrits : devis envoyés, acceptés, signés, facturés ou refusés, locations, factures, avoirs, fiches fluides. La facture d\'un devis déjà accepté portera le nom écrit sur ce devis.'))return;
+  const neuf=(o,k)=>{const r=Object.assign({},o);r[k]=c.nom;return r;},maj=(L,l,k)=>L.map(x=>l.includes(x)?neuf(x,k):x);
+  if(R.devis.length){DEVIS=maj(DEVIS,R.devis,'cNom');save(LS.devis,DEVIS);if(cur&&R.devis.some(d=>d.id===cur.id)){cur.cNom=c.nom;const e=document.getElementById('f_cNom');if(e)e.value=c.nom;}}
+  if(R.dep.length){DEP=maj(DEP,R.dep,'cNom');save(LS.dep,DEP);if(curDep&&R.dep.some(d=>d.id===curDep.id)){curDep.cNom=c.nom;const e=document.getElementById('dp_cNom');if(e)e.value=c.nom;}}
+  /* un contrat n'a qu'un nom pour lui et ses factures : celles déjà émises gardent le nom sous lequel elles sont parties (client) */
+  if(R.ctr.length){const fige=(x,k)=>x[k]?{[k]:x[k].map(f=>f&&!f.client?Object.assign({},f,{client:x.clientNom}):f)}:{};
+    CTR=CTR.map(x=>R.ctr.includes(x)?Object.assign({},x,fige(x,'facs'),fige(x,'facsAnnulees'),{clientNom:c.nom}):x);save('cp2_contrats',CTR);}
+  if(R.eq.length){EQUIP=maj(EQUIP,R.eq,'client');save('cp2_equip',EQUIP);}
+  updateBadges();toast('Nouveau nom écrit sur '+(R.devis.length+R.dep.length+R.ctr.length+R.eq.length)+' élément(s)');}
+function cpDetenteurCoord(ecrit){const index=cpClientIndex(),nom=cpClientCle(ecrit,index);if(!nom)return {adr:'',ville:'',siret:''};
   const src=[];
-  if(window._curView==='depform'&&curDep&&cpNomCle(curDep.cNom)===nom)src.push({adr:curDep.cAdr,ville:curDep.cVille,siret:curDep.cSiren});
-  if(cur&&cpNomCle(cur.cNom)===nom)src.push({adr:cur.cAdr,ville:cur.cVille,siret:cur.cSiren});
-  const c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(c)src.push({adr:c.adr,ville:[c.cp,c.ville].filter(Boolean).join(' '),siret:c.siren||c.siret});
+  if(window._curView==='depform'&&curDep&&cpClientCle(curDep.cNom,index)===nom)src.push({adr:curDep.cAdr,ville:curDep.cVille,siret:curDep.cSiren});
+  if(cur&&cpClientCle(cur.cNom,index)===nom)src.push({adr:cur.cAdr,ville:cur.cVille,siret:cur.cSiren});
+  const c=cpClientDe(ecrit,index);if(c)src.push({adr:c.adr,ville:[c.cp,c.ville].filter(Boolean).join(' '),siret:c.siren||c.siret});
   const pick=k=>{for(const o of src){if(o[k])return String(o[k]);}return '';};
   return {adr:pick('adr'),ville:pick('ville'),siret:pick('siret')};}
 function cpFluDetAuto(){const d=cpDetenteurCoord(document.getElementById('fl_client').value);
@@ -3881,7 +3916,7 @@ function delFlu(id){const f=FLU.find(x=>x.id===id);
 function printFicheFlu(id){
   const f=FLU.find(x=>x.id===id);if(!f)return;
   const E=P.entreprise||{};
-  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(f.client))||{};
+  const cl=cpClientDe(f.client)||{};
   const B='#121417';
   const cell='padding:7px 10px;border:1px solid #bbb;font-size:10.5px';
   const sec=t=>'<div style="background:'+B+';color:#fff;font-weight:700;font-size:11px;padding:6px 10px;margin-top:12px">'+t+'</div>';
@@ -4031,20 +4066,21 @@ function printChecklist(){
 
 /* ============ FICHE CLIENT 360° ============ */
 function openClient360(id){window._cliId=id;go('client360');}
-function openClient360FromName(nom){const c=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(nom));if(c)openClient360(c.id);}
+function openClient360FromName(nom){const c=cpClientDe(nom);if(c)openClient360(c.id);}
 function renderClient360(){
   const el=document.getElementById('c360');if(!el)return;
   const c=CLIENTS.find(x=>x.id===window._cliId);
   if(!c){el.innerHTML='<div class="empty">Client introuvable — retourne à la liste.</div>';return;}
-  const nom=cpNomCle(c.nom);
-  const devis=DEVIS.filter(d=>cpNomCle(d.cNom)===nom).map(d=>({...d,_c:compute(d)}));
-  const deps=DEP.filter(x=>cpNomCle(x.cNom)===nom).map(x=>({...x,_c:computeDep(x)}));
-  const locs=LOC.filter(l=>cpNomCle(l.cNom)===nom).map(l=>({...l,_c:computeLoc(l)}));
-  const eqs=EQUIP.filter(e=>cpNomCle(e.client)===nom);
-  const ctrs=CTR.filter(x=>cpNomCle(x.clientNom)===nom);
-  const rec=allRecettes().filter(r=>cpNomCle(r.client)===nom);
+  /* une fiche par nom (deux fiches au même nom actuel montrent les mêmes documents, comme avant) */
+  const index=cpClientIndex(),nom=cpNomCle(c.nom),sien=n=>cpClientCle(n,index)===nom;
+  const devis=DEVIS.filter(d=>sien(d.cNom)).map(d=>({...d,_c:compute(d)}));
+  const deps=DEP.filter(x=>sien(x.cNom)).map(x=>({...x,_c:computeDep(x)}));
+  const locs=LOC.filter(l=>sien(l.cNom)).map(l=>({...l,_c:computeLoc(l)}));
+  const eqs=EQUIP.filter(e=>sien(e.client));
+  const ctrs=CTR.filter(x=>sien(x.clientNom));
+  const rec=allRecettes().filter(r=>sien(r.client));
   const enc=rec.reduce((s,r)=>s+r.montant,0);
-  const imp=allImpayes().filter(f=>cpNomCle(f.client)===nom).reduce((s,f)=>s+f.montant,0);
+  const imp=allImpayes().filter(f=>sien(f.client)).reduce((s,f)=>s+f.montant,0);
   const marge=devis.filter(d=>d.statut==='accepte').reduce((s,d)=>s+d._c.benefice,0);
   const st=s=>({brouillon:'Brouillon',verifier:'À vérifier',pret:'Prêt',envoye:'Envoyé',accepte:'✅ Accepté',refuse:'Refusé'})[s]||s;
   el.innerHTML=
@@ -4089,7 +4125,7 @@ function planEvents(off){
       if(l.dateDebut===iso&&l.statut!=='rendu')ev.push({i,k:'locd:'+l.id,ic:'🚚',lbl:'Livraison — '+(l.cNom||'?'),sub:(l.items||[]).map(x=>x.qte+'× '+x.ref).join(', '),h:1,adr:ad(l.cAdr,l.cVille),click:"openLoc('"+l.id+"')"});
       if(l.dateFin===iso&&l.statut!=='rendu')ev.push({i,k:'locf:'+l.id,ic:'↩️',lbl:'Reprise — '+(l.cNom||'?'),sub:(l.items||[]).map(x=>x.qte+'× '+x.ref).join(', '),h:1,adr:ad(l.cAdr,l.cVille),click:"openLoc('"+l.id+"')"});
     });
-    CTR.forEach(ct=>{if(ct.actif!==false&&ct.prochaineVisite===iso){const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(ct.clientNom))||{};
+    CTR.forEach(ct=>{if(ct.actif!==false&&ct.prochaineVisite===iso){const cl=cpClientDe(ct.clientNom)||{};
       ev.push({i,k:'ctr:'+ct.id,ic:'🤝',lbl:'Entretien — '+(ct.clientNom||'?'),sub:(ct.type||'')+' · '+eur0(ct.prix||0)+'/an',h:1.5,adr:ad(cl.adr,cl.ville),click:"go('contrats')"});}});
   }
   return {ws,ev};
@@ -4597,6 +4633,19 @@ function cpFusionEtats(B,L,R,out,opts){
       arb.push({cle:'cp2_dep',id:d.id,num:o.facNum||'',perdant:same(v,gl)?'autre':'ici',etat:'encaissement',statut:o.statut,statut_ecarte:g(d).statut,ecarte:[],version:cl(same(v,gl)?r:l)});
       chg=true;return o;});
     if(chg)res.cp2_dep=liste;}
+  /* ---- PETITS-4 lot 3 : fiches clients changées des deux côtés : champ par champ (un client renommé ici, sa dernière zone notée là-bas : les deux restent) ;
+     les deux ont changé le même champ : l'appareil actuel gagne, comme avant. Le nom écarté et les anciens noms des deux côtés sont gardés : aucun document ne se détache. ---- */
+  const Lk=parId(L.cp2_clients),Rk=parId(R.cp2_clients),Bk=parId(B&&B.cp2_clients);
+  if(!reception&&Array.isArray(out.cp2_clients)){let chg=false;
+    const noms=x=>x&&Array.isArray(x.anciensNoms)?x.anciensNoms:[],nul=v=>v===undefined?null:v;
+    const liste=out.cp2_clients.map(c=>{const l=c&&Lk[c.id],r=c&&Rk[c.id],b=c&&Bk[c.id];if(!c||!l||!r||same(l,r))return c;
+      const o=cl(c);
+      if(b)Object.keys(r).forEach(k=>{if(k!=='anciensNoms'&&same(nul(c[k]),nul(b[k]))&&!same(nul(r[k]),nul(b[k])))o[k]=cl(r[k]);});
+      else if(l.nom!==r.nom&&noms(r).includes(l.nom)&&!noms(l).includes(r.nom))o.nom=r.nom;   /* sans base : le serveur a renommé cette fiche depuis */
+      const tous=[...new Set(noms(b).concat(noms(l),noms(r),l.nom!==r.nom?[l.nom,r.nom]:[]))].filter(n=>n&&n!==o.nom);
+      if(tous.length)o.anciensNoms=tous;
+      if(same(o,c))return c;chg=true;return o;});
+    if(chg)res.cp2_clients=liste;}
   /* ---- compteur des fiches fluides : le plus grand (même année), sinon l'année la plus récente ---- */
   const sl=L.cp2_fluseq,sr=R.cp2_fluseq;
   if(sl&&sr&&typeof sl==='object'&&typeof sr==='object'&&!Array.isArray(sl)&&!Array.isArray(sr)&&!same(sl,sr)){

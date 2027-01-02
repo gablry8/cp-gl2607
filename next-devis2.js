@@ -343,8 +343,8 @@
     return derive(d);
   }
   function applyClient(d,name){
-    var c=(CLIENTS||[]).find(function(x){ return cpNomCle(x.nom)===cpNomCle(name); });
-    d.cNom=name||d.cNom;
+    var c=cpClientDe(name);
+    d.cNom=cpNomActuel(name)||d.cNom;
     if(!c) return false;
     d.cTel=c.tel||''; d.cMail=c.mail||''; d.cType=c.type||'Particulier'; d.cAdr=c.adr||''; d.cVille=c.ville||''; d.cSiren=c.siren||'';
     if(c.lastZone && (ZONES.indexOf(c.lastZone)>=0||(P.zone&&P.zone[c.lastZone]!=null))) d.zone=c.lastZone;
@@ -399,7 +399,7 @@
     if(cur.statut==='envoye'&&!cur.sentAt) cur.sentAt=Date.now();
     try{ upsertClient();
       /* la fiche client garde une zone que l'ancien formulaire connaît (sinon il retomberait sur 0-10 km) */
-      var cl=(CLIENTS||[]).find(function(x){ return cpNomCle(x.nom)===cpNomCle(cur.cNom); });
+      var cl=cpClientDe(cur.cNom);
       if(cl&&cl.lastZone&&!(P.zone&&P.zone[cl.lastZone]!=null)){ cl.lastZone='+50 km'; persist(LS.clients,CLIENTS); }
     }catch(e){}
     /* AF1-bis (1c) : un avenant ne passe pas « Accepté » si son original a été facturé entre-temps (règle dans index.html) */

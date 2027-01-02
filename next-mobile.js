@@ -194,7 +194,7 @@
     document.addEventListener('change',function(e){
       var el=e.target; if(!isClientInput(el)) return;
       var v=norm(el.value); if(!v) return;
-      var c=clients().find(function(x){ return norm(x.nom)===v; });
+      var c=clients().find(function(x){ return norm(x.nom)===v; })||cpClientDe(el.value); /* PETITS-4 : un ancien nom donne le nom d'aujourd'hui */
       if(c&&el.value!==c.nom){ el.value=c.nom; }
     },true);
   }

@@ -4,7 +4,7 @@
 // Banc : tests/banc-appareils.mjs (vrai démarrage de l'appli, serveur commun simulé). Horloge tirée de REF (jamais la vraie date). PC 1300 px et iPhone 390 × 664. Données fictives. Aucun réseau.
 import { rec, RES, REF, SEED } from './lib.mjs';
 import { ecrireResultats } from './env.mjs';
-import { serveurCommun, appareil, calme, lire, jsonb, fermerNavigateur } from './banc-appareils.mjs';
+import { serveurCommun, appareil, calme, lire, couper, retablir, jsonb, fermerNavigateur } from './banc-appareils.mjs';
 const G = 'Petits lots (PETITS-4)', j = (o) => JSON.stringify(o), HEURE = 3600000;
 const r = (nom, ok, detail) => rec(G, nom, !!ok, typeof detail === 'string' ? detail : j(detail));
 const PARTIES = (process.env.CP_AR_PARTIES || '').split(',').filter(Boolean); // débogage : CP_AR_PARTIES=1,3
@@ -40,11 +40,11 @@ async function ouvrir(nom, o = {}) {
     /* mails : l'appli clique un lien « mailto: » ; il est noté, rien ne s'ouvre */
     window.__mails = []; document.addEventListener('click', (e) => { const l = e.target && e.target.closest && e.target.closest('a[href^="mailto:"],a[href^="sms:"]'); if (l) { e.preventDefault(); window.__mails.push(decodeURIComponent(l.getAttribute('href'))); } }, true); }, local); };
   const A = await appareil(S, nom, { mobile: !!o.tel, connecte: true, horloge: H, attente: 1500, avant, contexte: Object.assign({ serviceWorkers: 'block' }, o.tel ? { viewport: { width: 390, height: 664 } } : {}) });
-  A.S = S; await calme(S, A); await pretes(A);
+  A.S = S; await calme(S, A); await pretes(A, !o.S);
   return A;
 }
 /* toutes les couches chargées, et l'ouverture automatique de « Ma journée » passée */
-const pretes = (A) => A.p.waitForFunction(() => typeof window.nxmsgCandidats === 'function' && typeof window.nxtrTournee === 'function' && window.nxd2 && window.nxd2.save._nxen && typeof window.nxavOpen === 'function' && window._curView === 'nx_journee', null, { timeout: 15000 });
+const pretes = (A, journee) => A.p.waitForFunction((journee) => typeof window.nxmsgCandidats === 'function' && typeof window.nxtrTournee === 'function' && window.nxd2 && window.nxd2.save._nxen && typeof window.nxavOpen === 'function' && (!journee || window._curView === 'nx_journee'), journee !== false, { timeout: 15000 });
 async function clic(A, sel, max = 3000) { const l = A.p.locator(sel).locator('visible=true').first(); try { if (A.mobile) await l.tap({ timeout: max }); else await l.click({ timeout: max }); return ''; } catch (e) { return 'clic impossible (' + sel + ') : ' + String(e.message).split('\n')[0]; } }
 const mails = (A) => A.p.evaluate(() => window.__mails.splice(0));
 const pause = (A, ms) => A.p.waitForTimeout(ms);
@@ -157,6 +157,81 @@ essai(2, 'AR2d', async (O) => { const N = 'AR2d — '; const lire1 = (A) => A.p.
   const R = []; for (const def of [null, 45, 60, 75]) { const A = await O('pc', { change: (D) => { TEXTES(D); if (def) D.cp2_params_over = Object.assign({}, D.cp2_params_over, { defaultRate: def }); } }); R.push(Object.assign(await lire1(A), { voulu: def })); }
   const bon = (x) => x.n === `pré-sélectionné (${x.rates.length > 1 ? x.rates.slice(0, -1).join(', ') + ' et ' + x.rates.slice(-1) : x.rates[0]} dispo au choix sur le devis)` && new Set(x.n.match(/\d+/g)).size === x.n.match(/\d+/g).length && x.rates.includes(x.def);
   r(N + 'taux horaire par défaut : l\'aide écrit les vrais taux du devis, sans doublon', R.every(bon) && R.some((x) => x.def === 60), R); });
+
+/* ================= AR3 — CLIENT RENOMMÉ ================= */
+const V = 'Mme Ancien Nom', N2 = 'Mme Nouveau Nom', AUTRE = 'Autre Client', H = Date.parse(REF.horloge), fac = (n, j0, m, o) => Object.assign({ num: FAC(n), date: jour(j0), montant: m, payeLe: null, mode: '' }, o || {});
+const PARC = (D) => {
+  D.cp2_clients = [client('c1', V, { type: 'Professionnel', tel: '0100000001', mail: 'ancien@exemple.invalid', adr: '7 rue du Lien', ville: '60000 Beauvais', siren: '123456789', lastZone: '10-20 km', notes: 'note' }), client('c2', AUTRE, { tel: '0100000002' })];
+  const d = (id, statut, o) => devis(id, V, Object.assign({ statut, cMail: '', sentAt: null }, o));
+  D.cp2_devis = [d('b1', 'brouillon'), d('b2', 'brouillon'), d('b3', 'brouillon', { sentAt: H }), d('en', 'envoye', { sentAt: H - 10 * 86400000 }), d('ac', 'accepte', { acceptedAt: H }), d('re', 'refuse', { sentAt: H }),
+    d('fa', 'accepte', { acceptedAt: H, facSolde: fac(1, -9, 1200, { payeLe: jour(-4), mode: 'Virement' }) }), d('si', 'accepte', { acceptedAt: H, signature: { at: REF.horloge, nom: 'Signataire' } }), devis('a1', AUTRE, { statut: 'accepte', acceptedAt: H })];
+  const P1 = [{ nom: 'Pièce', qte: 1, achat: 10, vente: 20 }];
+  D[CLE_DEP] = [dep('p1', V, { date: jour(1), cTel: '', cMail: '', cAdr: '', cVille: '' }), dep('p2', V, { facNum: FAC(2), facDate: jour(-6), statut: 'facturee', pieces: P1 })];
+  D[CLE_LOC] = [location({ id: 'l1', cNom: V, cMail: '', num: 'L-1' })];
+  D.cp2_contrats = [contrat({ id: 'k1', clientNom: V, prochaineVisite: jour(5), facs: [fac(3, -8, 180, { annee: REF.annee - 1, payeLe: jour(-3), mode: 'Chèque' }), fac(4, -7, 180, { annee: REF.annee })] })];
+  D.cp2_equip = [{ id: 'e1', client: V, type: 'Monosplit', marque: 'MarqueX', modele: 'M1', serie: 'S1', fluide: 'R32', charge: 1, datePose: jour(-700), garantie: 24 }];
+  D.cp2_fluides = [{ id: 'f1', num: 'FI-1', client: V, date: jour(-5), nature: 'depannage', fluide: 'R32' }];
+  D.cp2_avoirs = [{ id: 'av1', num: 'AV-' + REF.an + '-001', facNum: FAC(2), date: jour(-2), montant: 15, motif: 'Essai', cli: { nom: V, adr: '7 rue du Lien', ville: '60000 Beauvais', type: 'Professionnel' } }]; };
+/* tout ce que l'appli retrouve d'un client, lu par les écrans et fonctions d'origine ; nom = le nom tapé ou écrit */
+const portrait = (A, nom) => A.p.evaluate((nom) => { const T = (s) => ((document.querySelector(s) || {}).innerText || '').replace(/\s+/g, ' ').trim(), o = {}, V = (i) => document.getElementById(i).value;
+  openClient360('c1'); o.fiche = T('#c360').split('Modifier')[1]; go('clients'); const l = [...document.querySelectorAll('#clientTable tbody tr')].find((x) => x.innerHTML.includes("'c1'")); o.ligne = [...l.cells].slice(1, 6).map((c) => c.innerText);
+  go('dash'); o.meilleurs = [...document.querySelectorAll('#dashTop > div')].map((x) => x.innerText.replace(/\s+/g, ' ').trim());
+  newDep('dep'); document.getElementById('dp_cNom').value = nom; autofillClientDep(); o.dep = ['dp_cTel', 'dp_cMail', 'dp_cAdr', 'dp_cVille', 'dp_zone'].map(V);
+  newLoc(); document.getElementById('lc_nom').value = nom; autofillClientLoc(); o.loc = ['lc_tel', 'lc_mail', 'lc_adr', 'lc_ville'].map(V); closeModal('mLoc');
+  const d = NXD2.newDevis('pac', { client: nom }); o.devis = [d.cTel, d.cMail, d.cAdr, d.cVille, d.cSiren, d.zone]; cur = null; curDep = null; go('fluides');
+  o.coord = cpDetenteurCoord(nom); openFlu(null, { client: nom }); o.fluMachines = document.getElementById('fl_equip').options.length; closeModal('mFlu');
+  o.sansContrat = hasCtrActif(nom); o.impayes = allImpayes().map((x) => [x.num, x.kind === 'ctr' ? x.mail : '', x.montant]); o.recettes = allRecettes().map((x) => [x.num, x.montant]);
+  const C = nxmsgCandidats(); o.messages = C.veille.concat(C.entretien).map((x) => [x.cible, x.tel, x.mail]).sort(); o.avis = nxavisCandidats().length;
+  o.factures = nxInvoices().map((i) => [i.num, i.cli && i.cli.nom, i.cli && i.cli.mail]); const E = planEvents(0).ev || []; o.plan = [0, 1].flatMap((w) => planEvents(w).ev).filter((e) => e.k === 'ctr:k1').map((e) => e.adr);
+  go('contrats'); o.contrat = (() => { window.__mails.length = 0; mailEntretien('k1'); mailProposeCtr('e1'); return window.__mails.splice(0).map((x) => x.split('?')[0]); })(); return o; }, nom);
+const renommer = (A, neuf, rep, id) => A.p.evaluate(async ({ neuf, rep, id }) => { const Q = []; window.confirm = (x) => { Q.push(x); return rep; }; window.alert = (x) => Q.push('ALERTE ' + x); go('clients'); editClient(id || 'c1'); document.getElementById('mc_nom').value = neuf; document.querySelector('#mClient button[onclick="saveClient()"]').click(); await new Promise((k) => setTimeout(k, 60)); return Q; }, { neuf, rep, id });
+const noms = (A) => A.p.evaluate(() => { const L = (a, k) => a.map((x) => x.id + ':' + x[k]); return { devis: L(DEVIS, 'cNom'), dep: L(DEP, 'cNom'), loc: L(LOC, 'cNom'), ctr: L(CTR, 'clientNom'), eq: L(EQUIP, 'client'), flu: L(FLU, 'client'), fiche: CLIENTS.map((c) => [c.id, c.nom, c.anciensNoms]), registre: nxInvoices().map((i) => i.num + ':' + i.cli.nom), recettes: allRecettes().map((x) => x.num + ':' + x.client), avoirs: nxAvoirs().map((a) => a.cli.nom) }; });
+const avecV = (L) => L.filter((x) => x.endsWith(':' + V)).map((x) => x.split(':')[0]).sort(), avecN = (L) => L.filter((x) => x.endsWith(':' + N2)).map((x) => x.split(':')[0]).sort();
+const ecarts = (a, b) => Object.keys(a).filter((k) => j(a[k]) !== j(b[k])).map((k) => [k, a[k], b[k]]);
+const memeNom = (o) => JSON.parse(j(o).split(N2).join(V));
+for (const [F, tel] of FORMATS) essai(3, 'AR3a — ' + F, async (O) => { const N = `AR3a — ${F} : `, A = await O(tel ? 'tel' : 'pc', { tel, change: PARC }); await A.p.evaluate(() => { const E = P.entreprise; E.avisGoogle = 'https://exemple.invalid/avis'; });
+  const av = await portrait(A, V), q = await renommer(A, N2, false), ap = await portrait(A, V), e = ecarts(av, memeNom(ap));
+  r(N + 'mise en place : avant, tout est relié (fiche, devis, CA, contrats, machines, messages)', /Devis \/ Interv\. \/ Loc\.?.*8 \/ 2 \/ 1/i.test(av.fiche) && av.ligne[3] === '8' && av.dep[0] === '0100000001' && av.fluMachines === 2 && av.sansContrat && av.messages.length >= 1 && av.messages.every((x) => x[1] === '0100000001') && av.avis >= 1 && av.plan[0] && av.contrat.every((x) => /ancien/.test(x)), av);
+  r(N + 'fiche renommée, « non » : l\'ancien nom retrouve exactement la même chose partout', !e.length, e);
+  const nv = await portrait(A, N2), e2 = ecarts(av, memeNom(nv)); r(N + 'le nouveau nom aussi', !e2.length, e2);
+  r(N + 'une ligne « Meilleurs clients » au nouveau nom', ap.meilleurs.filter((x) => x.startsWith(N2)).length === 1 && !ap.meilleurs.some((x) => x.startsWith(V)), ap.meilleurs);
+  const n = await noms(A); r(N + 'la fiche garde l\'ancien nom ; « non » : aucun document réécrit', j(n.fiche[0]) === j(['c1', N2, [V]]) && avecV(n.devis).length === 8 && avecV(n.dep).length === 2 && avecV(n.ctr).length === 1 && avecV(n.eq).length === 1, n.fiche);
+  r(N + 'une seule question, avec les nombres', q.length === 1 && /• 2 devis en brouillon\n• 1 intervention ni signée ni facturée\n• 1 contrat d'entretien\n• 1 machine\n/.test(q[0]) && /La facture d'un devis déjà accepté portera le nom écrit sur ce devis/.test(q[0]) && q[0].includes(V) && q[0].includes(N2), q); });
+essai(3, 'AR3d', async (O) => { const N = 'AR3c/d — ', A = await O('pc', { change: PARC }), av = await portrait(A, V), a = await noms(A);
+  await A.p.evaluate(() => { openDep('p1'); }); const q = await renommer(A, N2, true), n = await noms(A), ouvert = await A.p.evaluate(() => [curDep && curDep.cNom, document.getElementById('dp_cNom').value]);
+  r(N + '« oui » : devis en brouillon, intervention ni signée ni facturée, contrat, machine au nouveau nom', q.length === 1 && j(avecN(n.devis)) === j(['b1', 'b2']) && j(avecN(n.dep)) === j(['p1']) && avecN(n.ctr).length === 1 && avecN(n.eq).length === 1, n);
+  r(N + 'jamais réécrits : devis envoyé (même remis en brouillon), accepté, signé, facturé, refusé, intervention facturée, location, fiche fluide', j(avecV(n.devis)) === j(['ac', 'b3', 'en', 'fa', 're', 'si']) && j(avecV(n.dep)) === j(['p2']) && avecV(n.loc).length === 1 && avecV(n.flu).length === 1, n);
+  r(N + 'factures (celles du contrat aussi), recettes et avoirs : le nom n\'a pas bougé', j(a.registre) === j(n.registre) && j(a.recettes) === j(n.recettes) && j(a.avoirs) === j(n.avoirs) && a.registre.length === 4, [a, n]);
+  r(N + 'l\'intervention ouverte prend le nouveau nom', ouvert[0] === N2 && ouvert[1] === N2, ouvert);
+  const ap = await portrait(A, V), e = ecarts(av, memeNom(ap)); r(N + 'après « oui », la fiche montre toujours tout', !e.length, e);
+  const q2 = await renommer(A, N2 + ' ', true), q3 = await renommer(A, N2.toUpperCase(), true), q4 = await renommer(A, AUTRE + ' & Fils', true, 'c2'); const m = await noms(A);
+  r(N + 'même nom, ou seules les majuscules changent : pas de question, pas d\'ancien nom ajouté', !q2.length && !q3.length && j(m.fiche[0][2]) === j([V]), [q2, q3, m.fiche]); r(N + 'rien à réécrire (devis accepté seulement) : pas de question', !q4.length && j(m.fiche[1][2]) === j([AUTRE]), q4);
+  await renommer(A, 'Troisième Nom', false); await renommer(A, V, false); const z = await noms(A); r(N + 'noms successifs, puis retour au premier : liste sans doublon, sans le nom actuel', z.fiche[0][1] === V && z.fiche[0][2].length === 2 && new Set(z.fiche[0][2]).size === 2 && !z.fiche[0][2].includes(V), z.fiche[0]); });
+essai(3, 'AR3b', async (O) => { const N = 'AR3b — ', A = await O('pc', { change: PARC }); await renommer(A, N2, false);
+  const qui = () => A.p.evaluate((V) => { const t = (i) => { openClient360(i); return ((document.querySelector('#c360') || {}).innerText || '').replace(/\s+/g, ' ').match(/(\d+) \/ (\d+) \/ (\d+)/)?.[0]; }, c = ((n) => (CLIENTS.find((x) => x.tel === n) || {}).id); return { c1: t('c1'), c2: t('c2'), coord: cpDetenteurCoord(V).adr, n: CLIENTS.length }; }, V);
+  const a = await qui(); await A.p.evaluate((V) => { CLIENTS = CLIENTS.concat([{ id: 'c3', nom: V, adr: '99 rue Neuve', ville: '', tel: '', mail: '', type: 'Particulier', notes: '' }]); save(LS.clients, CLIENTS); }, V); const b = await qui();
+  r(N + 'une autre fiche porte aujourd\'hui cet ancien nom : c\'est elle', a.c1 === '8 / 2 / 1' && b.c1 === '0 / 0 / 0' && b.coord === '99 rue Neuve', [a, b]);
+  const q = await renommer(A, 'Encore Autre', true, 'c3'); const c = await qui(), n = await noms(A); r(N + 'deux fiches ont porté le même ancien nom : aucun lien, aucune question, rien de réécrit', c.c1 === '0 / 0 / 0' && c.coord === '' && !q.length && avecV(n.devis).length === 8, [c, q]);
+  /* une fiche qui n'a jamais été renommée n'a pas le champ, et un nom tapé autrement est toujours reconnu */
+  const s = await A.p.evaluate((x) => { const c = CLIENTS.find((y) => y.id === 'c2'); openClient360('c2'); return { champ: 'anciensNoms' in c, t: document.querySelector('#c360').innerText.replace(/\s+/g, ' ').includes('1 / 0 / 0'), d: NXD2.newDevis('pac', { client: '  autre CLIENT ' }) }; }); r(N + 'ancienne fiche sans ce champ : comme avant', !s.champ && s.t && s.d.cTel === '0100000002' && s.d.cNom === '  autre CLIENT ', s);
+  /* enregistrer sous l'ancien nom ne recrée pas une fiche ; « plus de messages » suit le client */
+  const B = await O('pc2', { change: PARC }); await B.p.evaluate((V) => nxmsgExclure(V), V); await renommer(B, N2, true); const t = await B.p.evaluate((V) => { cpCompleterClient({ nom: V, tel: 'x', lastZone: '0-10 km' }); locUpsertClient({ cNom: V, cType: 'Professionnel', cTel: 't', cMail: '', cAdr: '', cVille: '' }); const C = nxmsgCandidats(); return { n: CLIENTS.length, nom: CLIENTS[0].nom, z: CLIENTS[0].lastZone, msg: C.veille.length + C.entretien.length }; }, V);
+  r(N + 'enregistrer un document à l\'ancien nom ne recrée pas de fiche ; « plus de messages » suit le client renommé', t.n === 2 && t.nom === N2 && t.z === '0-10 km' && t.msg === 0, t); });
+/* deux appareils : l'un renomme, l'autre ajoute un devis au même client (et touche la fiche), dans les deux ordres */
+for (const ordre of ['renommage envoyé d\'abord', 'devis envoyé d\'abord']) for (const rep of [false, true]) essai(3, `AR3e — ${ordre}, ${rep ? 'oui' : 'non'}`, async (O) => { const N = `AR3e — ${ordre}, réponse « ${rep ? 'oui' : 'non'} » : `;
+  const A = await O('pc', { change: PARC }), B = await O('tel', { tel: true, S: A.S, change: PARC }), S = A.S; await couper(S, B); await couper(S, A);
+  await renommer(A, N2, rep); await B.p.evaluate((V) => { const d = NXD2.newDevis('pac', { client: V }); d.id = 'neuf'; d.zone = '0-10 km'; window.confirm = () => true; cur = d; go('nx_devis2'); nxd2.save(); go('clients'); }, V); await pause(B, 300);
+  const fait = await B.p.evaluate(() => [DEVIS.some((d) => d.id === 'neuf'), CLIENTS[0].lastZone, CLIENTS[0].nom]);
+  for (const X of ordre.startsWith('ren') ? [A, B, A] : [B, A, B]) { await retablir(S, X); for (let i = 0; i < 3; i++) { await calme(S, X); await lire(S, X, async () => { if (localStorage.getItem('cp2_dirty')) { clearTimeout(_pushT); await pushState(); } else await pullState(); }); await calme(S, X); } }
+  const vu = async (X) => lire(S, X, () => { const c = CLIENTS.find((x) => x.id === 'c1'); openClient360('c1'); return { nom: c.nom, anc: c.anciensNoms, z: c.lastZone, n: CLIENTS.length, t: document.querySelector('#c360').innerText.replace(/\s+/g, ' ').match(/(\d+) \/ (\d+) \/ (\d+)/)[0], sale: !!localStorage.getItem('cp2_dirty') }; }); const a = await vu(A), b = await vu(B);
+  r(N + 'les deux appareils ont le nouveau nom et les 9 devis, rien ne se perd', fait[0] && fait[1] === '0-10 km' && [a, b].every((x) => x.nom === N2 && j(x.anc) === j([V]) && x.z === '0-10 km' && x.n === 2 && x.t === '9 / 2 / 1' && !x.sale), { fait, a, b }); });
+
+essai(3, 'AR3f', async (O) => { const N = 'AR3f — fusion d\'une fiche : ', A = await O('pc', {});
+  const f = (b, l, x) => A.p.evaluate(([b, l, x]) => cpMerge(b && { cp2_clients: [b] }, { cp2_clients: [l] }, { cp2_clients: [x] }).cp2_clients[0], [b, l, x]), B = { id: 'c1', nom: 'A', tel: '1', ville: 'v' };
+  const deux = await f(B, { ...B, nom: 'B', anciensNoms: ['A'] }, { ...B, nom: 'C', anciensNoms: ['A'] }); r(N + 'renommée des deux côtés : l\'appareil actuel gagne, les trois noms restent reliés', deux.nom === 'B' && j([...deux.anciensNoms].sort()) === j(['A', 'C']), deux);
+  const ch = await f(B, { ...B, nom: 'B', anciensNoms: ['A'] }, { ...B, tel: '2', ville: '' }); r(N + 'nom changé ici, téléphone changé et ville vidée là-bas : les trois changements restent', ch.nom === 'B' && ch.tel === '2' && ch.ville === '' && j(ch.anciensNoms) === j(['A']), ch);
+  const mm = await f(B, { ...B, tel: '3' }, { ...B, tel: '2' }); r(N + 'même champ changé des deux côtés : l\'appareil actuel gagne, comme avant ; pas de champ ajouté', mm.tel === '3' && !('anciensNoms' in mm), mm);
+  const sb = await f(null, B, { ...B, nom: 'B', anciensNoms: ['A'] }), sc = await f(null, { ...B, nom: 'B', anciensNoms: ['A'] }, B); r(N + 'sans dernière version commune : le renommage reste, des deux côtés', sb.nom === 'B' && sc.nom === 'B' && j(sb.anciensNoms) === j(['A']) && j(sc.anciensNoms) === j(['A']), [sb, sc]); });
 
 /*__SUITE__*/
 await Promise.all([1, 2, 3].map(async () => { while (essais.length) await essais.shift()(); }));

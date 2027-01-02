@@ -28,8 +28,8 @@
   function dateFR(iso){ try{ return new Date(iso+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}); }catch(e){ return iso; } }
   function rafraichir(){ try{ if(window._curView==='nx_journee'&&window.nxjRender) nxjRender(); }catch(e){} try{ if(window._curView==='plan'&&window.renderPlanning) renderPlanning(); }catch(e){} }
   function source(k){ try{ return window.nxplSource?nxplSource(k):null; }catch(e){ return null; } }
-  function adresseDe(s){ if(!s||!s.o) return ''; var o=s.o; if(s.t==='ctr'){ var cl=null; try{ cl=(CLIENTS||[]).find(function(c){ return cpNomCle(c.nom)===cpNomCle(o.clientNom); }); }catch(e){} return cl?[cl.adr,cl.ville].filter(Boolean).join(', '):''; } return [o.cAdr,o.cVille].filter(Boolean).join(', '); }
-  function telDe(s){ if(!s||!s.o) return ''; var t=s.o.cTel||''; if(!t&&s.t==='ctr'){ try{ var cl=(CLIENTS||[]).find(function(c){ return cpNomCle(c.nom)===cpNomCle(s.o.clientNom); }); t=cl?cl.tel:''; }catch(e){} } return String(t||'').replace(/[^\d+]/g,''); }
+  function adresseDe(s){ if(!s||!s.o) return ''; var o=s.o; if(s.t==='ctr'){ var cl=null; try{ cl=cpClientDe(o.clientNom); }catch(e){} return cl?[cl.adr,cl.ville].filter(Boolean).join(', '):''; } return [o.cAdr,o.cVille].filter(Boolean).join(', '); }
+  function telDe(s){ if(!s||!s.o) return ''; var t=s.o.cTel||''; if(!t&&s.t==='ctr'){ try{ var cl=cpClientDe(s.o.clientNom); t=cl?cl.tel:''; }catch(e){} } return String(t||'').replace(/[^\d+]/g,''); }
 
   /* ================= 1. tournée du jour ================= */
   var ORDRE={matin:0,journee:1,apresmidi:2};
@@ -98,7 +98,7 @@
     DEP.push(o); save(LS.dep,DEP);
     /* S7 (10/11/2026) : une demande du site ne REMPLACE jamais une fiche existante. Rapprochement par nom sans tenir compte des majuscules ni des espaces en trop ;
        seuls les champs vides de la fiche sont complétés ; une valeur différente est NOTÉE dans la fiche (« le site indique…, ta fiche indique… »), jamais appliquée. */
-    try{ if(o.cNom){ var nk=function(s){ return cpNomCle(s).replace(/\s+/g,' '); }, i=CLIENTS.findIndex(function(cl){ return nk(cl.nom)===nk(o.cNom); });
+    try{ if(o.cNom){ var nk=function(s){ return cpNomCle(s).replace(/\s+/g,' '); }, i=CLIENTS.findIndex(function(cl){ return nk(cl.nom)===nk(o.cNom); }); if(i<0) i=CLIENTS.indexOf(cpClientDe(nk(o.cNom)));
       if(i>=0){ var cl=CLIENTS[i], diffs=[], champs=[['tel',o.cTel,'téléphone'],['mail',o.cMail,'e-mail'],['adr',o.cAdr,'adresse'],['ville',o.cVille,'commune']];
         champs.forEach(function(c){ var v=String(c[1]||'').trim(), a=String(cl[c[0]]||'').trim(); if(!v) return; if(!a) cl[c[0]]=v; else if(nk(a)!==nk(v)) diffs.push(c[2]+' : le site indique « '+v+' », ta fiche indique « '+a+' »'); });
         if(!cl.type&&o.cType) cl.type=o.cType; else if(cl.type&&o.cType&&cl.type!==o.cType&&txt('profil')) diffs.push('type : le site indique « '+o.cType+' », ta fiche indique « '+cl.type+' »');

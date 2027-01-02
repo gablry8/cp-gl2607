@@ -33,9 +33,9 @@
   function ecrire(a){ try{ save(KEY,a); }catch(e){ try{ localStorage.setItem(KEY,JSON.stringify(a)); }catch(_){} } }
   function noter(kind,cible,canal){ var a=lire().filter(function(x){ return !(x.kind===kind&&x.cible===cible); }); a.push({kind:kind,cible:cible,canal:canal,le:new Date().toISOString()}); if(a.length>600) a=a.slice(-600); ecrire(a); }
   function envoye(kind,cible){ return lire().find(function(x){ return x.kind===kind&&x.cible===cible; })||null; }
-  function exclu(nom){ var n=norm(nom); return !!n&&lire().some(function(x){ return x.kind==='exclu'&&x.cible===n; }); }
+  function exclu(nom){ var L=cpNomsDe(nom).map(norm).filter(Boolean); return lire().some(function(x){ return x.kind==='exclu'&&L.indexOf(x.cible)>=0; }); } /* PETITS-4 : « plus de messages » suit le client renommé */
   window.nxmsgExclure=function(nom){ var n=norm(nom); if(!n) return; var a=lire(); if(!a.some(function(x){ return x.kind==='exclu'&&x.cible===n; })) a.push({kind:'exclu',cible:n,le:new Date().toISOString()}); ecrire(a); say('Plus de messages pour '+nom,'ok'); rafraichir(); };
-  window.nxmsgReinclure=function(nom){ var n=norm(nom); ecrire(lire().filter(function(x){ return !(x.kind==='exclu'&&x.cible===n); })); rafraichir(); };
+  window.nxmsgReinclure=function(nom){ var L=cpNomsDe(nom).map(norm); ecrire(lire().filter(function(x){ return !(x.kind==='exclu'&&L.indexOf(x.cible)>=0); })); rafraichir(); };
   window.nxmsgJournal=lire;
 
   /* ---------- SMS : longueur GSM ---------- */
@@ -52,10 +52,10 @@
 
   /* ---------- contact d'un client (fiche client, sinon dernier devis / intervention) ---------- */
   function contact(nom,ob){
-    var n=norm(nom), r={tel:'',mail:''};
+    var ix=cpClientIndex(), n=norm(cpNomActuel(nom,ix)), r={tel:'',mail:''};
     if(ob){ r.tel=String(ob.cTel||''); r.mail=String(ob.cMail||''); }
     try{ (CLIENTS||[]).forEach(function(c){ if(c&&norm(c.nom)===n){ r.tel=r.tel||String(c.tel||''); r.mail=r.mail||String(c.mail||''); } }); }catch(e){}
-    try{ (DEVIS||[]).concat(DEP||[]).forEach(function(d){ if(d&&norm(d.cNom)===n){ r.tel=r.tel||String(d.cTel||''); r.mail=r.mail||String(d.cMail||''); } }); }catch(e){}
+    try{ (DEVIS||[]).concat(DEP||[]).forEach(function(d){ if(d&&norm(cpNomActuel(d.cNom,ix))===n){ r.tel=r.tel||String(d.cTel||''); r.mail=r.mail||String(d.cMail||''); } }); }catch(e){}
     r.tel=r.tel.replace(/[^\d+]/g,''); r.mail=r.mail.trim(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.mail)) r.mail='';
     return r;
   }

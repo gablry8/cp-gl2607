@@ -24,7 +24,7 @@
   const nxDays=(a,b)=>Math.ceil((new Date(b)-new Date(a))/86400000);
   const nxToday=()=>todayISO();
   const nxClone=o=>JSON.parse(JSON.stringify(o));
-  const nxGetClient=name=>(CLIENTS||[]).find(c=>cpNomCle(c.nom)===cpNomCle(name))||{};
+  const nxGetClient=name=>cpClientDe(name)||{};
 
   let nxTasks=nxLoad(NX_KEYS.tasks,[]);
   let nxTrash=nxLoad(NX_KEYS.trash,[]);
@@ -135,7 +135,7 @@
     (LOC||[]).forEach(l=>{let m=0;try{m=Math.round(computeLoc(l).totalHT*100)/100;}catch(e){}
       if(l.num)docs.push({num:l.num,type:'Contrat location',date:l.dateDebut||'',client:l.cNom||'—',montant:m,statut:({reserve:'Réservé',encours:'En cours',rendu:'Rendue'})[l.statut]||l.statut,open:"go('loc')"});
       if(l.fac)docs.push({num:l.fac.num,type:'Facture',stype:'Facture (location)',date:l.fac.date||'',client:l.cNom||'—',montant:l.fac.montant,statut:l.fac.payeLe?'✔ Payée':'⌛ À encaisser',open:"go('loc')"});});
-    (CTR||[]).forEach(c=>{(c.facs||[]).forEach(f=>{docs.push({num:f.num,type:'Facture',stype:'Facture (entretien '+f.annee+')',date:f.date||'',client:c.clientNom||'—',montant:f.montant,statut:f.payeLe?'✔ Payée':'⌛ À encaisser',open:"go('contrats')"});});});
+    (CTR||[]).forEach(c=>{(c.facs||[]).forEach(f=>{docs.push({num:f.num,type:'Facture',stype:'Facture (entretien '+f.annee+')',date:f.date||'',client:f.client||c.clientNom||'—',montant:f.montant,statut:f.payeLe?'✔ Payée':'⌛ À encaisser',open:"go('contrats')"});});});
     (typeof FLU!=='undefined'?FLU:[]).forEach(f=>docs.push({num:f.num||'',type:'Fiche fluides',date:f.date||'',client:f.client||'—',montant:null,statut:'',open:"go('fluides')"}));
     try{if(typeof window.nxDocsExtra==='function')return window.nxDocsExtra(docs);}catch(e){}
     return docs;

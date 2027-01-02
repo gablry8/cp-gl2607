@@ -458,8 +458,8 @@
       (l.facAnnulees||[]).forEach(function(f){ push(f.num,f.date,l.cNom,'Location adiabatique '+(l.num||''),f.montant,b.tvaLoc,false,f.payeLe,f.mode,annulee(f)); });
     });
     (typeof CTR!=='undefined'?CTR:[]).forEach(function(c){
-      (c.facs||[]).forEach(function(f){push(f.num,f.date,c.clientNom,'Contrat entretien '+(f.annee||''),f.montant,nxrgCtrRate(c),false,f.payeLe,f.mode);});
-      (c.facsAnnulees||[]).forEach(function(f){push(f.num,f.date,c.clientNom,'Contrat entretien '+(f.annee||''),f.montant,nxrgCtrRate(c),false,f.payeLe,f.mode,annulee(f));});
+      (c.facs||[]).forEach(function(f){push(f.num,f.date,f.client||c.clientNom,'Contrat entretien '+(f.annee||''),f.montant,nxrgCtrRate(c),false,f.payeLe,f.mode);});
+      (c.facsAnnulees||[]).forEach(function(f){push(f.num,f.date,f.client||c.clientNom,'Contrat entretien '+(f.annee||''),f.montant,nxrgCtrRate(c),false,f.payeLe,f.mode,annulee(f));});
     });
     /* avoirs : document négatif, au taux et sur la base de la facture d'origine */
     var parNum={};out.forEach(function(f){parNum[f.num]=f;});
