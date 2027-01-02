@@ -1001,7 +1001,7 @@
 
   /* ---------------- actions ---------------- */
   var nxd2={
-    tab:function(t){ TAB=t; renderBody(); refreshLive(); try{ window.scrollTo(0,0); }catch(e){} },
+    tab:function(t){ var change=t!==TAB; TAB=t; renderBody(); refreshLive(); if(change) cpDefiler(0); }, /* PETITS-4 : aussi sur téléphone */
     sepCtr:function(){ var n=splitContract(false); if(!n) return; markDirty(); saveV2(true); say('Contrat d\'entretien mis dans son propre devis : '+n.num+' (brouillon, même client)'); },
     alertes:function(){ TAB='recap'; renderBody(); refreshLive(); try{ var e=document.getElementById('nxd2Sante'); if(e) e.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){} },
     save:saveV2,

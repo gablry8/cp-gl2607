@@ -221,7 +221,7 @@
   /* mêmes écrans que les lignes du registre : le devis, l'intervention, la liste des locations, celle des contrats */
   function nxDocsOuvrir(kind,id){if(kind==='devis')openDevis(id);else if(kind==='dep')openDep(id);else go(kind==='loc'?'loc':'contrats');}
   /* la tuile du tableau de bord, « Objectifs » et « Ma journée » ouvrent cette liste, sans recherche restée d'avant */
-  function nxDocsAEncaisser(){window._nxDocsTy='du';window._nxDocsQ='';window._nxDocsMax=0;go('nx_docs');window.scrollTo(0,0);document.body.scrollTop=0;} /* sur téléphone, c'est <body> qui défile */
+  function nxDocsAEncaisser(){window._nxDocsTy='du';window._nxDocsQ='';window._nxDocsMax=0;go('nx_docs');cpDefiler(0);}
   /* partout ailleurs (menu, recherche d'écran, « voir le registre ») : registre entier, sans le type ni la recherche restés dans la page */
   function nxDocsEntier(){const t=document.getElementById('nxDocsType');if(t)t.value='';clearTimeout(window._nxDocsT);window._nxDocsQ='';window._nxDocsMax=0;}
   function nxDocsNorm(s){ return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); }

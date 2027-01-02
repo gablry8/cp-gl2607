@@ -1380,8 +1380,29 @@ function cpParamsEcoute(){const v=document.getElementById('v-params');if(!v||v._
 function cpParamsGarde(v){if(window._curView!=='params'||v==='params'||!_cpParamsDirty)return;
   if(confirm('Paramètres modifiés et non enregistrés.\n\nOK = enregistrer\nAnnuler = PERDRE les modifications'))saveParams();
   _cpParamsDirty=false;}
+/* PETITS-4 (lot 1) — un écran s'ouvre en haut. Sur téléphone, c'est <body> qui défile ; sur PC, la fenêtre : toujours les deux.
+   Exception : ouvrir une ligne d'une liste (devis, intervention, fiche client) puis revenir à cette liste la remontre au même endroit.
+   Positions en mémoire seulement, oubliées dès qu'on passe par un autre écran. Le même écran, rouvert ou redessiné, ne bouge pas. */
+const CP_LISTES=['verifier','pret','envoye','accepte','tous','brouillon','dash','clients','client360','dep','commander','plan','recettes','contrats','fluides','loc',
+  'relances','activite','nx_journee','nx_tasks','nx_docs','nx_obj','nx_avoirs','nx_pdp','nx_assist'];
+let _cpEcran=null,_cpPositions={};
+function cpDefileY(){return Math.max(window.scrollY||0,(document.body&&document.body.scrollTop)||0);}
+function cpDefiler(y){window.scrollTo(0,y);if(document.body)document.body.scrollTop=y;}
+/* l'élément ouvert par un écran de détail (sinon null) */
+function cpEcranObjet(v){return v==='wizard'||v==='nx_devis2'?[DEVIS,cur&&cur.id]:v==='depform'?[DEP,curDep&&curDep.id]:v==='client360'?[CLIENTS,window._cliId]:null;}
+function cpEcranCle(v){const o=cpEcranObjet(v);return o?v+':'+(o[1]||''):v==='nx_docs'&&window._nxDocsTy==='du'?'nx_docs:du':v;}
+function cpEcranChange(v){
+  const avant=_cpEcran,vAvant=window._curView,cle=cpEcranCle(v);if(cle===avant)return;
+  const o=cpEcranObjet(v),y=cpDefileY(),garde=_cpPositions[cle];_cpEcran=cle;
+  if(!o)_cpPositions={}; /* liste ou autre écran : le chemin recommence d'ici */
+  else{delete _cpPositions[cle];if(avant&&CP_LISTES.includes(vAvant)&&o[0].some(x=>x&&x.id===o[1]))_cpPositions[avant]=y;}
+  cpDefiler(0);
+  /* juste avant l'affichage : les couches ont fini de dessiner (le planning se complète après coup) ; rien si l'écran a déjà été placé ailleurs */
+  if(garde)requestAnimationFrame(()=>{if(_cpEcran===cle&&cpDefileY()===0)cpDefiler(garde);});
+}
 function go(v){
   cpParamsGarde(v);
+  cpEcranChange(v);
   if(v!=='params'&&window._curView==='params')cpCompteQuitter(); /* COMPTE : quitter les Paramètres annule une activation de la double authentification en cours (facteur non vérifié retiré) */
   window._curView=v;
   document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('active',a.dataset.v===v));
@@ -1635,6 +1656,7 @@ function newDevis(){
     heures:4,moMode:'forfait',rateChoice:String(P.defaultRate),rateCustom:P.defaultRate,
     acces:'0',zone:'0-10 km',mes:'Monosplit',brasure:'Brasure simple',supp:0,tests:'0',
     tvaRate:P.tva,acompteOn:false,acomptePct:P.acomptePctDefaut,notes:''};
+  if(window._curView==='wizard'){_cpEcran=cpEcranCle('wizard');_cpPositions={};} /* PETITS-4 (lot 1) : un devis neuf n'est pas une ligne de la liste */
   loadDevisToForm();curStep=0;showStep();
 }
 function migrate(d){
