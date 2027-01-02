@@ -258,7 +258,7 @@
   function box(on,label){ return '<span style="white-space:nowrap;margin-right:10px">'+(on?'☒':'☐')+' '+label+'</span>'; }
   window.printFicheFlu=function(id){
     var f=(FLU||[]).find(function(x){ return x.id===id; }); if(!f) return;
-    var E=(P&&P.entreprise)||{}, cl=(CLIENTS||[]).find(function(x){ return cpNomCle(x.nom)===cpNomCle(f.client); })||{};
+    var E=(P&&P.entreprise)||{}, cl=cpClientDe(f.client)||{};
     var eq=(typeof EQUIP!=='undefined'&&f.equipId)?(EQUIP||[]).find(function(x){ return x.id===f.equipId; }):null;
     var fam=famille(f.fluide), ch=num(f.charge), teq=f.teq||(f.prg&&ch?Math.round(f.prg*ch/10)/100:null);
     var q=function(v){ v=num(v); return v?String(Math.round(v*1000)/1000).replace('.',','):'0'; };

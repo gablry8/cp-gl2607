@@ -343,8 +343,8 @@
     return derive(d);
   }
   function applyClient(d,name){
-    var c=(CLIENTS||[]).find(function(x){ return cpNomCle(x.nom)===cpNomCle(name); });
-    d.cNom=name||d.cNom;
+    var c=cpClientDe(name);
+    d.cNom=cpNomActuel(name)||d.cNom;
     if(!c) return false;
     d.cTel=c.tel||''; d.cMail=c.mail||''; d.cType=c.type||'Particulier'; d.cAdr=c.adr||''; d.cVille=c.ville||''; d.cSiren=c.siren||'';
     if(c.lastZone && (ZONES.indexOf(c.lastZone)>=0||(P.zone&&P.zone[c.lastZone]!=null))) d.zone=c.lastZone;
@@ -399,7 +399,7 @@
     if(cur.statut==='envoye'&&!cur.sentAt) cur.sentAt=Date.now();
     try{ upsertClient();
       /* la fiche client garde une zone que l'ancien formulaire connaît (sinon il retomberait sur 0-10 km) */
-      var cl=(CLIENTS||[]).find(function(x){ return cpNomCle(x.nom)===cpNomCle(cur.cNom); });
+      var cl=cpClientDe(cur.cNom);
       if(cl&&cl.lastZone&&!(P.zone&&P.zone[cl.lastZone]!=null)){ cl.lastZone='+50 km'; persist(LS.clients,CLIENTS); }
     }catch(e){}
     /* AF1-bis (1c) : un avenant ne passe pas « Accepté » si son original a été facturé entre-temps (règle dans index.html) */
@@ -734,7 +734,7 @@
     h+='</div>';
     /* totaux */
     h+='<div class="card"><h2>💰 Totaux</h2><div class="recap-line"><div class="lbl">Total HT</div><div><b>'+money(c.totalHT)+'</b></div></div>'+
-      (fr?'<div class="recap-line"><div class="lbl">TVA</div><div class="sub2">non applicable — art. 293 B du CGI</div></div><div class="recap-line tot"><div class="lbl">Net à payer</div><div>'+money(c.totalHT)+'</div></div>'
+      (fr?'<div class="recap-line"><div class="lbl">TVA</div><div class="sub2">'+esc(cpMentionFranchise().replace(/^TVA /,''))+'</div></div><div class="recap-line tot"><div class="lbl">Net à payer</div><div>'+money(c.totalHT)+'</div></div>'
         :c.tvaBreak.map(function(t){ return '<div class="recap-line"><div class="lbl">TVA '+String(t.rate).replace('.',',')+' % sur '+money(t.base)+'</div><div>'+money(t.tva)+'</div></div>'; }).join('')+'<div class="recap-line tot"><div class="lbl">Total TTC</div><div>'+money(c.totalTTC)+'</div></div>')+
       (c.acomptePct>0?'<div class="recap-line"><div class="lbl">Acompte ('+fq(c.acomptePct)+' %)</div><div style="font-weight:700;color:var(--blue)">'+money(c.acompte)+'</div></div><div class="recap-line"><div class="lbl">Solde fin de travaux</div><div>'+money(c.solde)+'</div></div>':'')+'</div>';
     /* santé */
@@ -1001,7 +1001,7 @@
 
   /* ---------------- actions ---------------- */
   var nxd2={
-    tab:function(t){ TAB=t; renderBody(); refreshLive(); try{ window.scrollTo(0,0); }catch(e){} },
+    tab:function(t){ var change=t!==TAB; TAB=t; renderBody(); refreshLive(); if(change) cpDefiler(0); }, /* PETITS-4 : aussi sur téléphone */
     sepCtr:function(){ var n=splitContract(false); if(!n) return; markDirty(); saveV2(true); say('Contrat d\'entretien mis dans son propre devis : '+n.num+' (brouillon, même client)'); },
     alertes:function(){ TAB='recap'; renderBody(); refreshLive(); try{ var e=document.getElementById('nxd2Sante'); if(e) e.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){} },
     save:saveV2,

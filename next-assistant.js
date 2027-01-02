@@ -248,7 +248,7 @@
   function applyClient(p){
     try{
       var nom=String(p.nom||'').trim(); if(!nom) return false;
-      var i=CLIENTS.findIndex(function(c){ return cpNomCle(c.nom)===cpNomCle(nom); });
+      var i=CLIENTS.indexOf(cpClientDe(nom));
       var c=i>=0?CLIENTS[i]:{id:uid(),nom:nom,tel:'',mail:'',type:'Particulier',adr:'',ville:'',notes:''};
       ['tel','mail','adr','ville','siren'].forEach(function(k){ if(p[k]) c[k]=String(p[k]); });
       if(p.type==='Professionnel'||p.type==='Particulier') c.type=p.type;
@@ -347,7 +347,7 @@
       var cl=p.client||{};
       cur.cNom=cl.nom||''; cur.cTel=cl.tel||''; cur.cMail=cl.mail||''; cur.cType=cl.type==='Professionnel'?'Professionnel':'Particulier';
       cur.cAdr=cl.adr||''; cur.cVille=cl.ville||''; if(cl.siren) cur.cSiren=cl.siren;
-      var known=(CLIENTS||[]).filter(function(c){return cpNomCle(c.nom)===cpNomCle(cur.cNom);})[0];
+      var known=cpClientDe(cur.cNom);
       if(known){ ['tel','mail','adr','ville'].forEach(function(k){ var ck='c'+k.charAt(0).toUpperCase()+k.slice(1); if(!cur[ck]) cur[ck]=known[k]||''; }); if(!cl.type&&known.type) cur.cType=known.type; if(known.lastZone&&!p.zone) cur.zone=known.lastZone; }
       if(Array.isArray(p.splits)&&p.splits.length){
         cur.splits=p.splits.map(function(s){
@@ -401,7 +401,7 @@
       newDep(p.itype==='mes'?'mes':'dep');
       var d=curDep, cl=p.client||{};
       d.cNom=cl.nom||''; d.cTel=cl.tel||''; d.cMail=cl.mail||''; d.cType=cl.type==='Professionnel'?'Professionnel':'Particulier'; d.cAdr=cl.adr||''; d.cVille=cl.ville||'';
-      var known=(CLIENTS||[]).filter(function(c){return cpNomCle(c.nom)===cpNomCle(d.cNom);})[0];
+      var known=cpClientDe(d.cNom);
       if(known){ d.cTel=d.cTel||known.tel||''; d.cMail=d.cMail||known.mail||''; d.cAdr=d.cAdr||known.adr||''; d.cVille=d.cVille||known.ville||''; if(!cl.type&&known.type) d.cType=known.type; }
       if(p.date) d.date=String(p.date).slice(0,10);
       d.desc=p.desc||d.desc;

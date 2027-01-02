@@ -42,7 +42,7 @@ export function serveurAuth(o = {}) {
     sessions: {},           // sid -> {sid, dev, aal, amr, revoquee, rt, cree}
     defis: {},              // id -> {fid, exp}
     nonce: null,            // code de ré-authentification « envoyé par e-mail » (lisible par le test)
-    options: { mdpActuelExige: true, reauthExigee: false, longueurMin: 12, codeMdpActuelFaux: 'current_password_mismatch' },
+    options: { mdpActuelExige: true, reauthExigee: false, longueurMin: 12, codeMdpActuelFaux: 'current_password_mismatch', lienSansActuel: true },
     erreurs: {},            // méthode -> [erreur à rendre au prochain appel]
     appels: [],             // {dev, m, a} : le test lit les corps envoyés (données d'essai uniquement)
     decalage: 0,            // ms ajoutées à l'heure du serveur simulé
@@ -74,6 +74,10 @@ export function serveurAuth(o = {}) {
     const res = appelBrut(dev, m, a, jt), ms = AU.retards[m];
     return ms ? new Promise((ok) => setTimeout(() => ok(res), ms)) : res;
   };
+  /* PETITS-4 (02/01/2027) — lien « mot de passe oublié » : ce que le serveur met dans l'adresse en renvoyant vers l'appli (forme lue dans _getSessionFromURL de la bibliothèque) */
+  AU.demandes = []; // {email, redirectTo, parti} : ce que recover a reçu, et si un e-mail serait parti
+  AU.lien = (dev) => { const s = AU.ouvrirSession(dev, 'aal1'), x = AU.sessions['s' + AU.n]; x.amr = [{ method: 'recovery', timestamp: Math.floor(AU.maintenant() / 1000) }]; x.rt = s.refresh_token;
+    return { sid: x.sid, jeton: s.access_token, adresse: '#' + new URLSearchParams({ access_token: s.access_token, expires_at: String(s.expires_at), expires_in: '3600', refresh_token: s.refresh_token, token_type: 'bearer', type: 'recovery' }) }; };
   function appelBrut(dev, m, a, jt) {
     AU.appels.push({ dev, m, a: copie(a) });
     const inj = AU.erreurs[m] && AU.erreurs[m].shift(); if (inj) return { error: inj };
@@ -83,6 +87,7 @@ export function serveurAuth(o = {}) {
         if (a.email !== AU.compte.email || a.password !== AU.compte.mdp) return { error: err(400, 'invalid_credentials', 'Invalid login credentials') };
         return { session: AU.ouvrirSession(dev, 'aal1') };
       }
+      case 'recover': { AU.demandes.push({ email: a.email, redirectTo: a.redirectTo, parti: a.email === AU.compte.email }); return { data: {} }; } // même réponse que le compte existe ou non
       case 'refresh': {
         const x = Object.values(AU.sessions).find((y) => y.rt === a.refresh_token);
         if (!x || x.revoquee) return { error: err(400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found') };
@@ -99,7 +104,7 @@ export function serveurAuth(o = {}) {
             if (!a.nonce) return { error: err(400, 'reauthentication_needed', 'Password update requires reauthentication') };
             if (a.nonce !== AU.nonce) return { error: err(400, 'reauthentication_not_valid', 'Verification code not found or expired') };
           }
-          if (AU.options.mdpActuelExige && a.current_password !== AU.compte.mdp) return { error: err(400, AU.options.codeMdpActuelFaux, 'Current password is incorrect') };
+          if (AU.options.mdpActuelExige && !(AU.options.lienSansActuel && s.amr.some((y) => y.method === 'recovery')) && a.current_password !== AU.compte.mdp) return { error: err(400, AU.options.codeMdpActuelFaux, 'Current password is incorrect') };
           if (a.password === AU.compte.mdp) return { error: err(422, 'same_password', 'New password should be different from the old password.') };
           if (Array.from(a.password).length < AU.options.longueurMin) return { error: err(422, 'weak_password', 'Password should be at least ' + AU.options.longueurMin + ' characters.', { name: 'AuthWeakPasswordError', reasons: ['length'] }) };
           AU.compte.mdp = a.password; AU.nonce = null;
@@ -157,15 +162,16 @@ export function serveurAuth(o = {}) {
 /* ---------------- moitié « page » : posée par addInitScript AVANT l'appli (fonction autonome, sans référence au module) ---------------- */
 export function FAUX_AUTH_PAGE(arg) {
   const DEV = arg.dev, CLE = '__essai_session';
-  const lire = () => { try { return JSON.parse(localStorage.getItem(CLE) || 'null'); } catch (e) { return null; } };
-  const ecrire = (s) => { try { localStorage.setItem(CLE, JSON.stringify(s)); } catch (e) { console.warn('faux-auth : stockage', e); } };
+  let stock = localStorage, debut = Promise.resolve({ error: null }); // stock : celui donné à createClient (auth.storage), sinon localStorage, comme la bibliothèque
+  const lire = () => { try { return JSON.parse(stock.getItem(CLE) || 'null'); } catch (e) { return null; } };
+  const ecrire = (s) => { try { stock.setItem(CLE, JSON.stringify(s)); } catch (e) { console.warn('faux-auth : stockage', e); } };
   const ecouteurs = new Map(); let nId = 0;
   const notifier = (ev, s) => { ecouteurs.forEach((cb) => { try { cb(ev, s); } catch (e) { console.error('faux-auth : écouteur', e); } }); };
-  const retirer = () => { localStorage.removeItem(CLE); notifier('SIGNED_OUT', null); };
+  const retirer = () => { stock.removeItem(CLE); notifier('SIGNED_OUT', null); };
   const reseau = { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' };
   const manque = { name: 'AuthSessionMissingError', status: 400, message: 'Auth session missing!' };
   /* appel au serveur simulé : coupure → erreur réessayable RENDUE (supabase-js ne rejette pas) */
-  const srv = async (m, a) => { const s = lire(); const r = await window.__srvCommun(DEV, 'auth', m, a, s && s.access_token); return r && r.rejet ? { error: reseau } : r; };
+  const srv = async (m, a, jt) => { const s = lire(); const r = await window.__srvCommun(DEV, 'auth', m, a, jt || (s && s.access_token)); return r && r.rejet ? { error: reseau } : r; };
   const charge = (s) => { try { return JSON.parse(atob(String(s.access_token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } };
   const expiree = (s) => !!(s && s.expires_at && s.expires_at * 1000 - Date.now() < 90000);
   async function renouveler(s) {
@@ -175,7 +181,16 @@ export function FAUX_AUTH_PAGE(arg) {
   }
   const auth = {
     storageKey: CLE, // comme la bibliothèque (sb.auth.storageKey) : clé de la session dans le stockage de la page
+    /* comme _initialize : le jeton de l'adresse est vérifié (getUser), l'adresse effacée, la session enregistrée, puis PASSWORD_RECOVERY ; un échec laisse l'adresse telle quelle */
+    __creer(o) { if (o && o.auth && o.auth.storage) stock = o.auth.storage;
+      const q = Object.fromEntries(new URLSearchParams(location.hash.slice(1))); if (!q.access_token) return;
+      debut = (async () => { const r = await srv('getUser', {}, q.access_token); if (r.error) return { error: r.error };
+        const s = { access_token: q.access_token, refresh_token: q.refresh_token, token_type: 'bearer', expires_in: +q.expires_in, expires_at: +q.expires_at, user: r.data.user };
+        location.hash = ''; ecrire(s); setTimeout(() => notifier(q.type === 'recovery' ? 'PASSWORD_RECOVERY' : 'SIGNED_IN', s), 0); return { error: null }; })(); },
+    initialize() { return debut; },
+    async resetPasswordForEmail(email, o) { const r = await srv('recover', { email, redirectTo: o && o.redirectTo }); return r.error ? { data: null, error: r.error } : { data: {}, error: null }; },
     async getSession() {
+      await debut;
       const s = lire(); if (!s) return { data: { session: null }, error: null };
       if (!expiree(s)) return { data: { session: s }, error: null };
       const r = await renouveler(s); return r.error ? { data: { session: null }, error: r.error } : { data: { session: r.session }, error: null };
@@ -208,7 +223,7 @@ export function FAUX_AUTH_PAGE(arg) {
     },
     onAuthStateChange(cb) {
       const id = ++nId; ecouteurs.set(id, cb);
-      setTimeout(() => { try { cb('INITIAL_SESSION', lire()); } catch (e) { console.error('faux-auth : INITIAL_SESSION', e); } }, 0);
+      setTimeout(async () => { await debut; try { cb('INITIAL_SESSION', lire()); } catch (e) { console.error('faux-auth : INITIAL_SESSION', e); } }, 0);
       return { data: { subscription: { id, unsubscribe() { ecouteurs.delete(id); } } } };
     },
     mfa: {

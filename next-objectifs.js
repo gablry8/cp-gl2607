@@ -216,7 +216,7 @@
   }
   window.nxobjCarnet=carnet;
   function recurrent(){ var s=0,n=0; try{ (CTR||[]).forEach(function(c){ if(c&&c.actif!==false){ s+=Number(c.prix)||0; n++; } }); }catch(e){} return {annuel:r2(s),contrats:n}; }
-  function premierClient(F,depuis){ var t={},tot=0; (F||[]).forEach(function(x){ if(String(x.date)>=depuis){ var k=String(x.client||'—').trim().toLowerCase(); t[k]=(t[k]||{nom:x.client,ht:0}); t[k].ht+=Number(x.ht)||0; tot+=Number(x.ht)||0; } });
+  function premierClient(F,depuis){ var t={},tot=0,ix=cpClientIndex(); (F||[]).forEach(function(x){ if(String(x.date)>=depuis){ var nom=cpNomActuel(x.client,ix), k=String(nom||'—').trim().toLowerCase(); t[k]=(t[k]||{nom:nom,ht:0}); t[k].ht+=Number(x.ht)||0; tot+=Number(x.ht)||0; } });
     var top=null; Object.keys(t).forEach(function(k){ if(!top||t[k].ht>top.ht) top=t[k]; }); return {nom:top?top.nom:'',part:tot>0&&top?top.ht/tot:0,total:tot}; }
   function tresoFraiche(o){ return o.tresoMontant!=null&&o.tresoMontant!==''&&okDate(o.tresoDate)&&joursEntre(o.tresoDate,today())<=45; }
 

@@ -34,7 +34,7 @@
   function avoirs(){ return AV; }
   window.nxAvoirs=avoirs;
   function franchise(){ try{ return P.regimeTVA!=='assujetti'; }catch(e){ return true; } }
-  function clientObj(nom){ try{ var n=cpNomCle(nom); return (CLIENTS||[]).find(function(c){ return cpNomCle(c.nom)===n; })||{}; }catch(e){ return {}; } }
+  function clientObj(nom){ try{ return cpClientDe(nom)||{}; }catch(e){ console.warn('ClimPilot (avoir) fiche client :',e); return {}; } }
 
   /* ---------- toutes les factures émises, sous une seule forme ---------- */
   function depMontant(x){ try{ return r2(computeDep(x).totalHT); }catch(e){ return 0; } }
@@ -57,9 +57,9 @@
       (l.facAnnulees||[]).forEach(function(f){ add({num:f.num,date:f.date,kind:'loc',id:l.id,which:'',cli:cli,montant:r2(f.montant),basis:'ht',payeLe:f.payeLe||null,mode:f.mode||'',label:'Location adiabatique'+(l.num?' (contrat '+l.num+')':''),annulee:f.avoir||true,ref:l.num,f:f}); });
     }); }catch(e){}
     try{ (CTR||[]).forEach(function(c){
-      var cl=clientObj(c.clientNom), cli={nom:c.clientNom,adr:cl.adr,ville:cl.ville,siren:cl.siren,type:cl.type,mail:cl.mail,tel:cl.tel};
-      (c.facs||[]).forEach(function(f){ add({num:f.num,date:f.date,kind:'ctr',id:c.id,which:String(f.annee),cli:cli,montant:r2(f.montant),basis:'ht',payeLe:f.payeLe||null,mode:f.mode||'',label:'Contrat d\'entretien '+(c.type||'')+' — '+f.annee,f:f}); });
-      (c.facsAnnulees||[]).forEach(function(f){ add({num:f.num,date:f.date,kind:'ctr',id:c.id,which:String(f.annee),cli:cli,montant:r2(f.montant),basis:'ht',payeLe:f.payeLe||null,mode:f.mode||'',label:'Contrat d\'entretien '+(c.type||'')+' — '+f.annee,annulee:f.avoir||true,f:f}); });
+      var cl=clientObj(c.clientNom), cli=function(f){ return {nom:f.client||c.clientNom,adr:cl.adr,ville:cl.ville,siren:cl.siren,type:cl.type,mail:cl.mail,tel:cl.tel}; };
+      (c.facs||[]).forEach(function(f){ add({num:f.num,date:f.date,kind:'ctr',id:c.id,which:String(f.annee),cli:cli(f),montant:r2(f.montant),basis:'ht',payeLe:f.payeLe||null,mode:f.mode||'',label:'Contrat d\'entretien '+(c.type||'')+' — '+f.annee,f:f}); });
+      (c.facsAnnulees||[]).forEach(function(f){ add({num:f.num,date:f.date,kind:'ctr',id:c.id,which:String(f.annee),cli:cli(f),montant:r2(f.montant),basis:'ht',payeLe:f.payeLe||null,mode:f.mode||'',label:'Contrat d\'entretien '+(c.type||'')+' — '+f.annee,annulee:f.avoir||true,f:f}); });
     }); }catch(e){}
     out.forEach(function(i){ var a=AV.filter(function(v){ return v.facNum===i.num; }); i.avoirs=a; i.credite=r2(a.reduce(function(s,v){ return s+num(v.montant); },0)); i.reste=r2(i.montant-i.credite); });
     return out.sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||''))||String(b.num).localeCompare(String(a.num)); });
@@ -219,7 +219,7 @@
   };
   window.nxavSync=function(){
     var t=(document.getElementById('avType')||{}).value, ml=document.getElementById('avMontL'), lib=document.getElementById('avLibL');
-    if(ml) ml.style.display=t==='partiel'?'':'none'; if(lib) lib.style.display=t==='partiel'?'none':'';
+    if(ml) ml.style.display=t==='partiel'?'':'none'; if(lib){ if(t==='partiel') lib.style.setProperty('display','none','important'); else lib.style.removeProperty('display'); } /* PETITS-4 : .nxd2-chk pose display:flex!important */
     var mo=(document.getElementById('avMotif')||{}).value, al=document.getElementById('avAutreL'); if(al) al.style.display=mo==='Autre'?'':'none';
     var ok=(document.getElementById('avRembOk')||{}).checked; ['avRembDL','avRembML'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display=ok?'':'none'; });
   };

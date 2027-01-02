@@ -955,7 +955,7 @@ tbody tr:hover{background:#f7f9fd}
   <div style="background:#fff;border-radius:16px;padding:30px 34px;text-align:center;max-width:340px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,.4)">
     <div style="font-size:34px">🌬️</div>
     <h3 style="margin:0 0 4px;font-size:18px">ClimPilot</h3>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:14px">Connecte-toi pour retrouver tes données sur tous tes appareils</div>
+    <div id="logSous" style="font-size:12px;color:var(--muted);margin-bottom:14px">Connecte-toi pour retrouver tes données sur tous tes appareils</div>
     <div id="logEtape1">
     <input id="logEmail" type="email" autocomplete="username" placeholder="Email" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:14px;margin-bottom:8px">
     <input id="logPass" type="password" autocomplete="current-password" placeholder="Mot de passe" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:14px" onkeydown="if(event.key==='Enter')doLogin()">
@@ -967,15 +967,30 @@ tbody tr:hover{background:#f7f9fd}
       <select id="logFacteur" style="display:none;margin-bottom:8px" aria-label="Appareil qui donne le code"></select>
       <input id="logCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:18px;letter-spacing:.2em;text-align:center" onkeydown="if(event.key==='Enter')cpLoginCode()">
     </div>
+    <!-- PETITS-4 (02/01/2027) : arrivée par le lien « mot de passe oublié » (étape 3 : choisir, étape 4 : réussi). L'appli n'est pas ouverte tant que ce n'est pas fait -->
+    <div id="logEtape3" style="display:none;text-align:left">
+      <div style="font-size:15px;font-weight:700;margin-bottom:4px">Nouveau mot de passe</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">12 caractères au moins. Une phrase de 3 ou 4 mots fait l'affaire.</div>
+      <input id="logNouv1" type="password" autocomplete="new-password" placeholder="Nouveau mot de passe" aria-label="Nouveau mot de passe" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:14px;margin-bottom:8px">
+      <input id="logNouv2" type="password" autocomplete="new-password" placeholder="Le même, une 2e fois" aria-label="Le même mot de passe, une deuxième fois" style="width:100%;padding:11px;border:2px solid var(--line2);border-radius:10px;font-size:14px" onkeydown="if(event.key==='Enter')cpLienMdpChoisir()">
+    </div>
+    <div id="logEtape4" style="display:none;text-align:left;font-size:13px;line-height:1.5">
+      <div style="font-size:15px;font-weight:700;margin-bottom:4px;color:var(--green)">✓ Mot de passe changé</div>
+      Note-le dans ton gestionnaire de mots de passe.<br><br><b>Sur iPhone</b> : ferme cette page, ouvre ClimPilot depuis l'écran d'accueil et connecte-toi avec le nouveau mot de passe.
+    </div>
     <div id="logMsg" style="color:var(--red);font-size:12px;font-weight:700;min-height:16px;margin-top:8px"></div>
     <button id="logBtn" onclick="doLogin()" style="width:100%;margin-top:6px;padding:12px;border:none;border-radius:10px;background:#0d6e7c;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Se connecter</button>
     <button id="logCodeBtn" onclick="cpLoginCode()" style="display:none;width:100%;margin-top:6px;padding:12px;border:none;border-radius:10px;background:#0d6e7c;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Valider le code</button>
+    <button id="logNouvBtn" onclick="cpLienMdpChoisir()" style="display:none;width:100%;margin-top:6px;padding:12px;border:none;border-radius:10px;background:#0d6e7c;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Enregistrer ce mot de passe</button>
+    <button id="logNouvAnnuler" onclick="cpLienMdpAbandon()" style="display:none;width:100%;margin-top:8px;padding:10px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer">Annuler</button>
+    <button id="logContinuer" onclick="cpLienMdpContinuer()" style="display:none;width:100%;margin-top:6px;padding:12px;border:none;border-radius:10px;background:#0d6e7c;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Continuer ici</button>
     <div id="logLiens2" style="display:none;margin-top:10px;font-size:12px"><a id="logTelPerdu" onclick="cpTelPerdu()" style="cursor:pointer;color:#0d6e7c;text-decoration:underline">Je n'ai plus mon téléphone</a> · <a onclick="cpLoginRecommencer()" style="cursor:pointer;color:#0d6e7c;text-decoration:underline">Recommencer</a></div>
     <div id="logTelPerduTxt" style="display:none;text-align:left;margin-top:10px;font-size:11.5px;line-height:1.5;color:var(--ink);background:#f6f8fb;border-radius:10px;padding:10px 12px">
       <b>Téléphone perdu</b><br>1. Avec ton appareil de secours (ou la clé gardée à part) : donne son code ici, puis Paramètres › Mon compte : retire l'appareil perdu, « Déconnecter mes autres appareils », change le mot de passe.<br>2. Sans moyen de secours : depuis un ordinateur, tableau de bord Supabase du projet, Authentication › Users › ton compte : retire la double authentification (procédure du compte rendu de la mission COMPTE), puis reconnecte-toi avec le mot de passe seul.<br>3. Note la perte dans le registre RGPD (violations de données).</div>
     <button id="logSansCo" onclick="cpLoginSansConnexion()" style="display:none;width:100%;margin-top:8px;padding:10px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer">Continuer sans connexion</button>
     <div id="logSansCoTxt" style="display:none;font-size:10.5px;color:var(--muted);margin-top:4px">Tes données de cet appareil, synchro en pause jusqu'à ta connexion.</div>
-    <div style="margin-top:12px;font-size:10.5px;color:var(--muted);line-height:1.5">Compte créé dans Supabase (Authentication → Users).<br>Mot de passe oublié : réinitialise-le au même endroit.</div>
+    <button id="logOubli" onclick="cpMdpOublie()" style="margin-top:12px;padding:8px;border:none;background:transparent;color:#0d6e7c;font-size:13px;text-decoration:underline;cursor:pointer">Mot de passe oublié ?</button>
+    <div id="logInfo" role="status" style="display:none;text-align:left;margin-top:6px;font-size:12px;line-height:1.5;color:var(--ink);background:#f6f8fb;border-radius:10px;padding:10px 12px"></div>
   </div>
 </div>
 
@@ -1124,6 +1139,10 @@ function isoLocal(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMont
 function todayISO(){return isoLocal(new Date());}
 /* AF5-B : date écrite « 24/10/2026 » ; pas de date : rien ; autre texte : rendu tel quel */
 function cpDateFr(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?m[3]+'/'+m[2]+'/'+m[1]:String(s||'');}
+/* PETITS-4 : période de location ; une date vide ne laisse pas de « du — au — » */
+function cpPeriode(a,b){return a&&b?'du '+cpDateFr(a)+' au '+cpDateFr(b):a?'à partir du '+cpDateFr(a):b?'jusqu\'au '+cpDateFr(b):'';}
+/* PETITS-4 : mention de franchise à la date du document (aujourd'hui s'il n'est pas émis) : la règle est celle de next-einvoice.js */
+function cpMentionFranchise(d){return typeof window.nxFranchiseMention==='function'?window.nxFranchiseMention(d):'TVA non applicable, art. 293 B du CGI';}
 /* identifiant court (6 caractères) garanti UNIQUE : on vérifie qu'il n'existe pas déjà (id ou fin de numéro) avant de le donner */
 function nxIdTaken(s){try{const L=[DEVIS,CLIENTS,DEP,LOC,EQUIP,CTR,FLU];for(const a of L){if(!Array.isArray(a))continue;for(const x of a){if(!x)continue;if(x.id===s)return true;if(x.num&&String(x.num).slice(-6)===s)return true;if(Array.isArray(x.lots)&&x.lots.some(l=>l&&l.id===s))return true;}}}catch(e){}return false;}
 const uid=()=>{let s='',t=0;do{s='';while(s.length<6)s+=Math.random().toString(36).slice(2);s=s.slice(0,6).toUpperCase();t++;}while(t<30&&nxIdTaken(s));return s;};
@@ -1380,8 +1399,29 @@ function cpParamsEcoute(){const v=document.getElementById('v-params');if(!v||v._
 function cpParamsGarde(v){if(window._curView!=='params'||v==='params'||!_cpParamsDirty)return;
   if(confirm('Paramètres modifiés et non enregistrés.\n\nOK = enregistrer\nAnnuler = PERDRE les modifications'))saveParams();
   _cpParamsDirty=false;}
+/* PETITS-4 (lot 1) — un écran s'ouvre en haut. Sur téléphone, c'est le corps de la page (body) qui défile ; sur PC, la fenêtre : toujours les deux.
+   Exception : ouvrir une ligne d'une liste (devis, intervention, fiche client) puis revenir à cette liste la remontre au même endroit.
+   Positions en mémoire seulement, oubliées dès qu'on passe par un autre écran. Le même écran, rouvert ou redessiné, ne bouge pas. */
+const CP_LISTES=['verifier','pret','envoye','accepte','tous','brouillon','dash','clients','client360','dep','commander','plan','recettes','contrats','fluides','loc',
+  'relances','activite','nx_journee','nx_tasks','nx_docs','nx_obj','nx_avoirs','nx_pdp','nx_assist'];
+let _cpEcran=null,_cpPositions={};
+function cpDefileY(){return Math.max(window.scrollY||0,(document.body&&document.body.scrollTop)||0);}
+function cpDefiler(y){window.scrollTo(0,y);if(document.body)document.body.scrollTop=y;}
+/* l'élément ouvert par un écran de détail (sinon null) */
+function cpEcranObjet(v){return v==='wizard'||v==='nx_devis2'?[DEVIS,cur&&cur.id]:v==='depform'?[DEP,curDep&&curDep.id]:v==='client360'?[CLIENTS,window._cliId]:null;}
+function cpEcranCle(v){const o=cpEcranObjet(v);return o?v+':'+(o[1]||''):v==='nx_docs'&&window._nxDocsTy==='du'?'nx_docs:du':v;}
+function cpEcranChange(v){
+  const avant=_cpEcran,vAvant=window._curView,cle=cpEcranCle(v);if(cle===avant)return;
+  const o=cpEcranObjet(v),y=cpDefileY(),garde=_cpPositions[cle];_cpEcran=cle;
+  if(!o)_cpPositions={}; /* liste ou autre écran : le chemin recommence d'ici */
+  else{delete _cpPositions[cle];if(avant&&CP_LISTES.includes(vAvant)&&o[0].some(x=>x&&x.id===o[1]))_cpPositions[avant]=y;}
+  cpDefiler(0);
+  /* juste avant l'affichage : les couches ont fini de dessiner (le planning se complète après coup) ; rien si l'écran a déjà été placé ailleurs */
+  if(garde)requestAnimationFrame(()=>{if(_cpEcran===cle&&cpDefileY()===0)cpDefiler(garde);});
+}
 function go(v){
   cpParamsGarde(v);
+  cpEcranChange(v);
   if(v!=='params'&&window._curView==='params')cpCompteQuitter(); /* COMPTE : quitter les Paramètres annule une activation de la double authentification en cours (facteur non vérifié retiré) */
   window._curView=v;
   document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('active',a.dataset.v===v));
@@ -1474,9 +1514,9 @@ function renderDash(){
     options:{responsive:true,maintainAspectRatio:false,
       plugins:{legend:{display:true,labels:{boxWidth:12,font:{size:11}}},tooltip:{callbacks:{label:cx=>cx.dataset.label+' : '+eur(cx.parsed.y)}}},
       scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true,ticks:{callback:v=>Number(v).toLocaleString('fr-FR')+' €'}}}}});}
-  const byClient={};
-  accepted.forEach(d=>{const n=d.cNom||'(sans client)';byClient[n]=(byClient[n]||0)+d._c.totalHT;});
-  const top=Object.entries(byClient).sort((x,y)=>y[1]-x[1]).slice(0,6);
+  const byClient=new Map(),index=cpClientIndex();
+  accepted.forEach(d=>{const k=cpClientCle(d.cNom,index),x=byClient.get(k)||[cpNomActuel(d.cNom,index)||'(sans client)',0];x[1]+=d._c.totalHT;byClient.set(k,x);});
+  const top=[...byClient.values()].sort((x,y)=>y[1]-x[1]).slice(0,6);
   const maxc=top.length?top[0][1]:1;
   document.getElementById('dashTop').innerHTML=top.length?top.map(([n,v])=>`
     <div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between"><b>${cpEsc(n)}</b><b>${eur0(v)}</b></div>
@@ -1635,6 +1675,7 @@ function newDevis(){
     heures:4,moMode:'forfait',rateChoice:String(P.defaultRate),rateCustom:P.defaultRate,
     acces:'0',zone:'0-10 km',mes:'Monosplit',brasure:'Brasure simple',supp:0,tests:'0',
     tvaRate:P.tva,acompteOn:false,acomptePct:P.acomptePctDefaut,notes:''};
+  if(window._curView==='wizard'){_cpEcran=cpEcranCle('wizard');_cpPositions={};} /* PETITS-4 (lot 1) : un devis neuf n'est pas une ligne de la liste */
   loadDevisToForm();curStep=0;showStep();
 }
 function migrate(d){
@@ -1670,7 +1711,7 @@ function fillSelects(){
 }
 function onRateChange(){document.getElementById('f_rateCustom').style.display=document.getElementById('f_rateChoice').value==='custom'?'block':'none';recalc();}
 function updateWizName(){document.getElementById('wizTitle').textContent=(document.getElementById('f_cNom').value||'Sans nom');}
-function autofillClient(){const nom=cpNomCle(document.getElementById('f_cNom').value),c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(!c)return;
+function autofillClient(){const c=cpClientDe(document.getElementById('f_cNom').value);if(!c)return;
   document.getElementById('f_cTel').value=c.tel||'';document.getElementById('f_cMail').value=c.mail||'';document.getElementById('f_cType').value=c.type||'Particulier';document.getElementById('f_cAdr').value=c.adr||'';document.getElementById('f_cVille').value=c.ville||'';document.getElementById('f_cSiren').value=c.siren||'';
   if(c.lastZone&&P.zone[c.lastZone]!=null){const z=document.getElementById('f_zone');if(z){z.value=c.lastZone;}}
   recalc();toast('Client « '+c.nom+' » chargé'+(c.lastZone?' · zone '+c.lastZone:''));}
@@ -1831,7 +1872,7 @@ function recalc(){formToDevis();const c=compute(cur);cpAbsentsWizard(c);
   document.getElementById('recapDetail').innerHTML=c.lines.map(l=>`<div class="recap-line"><div class="lbl">${cpEsc(l.label)}${l.detail?` <span class="sub2">— ${cpEsc(l.detail)}</span>`:''}</div><div>${eur(l.ht)}</div></div>`).join('')||'<div class="empty">Rien à chiffrer.</div>';
   document.getElementById('recapTotals').innerHTML=`<h2>💰 Totaux</h2>
     <div class="recap-line"><div class="lbl">Total HT</div><div><b>${eur(c.totalHT)}</b></div></div>
-    ${c.franchise?`<div class="recap-line"><div class="lbl">TVA</div><div class="sub2">non applicable — art. 293 B du CGI</div></div>
+    ${c.franchise?`<div class="recap-line"><div class="lbl">TVA</div><div class="sub2">${cpMentionFranchise().replace(/^TVA /,'')}</div></div>
     <div class="recap-line tot"><div class="lbl">Net à payer</div><div>${eur(c.totalHT)}</div></div>`:`
     <div class="recap-line"><div class="lbl">TVA (${c.tvaRate}%)</div><div>${eur(c.tva)}</div></div>
     <div class="recap-line tot"><div class="lbl">Total TTC</div><div>${eur(c.totalTTC)}</div></div>`}
@@ -1857,7 +1898,7 @@ function cancelWizard(){if(confirm('Abandonner ce devis sans enregistrer ?')){cu
    devis ou d'une intervention est celle du CHANTIER : pour une sous-traitance, l'adresse du donneur d'ordre devenait celle du chantier).
    Un client nouveau est créé avec les coordonnées du document. La zone (« dernière zone utilisée ») se met toujours à jour. */
 /* AF5-B : un client se cherche par son nom avec cpNomCle (majuscules, espaces au bord, apostrophe) ; un nom NOUVEAU est enregistré sans espace au bord, un nom existant n'est jamais réécrit */
-function cpCompleterClient(o){const cle=cpNomCle(o&&o.nom);if(!cle)return;const i=CLIENTS.findIndex(c=>cpNomCle(c.nom)===cle);
+function cpCompleterClient(o){if(!cpNomCle(o&&o.nom))return;const i=CLIENTS.indexOf(cpClientDe(o.nom));
   if(i>=0){const c=CLIENTS[i];Object.keys(o).forEach(k=>{if(k==='nom')return;if(k==='lastZone'){if(o[k])c[k]=o[k];return;}if(c[k]==null||c[k]==='')c[k]=o[k];});}
   else{CLIENTS.push({id:uid(),notes:'',...o,nom:String(o.nom).trim()});}save(LS.clients,CLIENTS);}
 function upsertClient(){if(!cur.cNom)return;
@@ -2141,8 +2182,8 @@ function renderClients(){
   const q=(document.getElementById('csrch').value||'').toLowerCase();
   let a=CLIENTS.slice();if(q)a=a.filter(c=>(c.nom||'').toLowerCase().includes(q)||(c.ville||'').toLowerCase().includes(q));
   /* PETITS-2 (25/12/2026) : ces deux nombres ne servent qu'à l'affichage ; rangés dans la fiche (c._n, c._ca), ils faisaient passer tous les clients pour modifiés ici */
-  /* AF5-B : comptés une fois pour toutes, par nom (cpNomCle) */
-  const parNom=new Map();DEVIS.forEach(d=>{const k=cpNomCle(d.cNom),x=parNom.get(k)||{n:0,ca:0};x.n++;if(d.statut==='accepte')x.ca+=compute(d).totalHT;parNom.set(k,x);});
+  /* AF5-B : comptés une fois pour toutes, par client (cpClientCle : nom actuel ou ancien) */
+  const parNom=new Map(),index=cpClientIndex();DEVIS.forEach(d=>{const k=cpClientCle(d.cNom,index),x=parNom.get(k)||{n:0,ca:0};x.n++;if(d.statut==='accepte')x.ca+=compute(d).totalHT;parNom.set(k,x);});
   const nbDevis=c=>(parNom.get(cpNomCle(c.nom))||{n:0}).n,caAccepte=c=>(parNom.get(cpNomCle(c.nom))||{ca:0}).ca;
   document.getElementById('clientTable').innerHTML=a.length?`<div class="scroll"><table>
    <thead><tr><th class="l">Nom</th><th class="l">Type</th><th class="l">Contact</th><th class="l">Ville</th><th>Devis</th><th>CA accepté HT</th><th></th></tr></thead>
@@ -2159,8 +2200,12 @@ function editClient(id){const c=id?CLIENTS.find(x=>x.id===id):{};document.getEle
   openModal('mClient');}
 function saveClient(){const id=document.getElementById('mc_id').value;const o={id:id||uid(),nom:document.getElementById('mc_nom').value.trim(),type:document.getElementById('mc_type').value,tel:document.getElementById('mc_tel').value,mail:document.getElementById('mc_mail').value,adr:document.getElementById('mc_adr').value,ville:document.getElementById('mc_ville').value,siren:document.getElementById('mc_siren').value.trim(),notes:document.getElementById('mc_notes').value};
   if(!o.nom){alert('Le nom est obligatoire.');return;}
-  const i=CLIENTS.findIndex(c=>c.id===o.id);if(i>=0)CLIENTS[i]=Object.assign({},CLIENTS[i],o);else CLIENTS.push(o); /* PETITS-3 (lot 2) : garde ce que le formulaire n'affiche pas (dernière zone…), comme saveCtr */
-  save(LS.clients,CLIENTS);closeModal('mClient');renderClients();toast('Client enregistré');}
+  const i=CLIENTS.findIndex(c=>c.id===o.id),ancien=i>=0?CLIENTS[i].nom:'',renomme=!!cpNomCle(ancien)&&cpNomCle(ancien)!==cpNomCle(o.nom);
+  /* PETITS-4 lot 3 : renommée, la fiche garde son ancien nom : ses documents y restent reliés (cpClientIndex) */
+  if(renomme){const vus=new Set([cpNomCle(o.nom)]);o.anciensNoms=(CLIENTS[i].anciensNoms||[]).concat(ancien).filter(n=>{const k=cpNomCle(n);return k&&!vus.has(k)&&!!vus.add(k);});}
+  if(i>=0)CLIENTS[i]=Object.assign({},CLIENTS[i],o);else CLIENTS.push(o); /* PETITS-3 (lot 2) : garde ce que le formulaire n'affiche pas (dernière zone…), comme saveCtr */
+  save(LS.clients,CLIENTS);closeModal('mClient');renderClients();toast('Client enregistré');
+  if(renomme){cpProposerRenommage(CLIENTS[i],ancien);renderClients();if(window._curView==='client360')renderClient360();}}
 function delClient(id){if(!confirm('Supprimer ce client ?'))return;CLIENTS=CLIENTS.filter(c=>c.id!==id);save(LS.clients,CLIENTS);renderClients();}
 
 /* ============ BASE DE PRIX (Notion live + articles locaux) ============ */
@@ -2274,7 +2319,7 @@ function renderParams(){
   document.getElementById('paramGen').innerHTML=
     `<label class="full">Régime TVA<select id="pg_regime"><option value="franchise" ${P.regimeTVA!=='assujetti'?'selected':''}>Franchise en base (micro — je ne facture pas la TVA)</option><option value="assujetti" ${P.regimeTVA==='assujetti'?'selected':''}>Assujetti à la TVA (je facture et récupère)</option></select><span class="note-inline">franchise = mention « 293 B » sur le devis + matériel compté en TTC pour ta marge réelle</span></label>`+
     numRow('TVA sur tes achats (%)','pg_achattva',P.achatTVA,'utilisée en franchise pour le coût réel de ton matériel')+
-    numRow('Taux horaire par défaut (€/h)','pg_taux',P.defaultRate,'pré-sélectionné (45 et '+(P.rates[1]||75)+' dispo au choix sur le devis)')+
+    numRow('Taux horaire par défaut (€/h)','pg_taux',P.defaultRate,'pré-sélectionné ('+[...new Set(P.rates||[45,75])].join(', ').replace(/, ([^,]+)$/,' et $1')+' dispo au choix sur le devis)')+
     numRow('Acompte par défaut (% du TTC)','pg_acpt',P.acomptePctDefaut,'demandé si tu coches « acompte » sur le devis')+
     numRow('Objectif CA annuel (€)','pg_obj',P.objectifCA,'jauge du tableau de bord — business plan : 74 450 €')+
     numRow('Coût interne MO (€/h)','pg_cout',P.coutInterne,'déboursé réel par heure — '+src+' : coût interne technicien')+
@@ -2499,7 +2544,7 @@ function applyItypeVis(){
 }
 function onItypeChange(){formToDep();applyItypeVis();recalcDep();}
 function onMesMode(){formToDep();applyItypeVis();recalcDep();}
-function autofillClientDep(){const nom=cpNomCle(document.getElementById('dp_cNom').value),c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(!c)return;
+function autofillClientDep(){const c=cpClientDe(document.getElementById('dp_cNom').value);if(!c)return;
   document.getElementById('dp_cTel').value=c.tel||'';document.getElementById('dp_cMail').value=c.mail||'';document.getElementById('dp_cType').value=c.type||'Particulier';document.getElementById('dp_cAdr').value=c.adr||'';document.getElementById('dp_cVille').value=c.ville||'';document.getElementById('dp_cSiren').value=c.siren||'';
   if(c.lastZone&&P.zone[c.lastZone]!=null){const z=document.getElementById('dp_zone');if(z){z.value=c.lastZone;recalcDep();}}
   toast('Client « '+c.nom+' » chargé'+(c.lastZone?' · zone '+c.lastZone:''));}
@@ -2569,7 +2614,7 @@ function recalcDep(){
     (c.consoV>0?'<div class="recap-line"><div class="lbl">'+(c.consoLbl||'Consommables mise en service')+'</div><div>'+eur(c.consoV)+'</div></div>':'')+
     (c.piecesVente>0?'<div class="recap-line"><div class="lbl">Pièces / fluide ('+c.pieces.length+' ligne'+(c.pieces.length>1?'s':'')+')</div><div>'+eur(c.piecesVente)+'</div></div>':'')+
     '<div class="recap-line tot"><div class="lbl">Net à payer</div><div>'+eur(c.totalHT)+'</div></div>'+
-    '<div class="sub" style="margin-top:6px">TVA non applicable — art. 293 B du CGI.</div>';
+    '<div class="sub" style="margin-top:6px">'+cpMentionFranchise(curDep.facNum&&curDep.facDate)+'.</div>';
   const low=c.margePct<20&&c.totalHT>0, lowH=c.heures>0&&c.gainHNet<45;
   document.getElementById('dp_sante').innerHTML='<h2>📈 Santé de l\'intervention</h2>'+
     '<div class="recap-line"><div class="lbl">Coût réel<div class="sub2">pièces + conso achat TTC '+eur((c.piecesAchat+c.consoAchat)*((P.regimeTVA!=='assujetti')?(1+(Number(P.achatTVA)||0)/100):1))+' + MO interne '+eur(c.heures*(P.coutInterne||0))+'</div></div><div>'+eur(c.coutReel)+'</div></div>'+
@@ -3140,8 +3185,7 @@ function fillLocForm(){const l=curLoc;
   document.getElementById('lc_entretien').checked=l.entretien!==false;
   document.getElementById('lc_notes').value=l.notes||'';
   renderLocItems();recalcLoc();}
-function autofillClientLoc(){const n=cpNomCle(document.getElementById('lc_nom').value);
-  const c=CLIENTS.find(x=>cpNomCle(x.nom)===n);if(!c)return;
+function autofillClientLoc(){const c=cpClientDe(document.getElementById('lc_nom').value);if(!c)return;
   document.getElementById('lc_tel').value=c.tel||'';document.getElementById('lc_mail').value=c.mail||'';
   document.getElementById('lc_type').value=c.type||'Professionnel';
   document.getElementById('lc_adr').value=c.adr||'';document.getElementById('lc_ville').value=c.ville||'';
@@ -3184,9 +3228,9 @@ function recalcLoc(){if(!curLoc)return;formToLoc();const c=computeLoc(curLoc);
    '<div class="recap-line"><div class="lbl">Livraison + MES ('+(curLoc.zone||'—')+')</div><div>'+eur(c.liv)+'</div></div>'+
    '<div class="recap-line"><div class="lbl">Reprise</div><div>'+eur(c.rep)+'</div></div>'+
    '<div class="recap-line"><div class="lbl">Nettoyage / désinfection retour</div><div>'+eur(c.net)+'</div></div>'+
-   '<div class="recap-line tot"><div class="lbl">TOTAL HT (TVA non applicable, 293 B)</div><div><b>'+eur(c.totalHT)+'</b></div></div>'+
+   '<div class="recap-line tot"><div class="lbl">TOTAL HT ('+cpMentionFranchise(curLoc.fac&&curLoc.fac.date)+')</div><div><b>'+eur(c.totalHT)+'</b></div></div>'+
    '<div class="recap-line"><div class="lbl">Caution (non encaissée)</div><div>'+eur(c.caution)+'</div></div>'+warn;}
-function locUpsertClient(l){const cle=cpNomCle(l.cNom);if(!cle)return;const i=CLIENTS.findIndex(c=>cpNomCle(c.nom)===cle);
+function locUpsertClient(l){if(!cpNomCle(l.cNom))return;const i=CLIENTS.indexOf(cpClientDe(l.cNom));
   const o={nom:i>=0?CLIENTS[i].nom:String(l.cNom).trim(),type:l.cType,tel:l.cTel,mail:l.cMail,adr:l.cAdr,ville:l.cVille};
   if(i>=0){CLIENTS[i]={...CLIENTS[i],...o};}else{CLIENTS.push({id:uid(),notes:'',...o});}save(LS.clients,CLIENTS);}
 function saveLoc(printAfter){formToLoc();
@@ -3198,7 +3242,7 @@ function saveLoc(printAfter){formToLoc();
     &&nd(o.dateDebut)<=nd(curLoc.dateFin)&&nd(curLoc.dateDebut)<=nd(o.dateFin)
     &&(o.items||[]).some(i=>(curLoc.items||[]).some(j=>j.ref===i.ref)));
   if(confl.length&&!confirm('⚠ CHEVAUCHEMENT : la même machine est déjà réservée/louée sur ces dates :\n'
-    +confl.map(o=>'· '+(o.num||'?')+' — '+o.cNom+' ('+o.dateDebut+' → '+o.dateFin+')').join('\n')
+    +confl.map(o=>'· '+(o.num||'?')+' — '+o.cNom+' ('+cpPeriode(o.dateDebut,o.dateFin)+')').join('\n')
     +'\n\nEnregistrer quand même ? (vérifie ton stock réel)'))return;
   if(!curLoc.num)curLoc.num=nextLocNum();
   locUpsertClient(curLoc);
@@ -3398,7 +3442,7 @@ function renderFBloc(){
   const el=document.getElementById('fBloc');if(!el)return;
   if(!cur||(cur.statut!=='accepte'&&!cur.facAcompte&&!cur.facSolde)){el.innerHTML='';return;}
   const c=compute(cur);
-  const row=(f,lbl,which)=>'<div class="recap-line"><div><b>'+lbl+' — '+cpEsc(f.num)+'</b><div class="sub2">'+(f.date?'émise le '+cpEsc(cpDateFr(f.date))+' · ':'')+eur(f.montant)+(f.payeLe?' · ✔ payée le '+cpEsc(f.payeLe)+' ('+cpEsc(f.mode||'—')+')':' · ⌛ en attente de paiement')+'</div></div><div class="row-actions">'
+  const row=(f,lbl,which)=>'<div class="recap-line"><div><b>'+lbl+' — '+cpEsc(f.num)+'</b><div class="sub2">'+(f.date?'émise le '+cpEsc(cpDateFr(f.date))+' · ':'')+eur(f.montant)+(f.payeLe?' · ✔ payée le '+cpEsc(cpDateFr(f.payeLe))+' ('+cpEsc(f.mode||'—')+')':' · ⌛ en attente de paiement')+'</div></div><div class="row-actions">'
     +(f.payeLe?'<button class="iconbtn" title="Annuler l\'encaissement (enregistré par erreur)" onclick="annulerEncaissement(\'devis\',cur.id,\''+which+'\')">↺</button>':'<button class="btn-pri btn-sm" onclick="payerFacture(\'devis\',cur.id,\''+which+'\')">💶 Payée</button>')
     +'<button class="iconbtn" title="PDF" onclick="printFactureDevis(cur,\''+which+'\')">🖨️</button></div></div>';
   let h='<div class="card" style="border-top:3px solid var(--green);margin-top:14px"><h2>💰 Facturation du chantier</h2>'
@@ -3509,7 +3553,7 @@ function allRecettes(){
   DEP.forEach(x=>{if(x.statut==='payee'&&x.payeLe){const c=computeDep(x);
     out.push({date:x.payeLe,client:x.cNom||'—',nature:x.itype==='mes'?'Mise en service':'Dépannage',num:x.facNum||'',montant:Math.round(c.totalHT*100)/100,mode:x.modeReg||''});}});
   LOC.forEach(l=>{if(l.fac&&l.fac.payeLe)out.push({date:l.fac.payeLe,client:l.cNom||'—',nature:'Location adiabatique',num:l.fac.num,montant:l.fac.montant,mode:l.fac.mode||''});});
-  CTR.forEach(c=>{(c.facs||[]).forEach(f=>{if(f.payeLe)out.push({date:f.payeLe,client:c.clientNom||'—',nature:'Contrat entretien '+(c.type||''),num:f.num,montant:f.montant,mode:f.mode||''});});});
+  CTR.forEach(c=>{(c.facs||[]).forEach(f=>{if(f.payeLe)out.push({date:f.payeLe,client:f.client||c.clientNom||'—',nature:'Contrat entretien '+(c.type||''),num:f.num,montant:f.montant,mode:f.mode||''});});});
   /* essais (ESSAI-…) et période de démonstration une fois la facturation réelle démarrée : hors livre des recettes */
   return out.filter(r=>!(window.nxNumEssai&&nxNumEssai(r.num))).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 }
@@ -3520,8 +3564,8 @@ function allImpayes(){
   DEP.forEach(x=>{if(x.statut==='facturee'&&x.facNum){const c=computeDep(x);
     out.push({kind:'dep',id:x.id,which:'',client:x.cNom||'—',num:x.facNum,montant:Math.round(c.totalHT*100)/100,date:x.facDate||'',days:age(x.facDate),mail:x.cMail||''});}});
   LOC.forEach(l=>{if(l.fac&&!l.fac.payeLe)out.push({kind:'loc',id:l.id,which:'',client:l.cNom||'—',num:l.fac.num,montant:l.fac.montant,date:l.fac.date,days:age(l.fac.date),mail:l.cMail||''});});
-  CTR.forEach(c=>{const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
-    (c.facs||[]).forEach(f=>{if(!f.payeLe)out.push({kind:'ctr',id:c.id,which:String(f.annee),client:c.clientNom||'—',num:f.num,montant:f.montant,date:f.date,days:age(f.date),mail:cl.mail||''});});});
+  const index=cpClientIndex();CTR.forEach(c=>{const cl=cpClientDe(c.clientNom,index)||{};
+    (c.facs||[]).forEach(f=>{if(!f.payeLe)out.push({kind:'ctr',id:c.id,which:String(f.annee),client:f.client||c.clientNom||'—',num:f.num,montant:f.montant,date:f.date,days:age(f.date),mail:cl.mail||''});});});
   return out.filter(r=>!(window.nxNumEssai&&nxNumEssai(r.num))).sort((a,b)=>b.days-a.days); /* pas de relance pour un essai */
 }
 function mailRelancePaiement(kind,id,which){
@@ -3619,7 +3663,7 @@ function garInfo(e){
   return {txt:'garantie jusqu\'au '+end.toLocaleDateString('fr-FR'),cls:'sub2',soon:false,over:false,end};
 }
 /* ============ CONTRATS D'ENTRETIEN ============ */
-function hasCtrActif(client){return CTR.some(c=>c.actif!==false&&cpNomCle(c.clientNom)===cpNomCle(client));}
+function hasCtrActif(client){const index=cpClientIndex(),k=cpClientCle(client,index);return CTR.some(c=>c.actif!==false&&cpClientCle(c.clientNom,index)===k);}
 function ctrTypeDefaults(){
   const t=document.getElementById('ct_type').value;
   if(t==='Adiabatique'){document.getElementById('ct_visites').value='2';
@@ -3687,14 +3731,14 @@ function facturerContrat(id){if(cpFactureAttend())return;const c=CTR.find(x=>x.i
   toast('🧾 Facture '+f.num+' émise');printFactureCtr(c,f);}
 function printFactureCtr(c,f){
   const E=P.entreprise||{},OR='#121417';
-  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
+  const cl=cpClientDe(c.clientNom)||{};
   document.getElementById('devisDoc').innerHTML=`
    <div style="font-family:Arial,Helvetica,sans-serif;color:#222;max-width:780px">
    ${docTop(E,OR,IC_HAND,new Date(f.date+'T00:00:00').toLocaleDateString('fr-FR'))}
    <div style="display:flex;justify-content:flex-end;margin:6px 0 14px">
      <div style="border:1px solid #ccc;border-radius:4px;padding:10px 14px;font-size:12px;min-width:240px">
        <div style="font-size:10px;color:#999;text-transform:uppercase">Client</div>
-       <b>${cpEsc(c.clientNom)}</b><br>${cpEsc(cl.adr||'')}<br>${cpEsc(cl.ville||'')}<br>${cpEsc([cl.tel,cl.mail].filter(Boolean).join(' — '))}</div>
+       <b>${cpEsc(f.client||c.clientNom)}</b><br>${cpEsc(cl.adr||'')}<br>${cpEsc(cl.ville||'')}<br>${cpEsc([cl.tel,cl.mail].filter(Boolean).join(' — '))}</div>
    </div>
    <div style="text-align:center;margin-bottom:4px"><span style="font-size:18px;font-weight:800">FACTURE N° ${cpEsc(f.num)}</span></div>
    <div style="text-align:center;font-size:12px;color:#555;margin-bottom:14px">Contrat d'entretien ${cpEsc(c.type||'')} — ${ctrPeriodLbl(f)}</div>
@@ -3712,12 +3756,12 @@ function printFactureCtr(c,f){
   window.print();
 }
 function mailEntretien(id){const c=CTR.find(x=>x.id===id);if(!c)return;
-  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(c.clientNom))||{};
+  const cl=cpClientDe(c.clientNom)||{};
   const E=P.entreprise||{};
   buildMail(cl.mail||'','Entretien '+(c.type||'')+' — planifions votre visite',
 'Bonjour '+c.clientNom+',\n\nDans le cadre de votre contrat d\'entretien '+(c.type||'')+', il est temps de planifier votre visite'+(Number(c.visites)===2?' (mise en route / hivernage selon la saison)':' annuelle')+'.\n\nJe vous propose de me communiquer vos disponibilités — l\'intervention dure environ 1 h à 1 h 30.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
 function mailProposeCtr(eqId){const e=EQUIP.find(x=>x.id===eqId);if(!e)return;
-  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(e.client))||{};
+  const cl=cpClientDe(e.client)||{};
   const g=garInfo(e);const E=P.entreprise||{};
   buildMail(cl.mail||'','Votre '+(e.type||'équipement')+' — entretien & fin de garantie',
 'Bonjour '+e.client+',\n\nVotre '+(e.type||'équipement')+(e.marque?' '+e.marque:'')+(e.modele?' '+e.modele:'')+' installé le '+(e.datePose?new Date(e.datePose+'T00:00:00').toLocaleDateString('fr-FR'):'')+(g.end?' arrive en fin de garantie ('+g.end.toLocaleDateString('fr-FR')+')':'')+'.\n\nUn entretien régulier prolonge sa durée de vie, maintient ses performances (et sa consommation !) et permet de détecter les problèmes avant la panne. Je vous propose un contrat d\'entretien annuel — je peux vous faire une offre en fonction de votre équipement.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
@@ -3757,12 +3801,12 @@ function nextFluNum(){const y=new Date().getFullYear();let sq=load('cp2_fluseq',
 const FLU_NAT={mes:'Mise en service',entretien:'Entretien / maintenance',depannage:'Dépannage / réparation',etancheite:'Contrôle d\'étanchéité périodique',demantelement:'Démantèlement / récupération finale'};
 const FLU_CTRL={na:'Non réalisé lors de cette intervention',ok:'Réalisé — pas de fuite détectée',fuite_rep:'Fuite détectée et réparée',fuite_nonrep:'⚠ Fuite détectée NON réparée'};
 function fluEquipList(){
-  const nom=cpNomCle(document.getElementById('fl_client').value);
+  const index=cpClientIndex(),nom=cpClientCle(document.getElementById('fl_client').value,index);
   const sel=document.getElementById('fl_equip');
-  sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>cpNomCle(e.client)===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
+  sel.innerHTML='<option value="">— saisie libre —</option>'+EQUIP.filter(e=>cpClientCle(e.client,index)===nom).map(e=>'<option value="'+cpEsc(e.id)+'">'+cpEsc([e.type,e.marque,e.modele].filter(Boolean).join(' '))+'</option>').join('');
 }
 /* CORRECTIF-FLUIDES lot 5 : un fluide absent de la liste (fiche ou équipement plus ancien, plaque) y est ajouté — sinon la case se vidait et l'enregistrement effaçait le fluide */
-function cpFluOption(v){const s=document.getElementById('fl_fluide');
+function cpFluOption(v,id){const s=document.getElementById(id||'fl_fluide'); /* PETITS-4 : sert aussi à « Mon équipement » (eq_fluide), plaque lue */
   if(v&&s&&![...s.options].some(o=>o.value===v)){const o=document.createElement('option');o.textContent=o.value=v;s.insertBefore(o,s.lastElementChild);}
   return v;}
 function fluEquipPick(){
@@ -3776,11 +3820,43 @@ function fluEquipPick(){
    sinon celles de la fiche client. Elles sont COPIÉES sur la fiche (detAdr, detVille, detSiret), visibles et modifiables. */
 /* AF1-bis (6) : l'apostrophe typographique ’ (clavier iPhone) et l'apostrophe droite ' désignent le même client */
 function cpNomCle(s){return String(s||'').trim().toLowerCase().replace(/[\u2019\u2018\u02BC`´]/g,"'");}
-function cpDetenteurCoord(nom){nom=cpNomCle(nom);if(!nom)return {adr:'',ville:'',siret:''};
+/* ============ PETITS-4 lot 3 (02/01/2027) — LE LIEN ENTRE UN CLIENT ET SES DOCUMENTS : le nom écrit, actuel ou ancien ============
+   Une fiche renommée garde ses anciens noms (champ « anciensNoms »). cpClientIndex() est la SEULE règle ; tout le reste passe par elle :
+   1. la fiche qui porte ce nom aujourd'hui gagne toujours ; 2. sinon la fiche qui l'a porté ; 3. deux fiches l'ont porté : aucun lien, on ne devine pas.
+   Il rend une fonction nom → fiche (ou null), valable pour l'état du moment : dans une boucle, la demander une fois avant. */
+function cpClientIndex(){const act=new Map(),anc=new Map();
+  CLIENTS.forEach(c=>{const k=cpNomCle(c&&c.nom);if(k&&!act.has(k))act.set(k,c);});
+  CLIENTS.forEach(c=>new Set((c&&Array.isArray(c.anciensNoms)?c.anciensNoms:[]).map(cpNomCle)).forEach(k=>{if(k&&!act.has(k))anc.set(k,anc.has(k)?null:c);}));
+  return nom=>{const k=cpNomCle(nom);return act.get(k)||anc.get(k)||null;};}
+function cpClientDe(nom,index){return (index||cpClientIndex())(nom);}
+/* le nom d'aujourd'hui pour un nom écrit sur un document ; un nom encore porté, ou inconnu, est rendu tel qu'il est écrit */
+function cpNomActuel(nom,index){const c=cpClientDe(nom,index);return c&&cpNomCle(c.nom)!==cpNomCle(nom)?c.nom:nom;}
+/* deux noms écrits sont le même client quand leurs clés sont égales */
+function cpClientCle(nom,index){return cpNomCle(cpNomActuel(nom,index));}
+/* tous les noms sous lesquels ce client a pu être noté (messages refusés, avis déjà demandés) */
+function cpNomsDe(nom,index){const f=index||cpClientIndex(),c=f(nom);return c?[nom,c.nom].concat((c.anciensNoms||[]).filter(n=>f(n)===c)):[nom];}
+/* Ce qui n'est pas figé et porte encore un ancien nom de la fiche. Un devis déjà parti chez le client (date d'envoi ou lien de signature) n'en fait pas partie, même remis en brouillon. */
+function cpARenommer(c){const f=cpClientIndex(),a=n=>f(n)===c&&cpNomCle(n)!==cpNomCle(c.nom);
+  return {devis:DEVIS.filter(d=>a(d.cNom)&&['brouillon','verifier','pret'].includes(d.statut||'brouillon')&&!cpDevisVerrou(d)&&!d.sentAt&&!d.signLink&&!(d.facAnnulees||[]).length),
+    dep:DEP.filter(x=>a(x.cNom)&&!x.facNum&&!x.signature&&!(x.facAnnulees||[]).length&&['facturee','payee'].indexOf(x.statut)<0),ctr:CTR.filter(x=>a(x.clientNom)),eq:EQUIP.filter(e=>a(e.client))};}
+function cpProposerRenommage(c,ancien){const R=cpARenommer(c),n=(l,un,des)=>l.length?'• '+l.length+' '+(l.length>1?des:un)+'\n':'';
+  const liste=n(R.devis,'devis en brouillon','devis en brouillon')+n(R.dep,'intervention ni signée ni facturée','interventions ni signées ni facturées')+n(R.ctr,'contrat d\'entretien','contrats d\'entretien')+n(R.eq,'machine','machines');
+  if(!liste)return;
+  if(!confirm('« '+ancien+' » s\'appelle maintenant « '+c.nom+' ».\n\nÉcrire aussi le nouveau nom sur :\n'+liste+'\nAnnuler = rien n\'est réécrit ; ces documents restent rangés dans la fiche du client.\n\n'
+    +'Jamais réécrits : devis envoyés, acceptés, signés, facturés ou refusés, locations, factures, avoirs, fiches fluides. La facture d\'un devis déjà accepté portera le nom écrit sur ce devis.'))return;
+  const neuf=(o,k)=>{const r=Object.assign({},o);r[k]=c.nom;return r;},maj=(L,l,k)=>L.map(x=>l.includes(x)?neuf(x,k):x);
+  if(R.devis.length){DEVIS=maj(DEVIS,R.devis,'cNom');save(LS.devis,DEVIS);if(cur&&R.devis.some(d=>d.id===cur.id)){cur.cNom=c.nom;const e=document.getElementById('f_cNom');if(e)e.value=c.nom;}}
+  if(R.dep.length){DEP=maj(DEP,R.dep,'cNom');save(LS.dep,DEP);if(curDep&&R.dep.some(d=>d.id===curDep.id)){curDep.cNom=c.nom;const e=document.getElementById('dp_cNom');if(e)e.value=c.nom;}}
+  /* un contrat n'a qu'un nom pour lui et ses factures : celles déjà émises gardent le nom sous lequel elles sont parties (client) */
+  if(R.ctr.length){const fige=(x,k)=>x[k]?{[k]:x[k].map(f=>f&&!f.client?Object.assign({},f,{client:x.clientNom}):f)}:{};
+    CTR=CTR.map(x=>R.ctr.includes(x)?Object.assign({},x,fige(x,'facs'),fige(x,'facsAnnulees'),{clientNom:c.nom}):x);save('cp2_contrats',CTR);}
+  if(R.eq.length){EQUIP=maj(EQUIP,R.eq,'client');save('cp2_equip',EQUIP);}
+  updateBadges();toast('Nouveau nom écrit sur '+(R.devis.length+R.dep.length+R.ctr.length+R.eq.length)+' élément(s)');}
+function cpDetenteurCoord(ecrit){const index=cpClientIndex(),nom=cpClientCle(ecrit,index);if(!nom)return {adr:'',ville:'',siret:''};
   const src=[];
-  if(window._curView==='depform'&&curDep&&cpNomCle(curDep.cNom)===nom)src.push({adr:curDep.cAdr,ville:curDep.cVille,siret:curDep.cSiren});
-  if(cur&&cpNomCle(cur.cNom)===nom)src.push({adr:cur.cAdr,ville:cur.cVille,siret:cur.cSiren});
-  const c=CLIENTS.find(x=>cpNomCle(x.nom)===nom);if(c)src.push({adr:c.adr,ville:[c.cp,c.ville].filter(Boolean).join(' '),siret:c.siren||c.siret});
+  if(window._curView==='depform'&&curDep&&cpClientCle(curDep.cNom,index)===nom)src.push({adr:curDep.cAdr,ville:curDep.cVille,siret:curDep.cSiren});
+  if(cur&&cpClientCle(cur.cNom,index)===nom)src.push({adr:cur.cAdr,ville:cur.cVille,siret:cur.cSiren});
+  const c=cpClientDe(ecrit,index);if(c)src.push({adr:c.adr,ville:[c.cp,c.ville].filter(Boolean).join(' '),siret:c.siren||c.siret});
   const pick=k=>{for(const o of src){if(o[k])return String(o[k]);}return '';};
   return {adr:pick('adr'),ville:pick('ville'),siret:pick('siret')};}
 function cpFluDetAuto(){const d=cpDetenteurCoord(document.getElementById('fl_client').value);
@@ -3855,7 +3931,7 @@ function delFlu(id){const f=FLU.find(x=>x.id===id);
 function printFicheFlu(id){
   const f=FLU.find(x=>x.id===id);if(!f)return;
   const E=P.entreprise||{};
-  const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(f.client))||{};
+  const cl=cpClientDe(f.client)||{};
   const B='#121417';
   const cell='padding:7px 10px;border:1px solid #bbb;font-size:10.5px';
   const sec=t=>'<div style="background:'+B+';color:#fff;font-weight:700;font-size:11px;padding:6px 10px;margin-top:12px">'+t+'</div>';
@@ -4005,20 +4081,21 @@ function printChecklist(){
 
 /* ============ FICHE CLIENT 360° ============ */
 function openClient360(id){window._cliId=id;go('client360');}
-function openClient360FromName(nom){const c=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(nom));if(c)openClient360(c.id);}
+function openClient360FromName(nom){const c=cpClientDe(nom);if(c)openClient360(c.id);}
 function renderClient360(){
   const el=document.getElementById('c360');if(!el)return;
   const c=CLIENTS.find(x=>x.id===window._cliId);
   if(!c){el.innerHTML='<div class="empty">Client introuvable — retourne à la liste.</div>';return;}
-  const nom=cpNomCle(c.nom);
-  const devis=DEVIS.filter(d=>cpNomCle(d.cNom)===nom).map(d=>({...d,_c:compute(d)}));
-  const deps=DEP.filter(x=>cpNomCle(x.cNom)===nom).map(x=>({...x,_c:computeDep(x)}));
-  const locs=LOC.filter(l=>cpNomCle(l.cNom)===nom).map(l=>({...l,_c:computeLoc(l)}));
-  const eqs=EQUIP.filter(e=>cpNomCle(e.client)===nom);
-  const ctrs=CTR.filter(x=>cpNomCle(x.clientNom)===nom);
-  const rec=allRecettes().filter(r=>cpNomCle(r.client)===nom);
+  /* une fiche par nom (deux fiches au même nom actuel montrent les mêmes documents, comme avant) */
+  const index=cpClientIndex(),nom=cpNomCle(c.nom),sien=n=>cpClientCle(n,index)===nom;
+  const devis=DEVIS.filter(d=>sien(d.cNom)).map(d=>({...d,_c:compute(d)}));
+  const deps=DEP.filter(x=>sien(x.cNom)).map(x=>({...x,_c:computeDep(x)}));
+  const locs=LOC.filter(l=>sien(l.cNom)).map(l=>({...l,_c:computeLoc(l)}));
+  const eqs=EQUIP.filter(e=>sien(e.client));
+  const ctrs=CTR.filter(x=>sien(x.clientNom));
+  const rec=allRecettes().filter(r=>sien(r.client));
   const enc=rec.reduce((s,r)=>s+r.montant,0);
-  const imp=allImpayes().filter(f=>cpNomCle(f.client)===nom).reduce((s,f)=>s+f.montant,0);
+  const imp=allImpayes().filter(f=>sien(f.client)).reduce((s,f)=>s+f.montant,0);
   const marge=devis.filter(d=>d.statut==='accepte').reduce((s,d)=>s+d._c.benefice,0);
   const st=s=>({brouillon:'Brouillon',verifier:'À vérifier',pret:'Prêt',envoye:'Envoyé',accepte:'✅ Accepté',refuse:'Refusé'})[s]||s;
   el.innerHTML=
@@ -4032,8 +4109,8 @@ function renderClient360(){
    +'<div class="kpi blue"><div class="lab">Marge brute cumulée<span>📈</span></div><div class="val">'+eur0(marge)+'</div></div>'
    +'<div class="kpi purple"><div class="lab">Devis / Interv. / Loc.<span>🗂️</span></div><div class="val">'+devis.length+' / '+deps.length+' / '+locs.length+'</div></div></div>'
    +'<div class="grid2"><div class="card"><h2>📝 Devis</h2>'+(devis.length?devis.map(d=>'<div class="recap-line" style="cursor:pointer" onclick="openDevis(\''+d.id+'\')"><div><b>'+cpEsc(d.type)+'</b><div class="sub2">'+cpEsc(d.num)+' · '+st(d.statut)+(d.facSolde?' · '+cpEsc(d.facSolde.num)+(d.facSolde.payeLe?' ✔':' ⌛'):'')+'</div></div><b>'+eur0(d._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucun devis.</div>')+'</div>'
-   +'<div class="card"><h2>🔧 Interventions</h2>'+(deps.length?deps.map(x=>'<div class="recap-line" style="cursor:pointer" onclick="openDep(\''+x.id+'\')"><div><b>'+(x.itype==='mes'?'Mise en service':'Dépannage')+'</b><div class="sub2">'+cpEsc(x.date||'')+' · '+cpEsc(x.facNum||'non facturée')+(x.statut==='payee'?' ✔':'')+'</div></div><b>'+eur0(x._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucune intervention.</div>')+'</div></div>'
-   +'<div class="grid2"><div class="card"><h2>💨 Locations</h2>'+(locs.length?locs.map(l=>'<div class="recap-line" style="cursor:pointer" onclick="go(\'loc\');openLoc(\''+l.id+'\')"><div><b>'+cpEsc(l.num||'—')+'</b><div class="sub2">'+cpEsc(l.dateDebut||'')+' → '+cpEsc(l.dateFin||'')+' · '+locTag(l.statut).replace(/<[^>]*>/g,'')+'</div></div><b>'+eur0(l._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucune location.</div>')+'</div>'
+   +'<div class="card"><h2>🔧 Interventions</h2>'+(deps.length?deps.map(x=>'<div class="recap-line" style="cursor:pointer" onclick="openDep(\''+x.id+'\')"><div><b>'+(x.itype==='mes'?'Mise en service':'Dépannage')+'</b><div class="sub2">'+(x.date?cpEsc(cpDateFr(x.date))+' · ':'')+cpEsc(x.facNum||'non facturée')+(x.statut==='payee'?' ✔':'')+'</div></div><b>'+eur0(x._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucune intervention.</div>')+'</div></div>'
+   +'<div class="grid2"><div class="card"><h2>💨 Locations</h2>'+(locs.length?locs.map(l=>'<div class="recap-line" style="cursor:pointer" onclick="go(\'loc\');openLoc(\''+l.id+'\')"><div><b>'+cpEsc(l.num||'—')+'</b><div class="sub2">'+(l.dateDebut||l.dateFin?cpEsc(cpPeriode(l.dateDebut,l.dateFin))+' · ':'')+locTag(l.statut).replace(/<[^>]*>/g,'')+'</div></div><b>'+eur0(l._c.totalHT)+'</b></div>').join(''):'<div class="empty">Aucune location.</div>')+'</div>'
    +'<div class="card"><h2>🤝 Contrats d\'entretien</h2>'+(ctrs.length?ctrs.map(x=>'<div class="recap-line"><div><b>'+cpEsc(x.type||'')+' — '+eur0(x.prix||0)+'/an</b><div class="sub2">'+(x.prochaineVisite?'prochaine visite : '+new Date(x.prochaineVisite+'T00:00:00').toLocaleDateString('fr-FR'):x.devisId?'1re visite : à fixer':'prochaine visite : —')+(x.actif===false?' · inactif':'')+'</div></div><button class="iconbtn" onclick="openCtr(\''+x.id+'\')">✏️</button></div>').join(''):'<div class="empty">Aucun contrat — c\'est le moment d\'en proposer un.</div>')
    +'<div class="row-actions" style="margin-top:8px"><button class="btn-pri btn-sm" data-nom="'+cpEsc(c.nom)+'" onclick="openCtr(null,this.dataset.nom)">+ Contrat</button></div></div></div>'
    +'<div class="card"><h2>🏷️ Équipements installés (parc SAV)</h2>'
@@ -4063,7 +4140,7 @@ function planEvents(off){
       if(l.dateDebut===iso&&l.statut!=='rendu')ev.push({i,k:'locd:'+l.id,ic:'🚚',lbl:'Livraison — '+(l.cNom||'?'),sub:(l.items||[]).map(x=>x.qte+'× '+x.ref).join(', '),h:1,adr:ad(l.cAdr,l.cVille),click:"openLoc('"+l.id+"')"});
       if(l.dateFin===iso&&l.statut!=='rendu')ev.push({i,k:'locf:'+l.id,ic:'↩️',lbl:'Reprise — '+(l.cNom||'?'),sub:(l.items||[]).map(x=>x.qte+'× '+x.ref).join(', '),h:1,adr:ad(l.cAdr,l.cVille),click:"openLoc('"+l.id+"')"});
     });
-    CTR.forEach(ct=>{if(ct.actif!==false&&ct.prochaineVisite===iso){const cl=CLIENTS.find(x=>cpNomCle(x.nom)===cpNomCle(ct.clientNom))||{};
+    CTR.forEach(ct=>{if(ct.actif!==false&&ct.prochaineVisite===iso){const cl=cpClientDe(ct.clientNom)||{};
       ev.push({i,k:'ctr:'+ct.id,ic:'🤝',lbl:'Entretien — '+(ct.clientNom||'?'),sub:(ct.type||'')+' · '+eur0(ct.prix||0)+'/an',h:1.5,adr:ad(cl.adr,cl.ville),click:"go('contrats')"});}});
   }
   return {ws,ev};
@@ -4128,7 +4205,7 @@ function mailDemandePrix(){
 'Bonjour,\n\nPourriez-vous me communiquer vos prix et disponibilités pour :\n\n'+items.map(x=>'- '+x.nom+' : '+fmtQ(Math.ceil((x.qte-(STOCK[x.nom]||0))*100)/100)+' '+x.unite).join('\n')+'\n\nMerci de préciser les délais de livraison ou de retrait.\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:'')+(E.email?'\n'+E.email:''));}
 function mailLoc(id){const l=LOC.find(x=>x.id===id);if(!l)return;const c=computeLoc(l);const E=P.entreprise||{};
   buildMail(l.cMail,'Confirmation de location '+(l.num||''),
-'Bonjour'+(l.cNom?' '+l.cNom:'')+',\n\nJe vous confirme la location suivante :\n\n'+(l.items||[]).map(x=>'- '+x.qte+' × '+x.ref+' à '+eur(x.tarif)+'/semaine').join('\n')+'\nPériode : du '+(l.dateDebut||'—')+' au '+(l.dateFin||'—')+' ('+c.sem+' semaine'+(c.sem>1?'s':'')+')\nLivraison + mise en service : '+eur(c.liv)+' · Reprise : '+eur(c.rep)+(c.net>0?' · Nettoyage retour : '+eur(c.net):'')+'\nTotal : '+eur(c.totalHT)+' HT (TVA non applicable, art. 293 B) · Caution : '+eur(c.caution)+' (chèque non encaissé)\n\nL\'entretien courant est inclus pendant la location. Merci de prévoir une arrivée d\'eau, une alimentation électrique et une bonne ventilation du local (l\'air soufflé doit pouvoir s\'évacuer).\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
+'Bonjour'+(l.cNom?' '+l.cNom:'')+',\n\nJe vous confirme la location suivante :\n\n'+(l.items||[]).map(x=>'- '+x.qte+' × '+x.ref+' à '+eur(x.tarif)+'/semaine').join('\n')+'\n'+(cpPeriode(l.dateDebut,l.dateFin)?'Période : '+cpPeriode(l.dateDebut,l.dateFin)+' ('+c.sem+' semaine'+(c.sem>1?'s':'')+')':'Durée : '+c.sem+' semaine'+(c.sem>1?'s':''))+'\nLivraison + mise en service : '+eur(c.liv)+' · Reprise : '+eur(c.rep)+(c.net>0?' · Nettoyage retour : '+eur(c.net):'')+'\nTotal : '+eur(c.totalHT)+' HT ('+cpMentionFranchise()+') · Caution : '+eur(c.caution)+' (chèque non encaissé)\n\nL\'entretien courant est inclus pendant la location. Merci de prévoir une arrivée d\'eau, une alimentation électrique et une bonne ventilation du local (l\'air soufflé doit pouvoir s\'évacuer).\n\nCordialement,\n'+(E.nom||'')+(E.tel?'\n'+E.tel:''));}
 function setStock(nom,v){STOCK[nom]=Math.max(0,Number(String(v).replace(',','.'))||0);save('cp2_stock',STOCK);renderCommander();}
 
 /* ============ WEB : PRIX EMBARQUÉS (copie Notion du 02/07/2026, modifiables dans Base de prix) ============ */
@@ -4571,6 +4648,19 @@ function cpFusionEtats(B,L,R,out,opts){
       arb.push({cle:'cp2_dep',id:d.id,num:o.facNum||'',perdant:same(v,gl)?'autre':'ici',etat:'encaissement',statut:o.statut,statut_ecarte:g(d).statut,ecarte:[],version:cl(same(v,gl)?r:l)});
       chg=true;return o;});
     if(chg)res.cp2_dep=liste;}
+  /* ---- PETITS-4 lot 3 : fiches clients changées des deux côtés : champ par champ (un client renommé ici, sa dernière zone notée là-bas : les deux restent) ;
+     les deux ont changé le même champ : l'appareil actuel gagne, comme avant. Le nom écarté et les anciens noms des deux côtés sont gardés : aucun document ne se détache. ---- */
+  const Lk=parId(L.cp2_clients),Rk=parId(R.cp2_clients),Bk=parId(B&&B.cp2_clients);
+  if(!reception&&Array.isArray(out.cp2_clients)){let chg=false;
+    const noms=x=>x&&Array.isArray(x.anciensNoms)?x.anciensNoms:[],nul=v=>v===undefined?null:v;
+    const liste=out.cp2_clients.map(c=>{const l=c&&Lk[c.id],r=c&&Rk[c.id],b=c&&Bk[c.id];if(!c||!l||!r||same(l,r))return c;
+      const o=cl(c);
+      if(b)Object.keys(r).forEach(k=>{if(k!=='anciensNoms'&&same(nul(c[k]),nul(b[k]))&&!same(nul(r[k]),nul(b[k])))o[k]=cl(r[k]);});
+      else if(l.nom!==r.nom&&noms(r).includes(l.nom)&&!noms(l).includes(r.nom))o.nom=r.nom;   /* sans base : le serveur a renommé cette fiche depuis */
+      const tous=[...new Set(noms(b).concat(noms(l),noms(r),l.nom!==r.nom?[l.nom,r.nom]:[]))].filter(n=>n&&n!==o.nom);
+      if(tous.length)o.anciensNoms=tous;
+      if(same(o,c))return c;chg=true;return o;});
+    if(chg)res.cp2_clients=liste;}
   /* ---- compteur des fiches fluides : le plus grand (même année), sinon l'année la plus récente ---- */
   const sl=L.cp2_fluseq,sr=R.cp2_fluseq;
   if(sl&&sr&&typeof sl==='object'&&typeof sr==='object'&&!Array.isArray(sl)&&!Array.isArray(sr)&&!same(sl,sr)){
@@ -4735,7 +4825,7 @@ function showLogin(){const L=document.getElementById('loginScreen');L.style.disp
   setTimeout(()=>{try{document.getElementById(_cpCloud==='code'?'logCode':'logEmail').focus();}catch(e){console.warn('ClimPilot (COMPTE) focus de l\'écran de connexion :',e);}},80);}
 async function doLogin(){
   const em=document.getElementById('logEmail').value.trim(),pw=document.getElementById('logPass').value;
-  const msg=document.getElementById('logMsg');if(!em||!pw){msg.textContent='Remplis email et mot de passe';return;}
+  const msg=document.getElementById('logMsg');cpLoginInfo('');if(!em||!pw){msg.textContent='Remplis email et mot de passe';return;}
   if(!sb){msg.textContent='Cloud non chargé sur cet appareil : recharge l\'appli avec du réseau.';return;}
   msg.textContent='Connexion…';
   try{
@@ -4803,9 +4893,13 @@ async function cpFetchPause(url,opts){const r=await fetch(url,opts);return r.sta
 async function initCloud(){
   if(!_cpPanne.minuteur){_cpPanne.minuteur=setInterval(cpPanneAfficher,10000);window.addEventListener('offline',cpPanneAfficher);document.addEventListener('visibilitychange',cpPanneAfficher);}
   if(!(window.supabase&&window.supabase.createClient)){cloudLbl('⚠ cloud non chargé — mode local','err');cpSanteEchec();cpCompteAfficher();return;}
-  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{global:{fetch:cpFetchPause}});
+  /* PETITS-4 : l'adresse est lue AVANT createClient, qui l'efface. Arrivée par un lien « mot de passe oublié » : la session du lien reste dans l'onglet */
+  const lien=cpLienLire(),opts={global:{fetch:cpFetchPause}};if(cpLienMdp())opts.auth={storage:cpLienStock};
+  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,opts);
   /* COMPTE : la session est tenue à jour (jeton renouvelé, session fermée par un autre appareil) ; les 9 couches qui lisent SESS suivent sans changement */
   try{sb.auth.onAuthStateChange(cpAuthEvenement);}catch(e){cpAuthJournal('écoute de la session',e);}
+  if(cpLienMdp()){await cpLienMdpReprendre();return;}
+  if(lien==='refuse'){await cpLienRefuse();return;}
   await cpCloudReprendre();
 }
 /* ============ COMPTE (12/11/2026) — mot de passe, appareils, double authentification (docs/MISSION-COMPTE.md § 3) ============
@@ -4877,13 +4971,17 @@ window.addEventListener('online',()=>cpCompteAfficher());window.addEventListener
 /* ---------- changer le mot de passe (§ 3.2 ; Q4 : mot de passe actuel demandé ; Q5 : 12 caractères) ---------- */
 function cpCompteMdpVider(){['acc_mdp_actuel','acc_mdp_nouv','acc_mdp_conf','acc_mdp_code'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});}
 function cpCompteMdpCodeBloc(v){['acc_mdp_code_bloc','acc_mdp_code_btn','acc_mdp_renvoi'].forEach(i=>{const e=document.getElementById(i);if(e)e.style.display=v?'':'none';});}
+/* une seule règle pour « Changer le mot de passe » et pour le lien « mot de passe oublié » : message de refus, ou '' */
+function cpMdpRegle(n1,n2){const nc=Array.from(n1).length; /* compté par caractère : un emoji ou une lettre accentuée compte pour un */
+  if(nc<12)return 'Trop court : 12 caractères au moins (tu en as tapé '+nc+'). Une phrase de 3 ou 4 mots fait l\'affaire.';
+  return n1!==n2?'Les deux nouveaux mots de passe ne sont pas identiques.':'';}
+function cpMdpFaible(e){const T={length:'trop court',characters:'il manque des caractères exigés (minuscule, majuscule, chiffre ou symbole)',pwned:'déjà divulgué sur internet'};
+  const L=(Array.isArray(e.reasons)?e.reasons:[]).map(x=>T[x]||String(x));return 'Supabase refuse ce mot de passe : '+(L.length?L.join(' ; '):String(e.message||'trop faible'))+'.';}
 async function cpCompteMdp(){const id='acc_mdp_msg',g=i=>String((document.getElementById(i)||{}).value||'');
   const cur=g('acc_mdp_actuel'),n1=g('acc_mdp_nouv'),n2=g('acc_mdp_conf');
   if(!cpCompteCo(id))return;
   if(!cur){cpCompteMsg(id,'Tape d\'abord ton mot de passe actuel.');return;}
-  const nc=Array.from(n1).length; /* compté par caractère : un emoji ou une lettre accentuée compte pour un */
-  if(nc<12){cpCompteMsg(id,'Trop court : 12 caractères au moins (tu en as tapé '+nc+'). Une phrase de 3 ou 4 mots fait l\'affaire.');return;}
-  if(n1!==n2){cpCompteMsg(id,'Les deux nouveaux mots de passe ne sont pas identiques.');return;}
+  const refus=cpMdpRegle(n1,n2);if(refus){cpCompteMsg(id,refus);return;}
   if(n1===cur){cpCompteMsg(id,'C\'est déjà ton mot de passe : choisis-en un autre.');return;}
   _cpMdpAttente={password:n1,current_password:cur};cpCompteMdpCodeBloc(false);
   await cpCompteMdpEnvoyer();}
@@ -4909,8 +5007,7 @@ async function cpCompteMdpEnvoyer(nonce){const id='acc_mdp_msg',a=_cpMdpAttente;
   if(c==='insufficient_aal'){cpCompteMsg(id,'Donne d\'abord ton code de double authentification (ci-dessous).','info');cpCodeDemander('Pour changer le mot de passe, donne d\'abord le code de ton application d\'authentification.',()=>cpCompteMdpEnvoyer(nonce));return;}
   _cpMdpAttente=null;cpCompteMdpCodeBloc(false);
   if(c==='same_password'){cpCompteMsg(id,'C\'est déjà ton mot de passe : choisis-en un autre.');return;}
-  if(c==='weak_password'||e.name==='AuthWeakPasswordError'){const T={length:'trop court',characters:'il manque des caractères exigés (minuscule, majuscule, chiffre ou symbole)',pwned:'déjà divulgué sur internet'};
-    const L=(Array.isArray(e.reasons)?e.reasons:[]).map(x=>T[x]||String(x));cpCompteMsg(id,'Supabase refuse ce mot de passe : '+(L.length?L.join(' ; '):String(e.message||'trop faible'))+'.');return;}
+  if(c==='weak_password'||e.name==='AuthWeakPasswordError'){cpCompteMsg(id,cpMdpFaible(e));return;}
   /* code exact du serveur pour un mot de passe actuel faux : à relever sur TEST (hypothèse du dossier) */
   if(/current_password|invalid_credentials/.test(c)){cpCompteMsg(id,'Mot de passe actuel incorrect.');return;}
   if(cpErreurReseau(e)){cpCompteMsg(id,'Résultat inconnu : le serveur n\'a pas répondu. Si ton ancien mot de passe ne marche plus à la prochaine connexion, c\'est le nouveau qui compte.');return;}
@@ -5077,6 +5174,7 @@ function cpAuthEvenement(ev,s){
       _cpCloud='ferme';cloudLbl('⚠ déconnecté du cloud','err');const ue=document.getElementById('cloudUser');if(ue)ue.textContent='';
       cpBandeauSession(true);setTimeout(cpCompteAfficher,0);return;}
     if(!s)return;
+    if(ev==='PASSWORD_RECOVERY'){if(cpLienMdp())setTimeout(()=>cpLienMdpReprendre(),0);return;} /* PETITS-4 : seulement l'onglet arrivé par le lien ; un autre onglet ne bouge pas */
     if(ev==='TOKEN_REFRESHED'||ev==='USER_UPDATED'||ev==='MFA_CHALLENGE_VERIFIED'||ev==='SIGNED_IN'){
       if(SESS)SESS=s;                                                                          /* jeton renouvelé, utilisateur mis à jour : SESS suit */
       else if(_cpCloud==='attente'&&ev==='TOKEN_REFRESHED')setTimeout(()=>cpCloudReprendre(),0); /* démarrage hors ligne : le réseau est revenu */
@@ -5091,7 +5189,7 @@ function cpCloudAttente(){_cpCloud='attente';cpSanteEchec();cloudLbl('⌛ hors l
   if(!_cpAttenteT)_cpAttenteT=setInterval(()=>{if(_cpCloud!=='attente'){cpCloudFinAttente();return;}if(navigator.onLine!==false)cpCloudReprendre();},30000);
   cpCompteAfficher();}
 async function cpCloudReprendre(){
-  if(!sb||_cpReprise)return;_cpReprise=true;cpSanteEssai();
+  if(!sb||_cpReprise||cpLienMdp())return;_cpReprise=true;cpSanteEssai();
   try{
     const {data,error}=await sb.auth.getSession();const session=data&&data.session;
     if(!session){
@@ -5112,9 +5210,9 @@ async function cpCloudReprendre(){
 
 /* ---------- écran de connexion : 2e étape, « Continuer sans connexion » (Q8), téléphone perdu ---------- */
 function cpLoginEtape(n){const d=(i,v)=>{const e=document.getElementById(i);if(e)e.style.display=v?'':'none';};
-  d('logEtape1',n===1);d('logBtn',n===1);d('logEtape2',n===2);d('logCodeBtn',n===2);d('logLiens2',n===2);if(n===1)d('logTelPerduTxt',false);}
+  d('logEtape1',n===1);d('logBtn',n===1);d('logOubli',n===1);d('logSous',n<3);d('logEtape3',n===3);d('logNouvBtn',n===3);d('logNouvAnnuler',n===0||n===3);d('logEtape4',n===4);d('logContinuer',n===4);if(n!==1)cpLoginInfo('');d('logEtape2',n===2);d('logCodeBtn',n===2);d('logLiens2',n===2);if(n===1)d('logTelPerduTxt',false);}
 /* seulement sur un appareil qui a déjà synchronisé : sur un appareil neuf, un état local fusionné « sans base » gagnerait en bloc (MISSION-P3 § 2.2) */
-function cpLoginSansCoMaj(){let ok=false;try{ok=!!(load('cp2_sync',{})||{}).lastRemote;}catch(e){console.warn('ClimPilot (COMPTE) lecture de cp2_sync :',e);}
+function cpLoginSansCoMaj(){let ok=false;try{ok=!cpLienMdp()&&!!(load('cp2_sync',{})||{}).lastRemote;}catch(e){console.warn('ClimPilot (COMPTE) lecture de cp2_sync :',e);}
   ['logSansCo','logSansCoTxt'].forEach(i=>{const e=document.getElementById(i);if(e)e.style.display=ok?'':'none';});}
 function cpLoginEtape2(session){_cpCloud='code';const L=document.getElementById('loginScreen');if(L)L.style.display='flex';
   const F=((session&&session.user&&session.user.factors)||[]).filter(f=>f&&f.status==='verified'&&f.factor_type==='totp');
@@ -5139,10 +5237,11 @@ async function cpLoginCode(){const msg=document.getElementById('logMsg'),ch=docu
         :(e.status===429||/rate_limit/.test(String(e.code||'')))?'Trop d\'essais : attends quelques minutes.'
         :cpErreurReseau(e)?'Serveur cloud injoignable : réessaie quand le réseau revient.':'Erreur cloud ('+(e.status||'?')+') : '+String(e.message||e.code||'').slice(0,160);return;}
     const {data}=await sb.auth.getSession();if(!data||!data.session){msg.textContent='Session introuvable : « Recommencer ».';return;}
+    if(cpLienMdp()){cpLienMdpEcran(3);return;} /* PETITS-4 : arrivée par le lien, le code donné ouvre « Nouveau mot de passe », pas l'appli */
     SESS=data.session;cpLoginFermer();afterLogin();
   }catch(e){cpAuthJournal('code à la connexion',e);msg.textContent='Serveur cloud injoignable : réessaie quand le réseau revient.';}}
 function cpLoginFermer(){const L=document.getElementById('loginScreen');if(L)L.style.display='none';cpLoginEtape(1);const m=document.getElementById('logMsg');if(m)m.textContent='';_cpCloud='connecte';}
-async function cpLoginRecommencer(){_cpDeconnexionVoulue=true;
+async function cpLoginRecommencer(){if(cpLienMdp()){await cpLienMdpAbandon();return;}_cpDeconnexionVoulue=true;
   try{await cpSessionFermerIci('abandon de la 2e étape');}finally{_cpDeconnexionVoulue=false;}
   _cpCloud='login';cpLoginEtape(1);const m=document.getElementById('logMsg');if(m)m.textContent='';cloudLbl('non connecté');}
 /* COMPTE-bis : fermer la session de CET appareil (portée local) dans tous les cas, même hors ligne : si la bibliothèque rend une erreur et que la
@@ -5157,6 +5256,106 @@ function cpTelPerdu(){const t=document.getElementById('logTelPerduTxt');if(t)t.s
 /* Q8 : données de l'appareil, synchro en pause (SESS reste vide : l'émission passe alors en mode démonstration — défaut C-N3, traité par AF1-B) */
 function cpLoginSansConnexion(){const L=document.getElementById('loginScreen');if(L)L.style.display='none';_cpCloud='local';SESS=null;cpCloudFinAttente();cpBandeauSession(false);
   cloudLbl('⏸ synchro en pause — non connecté');cpCompteAfficher();toast('Données de cet appareil — synchro en pause. Connecte-toi depuis Paramètres › Mon compte.');}
+
+/* ---------- mot de passe oublié (PETITS-4, 02/01/2027) : un lien par e-mail, puis « Nouveau mot de passe » ----------
+   Tant que le mot de passe n'est pas choisi, l'appli n'entre pas : ni SESS, ni afterLogin, ni lecture ou envoi de l'état. Le repère CLE_LIEN et la session
+   donnée par le lien restent dans l'ONGLET (sessionStorage) : recharger redemande le mot de passe, fermer l'onglet oublie le lien. Rien de ce qui est tapé,
+   aucun jeton, aucune adresse e-mail n'est journalisé ni affiché. */
+var CLE_LIEN='__cpLienMdp',_cpLienMem='',_cpLienEnCours=false; /* repère : '' = pas de lien, 'choisir', 'fait' */
+function cpLienMdp(){return _cpLienMem;}
+function cpLienPoser(v){_cpLienMem=v;try{if(v)sessionStorage.setItem(CLE_LIEN,v);else sessionStorage.removeItem(CLE_LIEN);}catch(e){console.warn('ClimPilot (PETITS-4) repère du lien :',e&&e.name);}}
+/* stockage donné à la bibliothèque : l'onglet pendant le parcours du lien, l'appareil ensuite (même client, aucune session permanente avant la réussite) */
+var cpLienStock={getItem:k=>(_cpLienMem?sessionStorage:localStorage).getItem(k),setItem:(k,v)=>(_cpLienMem?sessionStorage:localStorage).setItem(k,v),removeItem:k=>(_cpLienMem?sessionStorage:localStorage).removeItem(k)};
+/* 'mdp' : lien de réinitialisation ; 'refuse' : lien expiré ou déjà utilisé (#error…, retiré de l'adresse) ; '' : ouverture normale (ou page rechargée pendant le parcours) */
+function cpLienLire(){
+  const H=new URLSearchParams(String(location.hash||'').replace(/^#/,'')),u=new URL(location.href),E=['error','error_code','error_description'];
+  if(H.get('type')==='recovery'&&H.get('access_token')){cpLienPoser('choisir');return 'mdp';}
+  if(E.some(k=>H.has(k)||u.searchParams.has(k))){E.forEach(k=>u.searchParams.delete(k));cpLienPoser('');
+    try{history.replaceState(history.state,'',u.pathname+u.search);}catch(e){console.warn('ClimPilot (PETITS-4) adresse du lien :',e&&e.name);}return 'refuse';}
+  let v='';try{v=sessionStorage.getItem(CLE_LIEN)||'';}catch(e){console.warn('ClimPilot (PETITS-4) repère du lien :',e&&e.name);}
+  _cpLienMem=v;return '';}
+function cpLoginInfo(t){const e=document.getElementById('logInfo');if(e){e.textContent=t||'';e.style.display=t?'':'none';}}
+async function cpMdpOublie(){const msg=document.getElementById('logMsg'),b=document.getElementById('logOubli'),em=document.getElementById('logEmail').value.trim();
+  cpLoginInfo('');msg.textContent='';
+  if(!em){msg.textContent='Tape ton adresse e-mail ci-dessus, puis « Mot de passe oublié ? ».';return;}
+  if(!/^[^\s@]+@[^\s@]+$/.test(em)){msg.textContent='Cette adresse e-mail est incomplète.';return;}
+  if(navigator.onLine===false){msg.textContent='Pas de réseau : aucune demande envoyée. Réessaie quand le réseau revient.';return;}
+  if(!sb){msg.textContent='Cloud non chargé sur cet appareil : recharge l\'appli avec du réseau.';return;}
+  let e=null;if(b)b.disabled=true;cpLoginInfo('Envoi…');
+  try{const r=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});e=(r&&r.error)||null;}
+  catch(x){e={name:'AuthRetryableFetchError',status:0};}
+  finally{if(b)b.disabled=false;}
+  cpLoginInfo('');
+  if(!e){cpLoginInfo('Si un compte existe avec cette adresse, un e-mail vient de partir. Ouvre son lien ici, sur cet appareil : il sert une seule fois. Rien reçu dans 5 minutes ? Regarde dans les indésirables.');return;}
+  cpAuthJournal('demande de lien',e);
+  msg.textContent=cpErreurReseau(e)?'Pas de réponse du serveur : réessaie.':(e.status===429||/rate_limit/.test(String(e.code||'')))?'Trop de demandes : attends une heure, puis réessaie.'
+    :'Le serveur a refusé la demande (HTTP '+(e.status||'?')+'). Réessaie plus tard.';}
+/* arrivée par le lien, ou page rechargée pendant le parcours */
+async function cpLienMdpReprendre(){
+  if(!sb||!cpLienMdp()||_cpLienEnCours||_cpCloud==='mdp'||_cpCloud==='code')return;_cpLienEnCours=true;
+  try{
+    cpLienMdpEcran(0);cpLoginInfo('Vérification du lien…');
+    const {data,error}=await sb.auth.getSession(),session=data&&data.session;cpLoginInfo('');
+    if(!session){
+      /* jeton encore dans l'adresse = le serveur n'a pas pu vérifier le lien ; le repère reste : recharger réessaie */
+      if(error&&cpErreurReseau(error)||navigator.onLine===false||(/access_token=/.test(location.hash)&&await cpLienSansReponse())){document.getElementById('logMsg').textContent='Pas de réponse du serveur : vérifie le réseau, puis recharge cette page.';return;}
+      if(error)cpAuthJournal('lecture du lien',error);
+      await cpLienRefuse();return;}
+    if(cpLienMdp()==='fait'){cpLienMdpEcran(4);return;}
+    /* double authentification : le code d'abord, par l'étape qui existe. Niveau illisible : le serveur refusera sans le code (insufficient_aal) et on le demandera */
+    if(await cpCodeNecessaire(session)===true){cpLoginEtape2(session);return;}
+    cpLienMdpEcran(3);
+  }catch(e){cpAuthJournal('arrivée par le lien',e);document.getElementById('logMsg').textContent='Lien illisible : recharge cette page.';}
+  finally{_cpLienEnCours=false;}}
+/* le premier contrôle du lien a-t-il échoué faute de réponse ? (initialize rend le résultat déjà connu, sans nouvel appel) */
+async function cpLienSansReponse(){const r=await sb.auth.initialize();return !!(r&&r.error&&cpErreurReseau(r.error));}
+function cpLienMdpEcran(n){_cpCloud=n>=3?'mdp':'lien';cpCloudFinAttente();document.getElementById('loginScreen').style.display='flex';cpLoginEtape(n);cpLoginSansCoMaj();
+  document.getElementById('logMsg').textContent='';cpLienMdpVider();cloudLbl('🔑 nouveau mot de passe');
+  if(n===3)setTimeout(()=>{const c=document.getElementById('logNouv1');if(c&&_cpCloud==='mdp')c.focus();},80);}
+function cpLienMdpVider(){['logNouv1','logNouv2'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});}
+async function cpLienMdpChoisir(){const msg=document.getElementById('logMsg'),b=document.getElementById('logNouvBtn'),n1=document.getElementById('logNouv1').value,n2=document.getElementById('logNouv2').value;
+  if(b.disabled||cpLienMdp()!=='choisir')return;
+  const refus=cpMdpRegle(n1,n2);if(refus){msg.textContent=refus;return;}
+  if(navigator.onLine===false){msg.textContent='Pas de réseau : rien n\'a changé. Réessaie quand le réseau revient.';return;}
+  let e=null;b.disabled=true;msg.textContent='';cpLoginInfo('Envoi…');
+  try{const r=await sb.auth.updateUser({password:n1});e=(r&&r.error)||null;}
+  catch(x){e={name:'AuthRetryableFetchError',status:0};}
+  finally{b.disabled=false;cpLoginInfo('');}
+  if(cpLienMdp()!=='choisir')return; /* « Annuler » pendant l'envoi */
+  if(!e){cpLienPoser('fait');cpLienMdpEcran(4);return;}
+  cpAuthJournal('nouveau mot de passe par le lien',e);const c=String(e.code||'');
+  if(cpErreurReseau(e)){msg.textContent='Résultat inconnu : le serveur n\'a pas répondu. Réessaie avec le même mot de passe.';return;}
+  if(c==='insufficient_aal'){const {data}=await sb.auth.getSession();cpLienMdpVider();cpLoginEtape2(data&&data.session);return;}
+  if(c==='session_not_found'||c==='session_expired'||c==='bad_jwt'||c==='refresh_token_not_found'||e.name==='AuthSessionMissingError'){await cpLienRefuse();return;}
+  if(c==='same_password'){msg.textContent='C\'est déjà le mot de passe de ce compte. « Annuler », puis connecte-toi avec ; ou choisis-en un autre.';return;}
+  if(c==='weak_password'||e.name==='AuthWeakPasswordError'){msg.textContent=cpMdpFaible(e);return;}
+  /* HYPOTHÈSE (02/01/2027, à trancher sur TEST) : le réglage Supabase « mot de passe actuel demandé » pourrait refuser un changement fait par un lien */
+  if(/current_password|reauthentication|invalid_credentials/.test(c)||/current password|reauthenticat/i.test(String(e.message||''))){
+    msg.textContent='Ton mot de passe n\'a PAS changé : Supabase réclame aussi l\'ancien, même avec un lien. C\'est un réglage du projet (Authentication, « Require current password »). Coupe-le, puis redemande un lien.';return;}
+  msg.textContent=e.status===429?'Trop d\'essais : attends quelques minutes.':'Ton mot de passe n\'a pas changé : le serveur a refusé (HTTP '+(e.status||'?')+').';}
+/* « Annuler » : la session du lien et celle de CET appareil sont fermées ; les autres appareils et les données d'ici ne sont pas touchés */
+async function cpLienMdpFermer(){_cpDeconnexionVoulue=true;
+  try{await cpSessionFermerIci('abandon du lien');
+    const k=sb&&sb.auth&&sb.auth.storageKey;if(k)[k,k+'-user'].forEach(x=>{sessionStorage.removeItem(x);localStorage.removeItem(x);});
+  }catch(e){cpAuthJournal('abandon du lien',e);}
+  finally{_cpDeconnexionVoulue=false;cpLienPoser('');SESS=null;
+    if(location.hash)try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){console.warn('ClimPilot (PETITS-4) adresse du lien :',e&&e.name);}}}
+async function cpLienMdpAbandon(){cpLienMdpVider();await cpLienMdpFermer();_cpCloud='login';document.getElementById('logMsg').textContent='';showLogin();cloudLbl('non connecté');}
+/* lien expiré, déjà utilisé ou refusé : écran de connexion. Un appareil déjà connecté le reste (sa session n'est pas celle du lien) */
+async function cpLienRefuse(){
+  const k=sb.auth.storageKey;if(k)[k,k+'-user'].forEach(x=>sessionStorage.removeItem(x));
+  if(cpLienMdp()){cpLienPoser('');
+    if(location.hash)history.replaceState(history.state,'',location.pathname+location.search);}
+  cpLienMdpVider();_cpCloud='login';showLogin();cloudLbl('non connecté');
+  let deja=false;try{const {data}=await sb.auth.getSession();deja=!!(data&&data.session);}catch(e){cpAuthJournal('lecture de la session',e);}
+  document.getElementById('logMsg').textContent='Ce lien a expiré ou a déjà servi.';
+  cpLoginInfo('Pour en recevoir un nouveau : tape ton adresse e-mail, puis « Mot de passe oublié ? ».'+(deja?' Cet appareil est encore connecté : recharge la page pour reprendre sans changer de mot de passe.':''));}
+/* réussite, « Continuer ici » : la session du lien devient celle de l'appareil, puis reprise normale (code compris) */
+async function cpLienMdpContinuer(){
+  if(cpLienMdp()!=='fait')return;
+  try{const k=sb.auth.storageKey;if(k)[k,k+'-user'].forEach(x=>{const v=sessionStorage.getItem(x);if(v!=null)localStorage.setItem(x,v);else localStorage.removeItem(x);sessionStorage.removeItem(x);});}
+  catch(e){cpAuthJournal('session gardée sur cet appareil',e);document.getElementById('logMsg').textContent='Mot de passe changé, mais cet appareil ne garde pas la connexion : recharge la page et connecte-toi.';return;}
+  cpLienPoser('');cpLoginFermer();_cpCloud='demarrage';await cpCloudReprendre();}
 
 /* ---------- QR code fabriqué dans l'appli (norme ISO/IEC 18004 : mode octets, correction M, versions 1 à 40, masque choisi par pénalité) ----------
    Aucune bibliothèque, aucune image distante : l'image est un SVG en data: (img-src data: déjà permis par la CSP de S, inchangée).

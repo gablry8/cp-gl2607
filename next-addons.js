@@ -24,7 +24,7 @@
   const nxDays=(a,b)=>Math.ceil((new Date(b)-new Date(a))/86400000);
   const nxToday=()=>todayISO();
   const nxClone=o=>JSON.parse(JSON.stringify(o));
-  const nxGetClient=name=>(CLIENTS||[]).find(c=>cpNomCle(c.nom)===cpNomCle(name))||{};
+  const nxGetClient=name=>cpClientDe(name)||{};
 
   let nxTasks=nxLoad(NX_KEYS.tasks,[]);
   let nxTrash=nxLoad(NX_KEYS.trash,[]);
@@ -135,7 +135,7 @@
     (LOC||[]).forEach(l=>{let m=0;try{m=Math.round(computeLoc(l).totalHT*100)/100;}catch(e){}
       if(l.num)docs.push({num:l.num,type:'Contrat location',date:l.dateDebut||'',client:l.cNom||'—',montant:m,statut:({reserve:'Réservé',encours:'En cours',rendu:'Rendue'})[l.statut]||l.statut,open:"go('loc')"});
       if(l.fac)docs.push({num:l.fac.num,type:'Facture',stype:'Facture (location)',date:l.fac.date||'',client:l.cNom||'—',montant:l.fac.montant,statut:l.fac.payeLe?'✔ Payée':'⌛ À encaisser',open:"go('loc')"});});
-    (CTR||[]).forEach(c=>{(c.facs||[]).forEach(f=>{docs.push({num:f.num,type:'Facture',stype:'Facture (entretien '+f.annee+')',date:f.date||'',client:c.clientNom||'—',montant:f.montant,statut:f.payeLe?'✔ Payée':'⌛ À encaisser',open:"go('contrats')"});});});
+    (CTR||[]).forEach(c=>{(c.facs||[]).forEach(f=>{docs.push({num:f.num,type:'Facture',stype:'Facture (entretien '+f.annee+')',date:f.date||'',client:f.client||c.clientNom||'—',montant:f.montant,statut:f.payeLe?'✔ Payée':'⌛ À encaisser',open:"go('contrats')"});});});
     (typeof FLU!=='undefined'?FLU:[]).forEach(f=>docs.push({num:f.num||'',type:'Fiche fluides',date:f.date||'',client:f.client||'—',montant:null,statut:'',open:"go('fluides')"}));
     try{if(typeof window.nxDocsExtra==='function')return window.nxDocsExtra(docs);}catch(e){}
     return docs;
@@ -221,7 +221,7 @@
   /* mêmes écrans que les lignes du registre : le devis, l'intervention, la liste des locations, celle des contrats */
   function nxDocsOuvrir(kind,id){if(kind==='devis')openDevis(id);else if(kind==='dep')openDep(id);else go(kind==='loc'?'loc':'contrats');}
   /* la tuile du tableau de bord, « Objectifs » et « Ma journée » ouvrent cette liste, sans recherche restée d'avant */
-  function nxDocsAEncaisser(){window._nxDocsTy='du';window._nxDocsQ='';window._nxDocsMax=0;go('nx_docs');window.scrollTo(0,0);document.body.scrollTop=0;} /* sur téléphone, c'est <body> qui défile */
+  function nxDocsAEncaisser(){window._nxDocsTy='du';window._nxDocsQ='';window._nxDocsMax=0;go('nx_docs');cpDefiler(0);}
   /* partout ailleurs (menu, recherche d'écran, « voir le registre ») : registre entier, sans le type ni la recherche restés dans la page */
   function nxDocsEntier(){const t=document.getElementById('nxDocsType');if(t)t.value='';clearTimeout(window._nxDocsT);window._nxDocsQ='';window._nxDocsMax=0;}
   function nxDocsNorm(s){ return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); }
@@ -592,12 +592,27 @@
   const NX_OCR_SRI='sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
   function nxOcrChemins(){const b=new URL('vendor/',location.href).href;return {workerPath:b+'tesseract-worker-5.1.1.min.js',corePath:b+'tesseract-core',langPath:b+'tessdata'};}
   function nxLoadTesseract(){return new Promise((resolve,reject)=>{if(window.Tesseract)return resolve(window.Tesseract);const s=document.createElement('script');s.src='vendor/tesseract-5.1.1.min.js';s.integrity=NX_OCR_SRI;s.onload=()=>resolve(window.Tesseract);s.onerror=()=>reject(new Error('Module OCR indisponible (fichier vendor/tesseract-5.1.1.min.js absent ou abîmé : recharge l\'appli)'));document.head.appendChild(s);});}
+  /* PETITS-4 (02/01/2027) — les fluides des listes de l'appli, écrits comme elles. Lu « R32 », « R-32 », « R 32 », « R 410 A » ; deux fluides différents sur la plaque = vide */
+  const NX_FLUIDES=['R32','R410A','R407C','R404A','R134a','R290','R600a','R448A','R449A','R452A','R454B','R513A','R744','R1234yf','R22'];
+  function nxFluideLu(t){
+    const vus=new Set();
+    NX_FLUIDES.forEach(f=>{const m=f.match(/^R(\d+)(\D*)$/),fin=m[2]?'[\\s-]?'+m[2]:'';
+      /* écrit séparé : pas un morceau de référence (« AB-R-32-5 ») ni une mesure (« R 32 mm ») */
+      if(new RegExp('\\b'+f+'\\b','i').test(t)||new RegExp('(?:^|[^A-Z0-9\\-/.])R ?[-–—]? ?'+m[1]+fin+'(?![A-Z0-9]|[-/.][A-Z0-9]| ?(?:mm|cm|m|a|v|w|kw|hz|bar|k?pa|mpa|db|°)\\b)','i').test(t))vus.add(f);});
+    return vus.size===1?[...vus][0]:'';}
+  /* valeur écrite après une étiquette : les mots d'étiquette (« NAME », « No. ») sont sautés ; sans chiffre, mesure ou fluide = douteux, on passe à l'étiquette suivante */
+  function nxValeurApres(t,cles,min){
+    const re=new RegExp('(?:^|[^A-Za-zÀ-ÿ0-9])(?:'+cles+')(?![a-zà-ÿ])((?:[\\s:#./-]*(?:name|nom|number|num[ée]ro|num|no|nr|n[°o]|code|ref|unit|unité)(?![A-Za-zÀ-ÿ0-9]))*)[\\s:#.°-]*([A-Z0-9][A-Z0-9\\-/.]*)','gi');
+    let m;while((m=re.exec(t))){const v=m[2].replace(/[-/.]+$/,'');
+      if(v.length>=min&&/\d/.test(v)&&!nxFluideLu(v)&&!/^[\d.,/-]+(?:v|w|kw|hz|a|kg|g|bar|k?pa|mpa|btu|db|mm)$/i.test(v)&&!/^\d{2,3}[-/]\d{2,3}$/.test(v)&&!/^ip[x\d]\d$/i.test(v))return v;
+      re.lastIndex=m.index+Math.max(1,m[0].length-m[2].length);}
+    return '';}
   function nxParseOCR(text,type){
     const clean=String(text||'').replace(/\r/g,' '),one=clean.replace(/\s+/g,' ').trim(),out={raw:clean};
-    const fluid=one.match(/\b(R(?:32|410A|407C|404A|134A|290|600A|448A|449A|452A|1234YF))\b/i);if(fluid)out.fluide=fluid[1].toUpperCase();
+    const fluide=nxFluideLu(one);if(fluide)out.fluide=fluide;
     const charge=one.match(/(?:charge|refrigerant|réfrigérant|factory\s*charge)[^\d]{0,25}([0-9]+[,.][0-9]+)\s*(?:kg|KG)/i)||one.match(/([0-9]+[,.][0-9]+)\s*kg/i);if(charge)out.charge=Number(charge[1].replace(',','.'));
-    const serial=one.match(/(?:serial|s\/?n|n[°o]\s*(?:de\s*)?série|serie)[\s:#-]*([A-Z0-9][A-Z0-9\-/.]{3,})/i);if(serial)out.serie=serial[1];
-    const model=one.match(/(?:model|modèle|modele|type|réf(?:érence)?|reference)[\s:#-]*([A-Z0-9][A-Z0-9\-/.]{2,})/i);if(model)out.modele=model[1].trim();
+    const serie=nxValeurApres(one,'serial|s\\/?n|n[°o]\\s*(?:de\\s*)?série|série|serie',4);if(serie)out.serie=serie;
+    const modele=nxValeurApres(one,'model|modèle|modele|type|réf(?:érence)?|reference',3);if(modele)out.modele=modele;
     const known=['Daikin','Mitsubishi Electric','Mitsubishi Heavy','Samsung','Atlantic','Fujitsu','Hitachi','Toshiba','Panasonic','LG','Carrier','Trane','Technibel','Airwell','Dantherm','BioCool','Obera'];const brand=known.find(b=>nxNorm(one).includes(nxNorm(b)));if(brand)out.marque=brand;
     const date=one.match(/\b([0-3]?\d)[/.\-]([01]?\d)[/.\-](20\d{2})\b/);if(date)out.date=date[3]+'-'+date[2].padStart(2,'0')+'-'+date[1].padStart(2,'0');
     if(type==='achat'){
@@ -621,8 +636,8 @@
     if(type==='fluide')box.insertAdjacentHTML('beforeend','<button class="btn-next-accent" style="width:100%;margin-top:12px" onclick="nxApplyOcrFluide()">Créer la fiche fluide avec ces données</button>');
     if(type==='achat')box.insertAdjacentHTML('beforeend','<div class="warnbox" style="margin-top:12px">Le montant est proposé uniquement. Vérifie la facture puis saisis-le dans « Réalité terrain » du chantier concerné.</div>');
   }
-  function nxApplyOcrEquip(){openEquip();const m={marque:'eq_marque',modele:'eq_modele',serie:'eq_serie',fluide:'eq_fluide',charge:'eq_charge',date:'eq_date'};Object.entries(m).forEach(([k,id])=>{if(nxOcrParsed[k]!=null&&document.getElementById(id))document.getElementById(id).value=nxOcrParsed[k];});nxToast('Champs préremplis — vérifie puis enregistre','ok');}
-  function nxApplyOcrFluide(){openFlu();const m={client:'fl_client',fluide:'fl_fluide',charge:'fl_charge',qv:'fl_qv',qrt:'fl_qrt',date:'fl_date'};Object.entries(m).forEach(([k,id])=>{if(nxOcrParsed[k]!=null&&document.getElementById(id))document.getElementById(id).value=nxOcrParsed[k];});if(nxOcrParsed.modele||nxOcrParsed.serie)document.getElementById('fl_desc').value=[nxOcrParsed.marque,nxOcrParsed.modele,nxOcrParsed.serie].filter(Boolean).join(' — ');nxToast('Fiche préremplie — contrôle obligatoire avant enregistrement','ok');}
+  function nxApplyOcrEquip(){openEquip();const m={marque:'eq_marque',modele:'eq_modele',serie:'eq_serie',fluide:'eq_fluide',charge:'eq_charge',date:'eq_date'};Object.entries(m).forEach(([k,id])=>{if(nxOcrParsed[k]!=null&&document.getElementById(id))document.getElementById(id).value=k==='fluide'?cpFluOption(nxOcrParsed[k],id):nxOcrParsed[k];});nxToast('Champs préremplis — vérifie puis enregistre','ok');}
+  function nxApplyOcrFluide(){openFlu();const m={client:'fl_client',fluide:'fl_fluide',charge:'fl_charge',qv:'fl_qv',qrt:'fl_qrt',date:'fl_date'};Object.entries(m).forEach(([k,id])=>{if(nxOcrParsed[k]!=null&&document.getElementById(id))document.getElementById(id).value=k==='fluide'?cpFluOption(nxOcrParsed[k],id):nxOcrParsed[k];});if(nxOcrParsed.modele||nxOcrParsed.serie)document.getElementById('fl_desc').value=[nxOcrParsed.marque,nxOcrParsed.modele,nxOcrParsed.serie].filter(Boolean).join(' — ');nxToast('Fiche préremplie — contrôle obligatoire avant enregistrement','ok');}
   Object.assign(window,{nxRunOCR,nxApplyOcrEquip,nxApplyOcrFluide});
 
   /* ---------- Scanner contextuel : conserve le formulaire métier ouvert ---------- */
@@ -656,9 +671,9 @@
   function nxApplyContextOCR(){
     const values={};document.querySelectorAll('#nxCtxOcrFound [data-nx-ocr-field]').forEach(e=>values[e.dataset.nxOcrField]=e.value.trim());
     if(nxScanContext.target==='equip'){
-      const map={marque:'eq_marque',modele:'eq_modele',serie:'eq_serie',fluide:'eq_fluide',charge:'eq_charge'};Object.entries(map).forEach(([k,id])=>{const e=document.getElementById(id);if(e&&values[k]!=='')e.value=values[k];});
+      const map={marque:'eq_marque',modele:'eq_modele',serie:'eq_serie',fluide:'eq_fluide',charge:'eq_charge'};Object.entries(map).forEach(([k,id])=>{const e=document.getElementById(id);if(e&&values[k]!=='')e.value=k==='fluide'?cpFluOption(nxFluideLu(values[k])||values[k],id):values[k];});
     }else{
-      const desc=[values.marque,values.modele,values.serie&&'SN '+values.serie].filter(Boolean).join(' — '),d=document.getElementById('fl_desc'),fluid=document.getElementById('fl_fluide'),charge=document.getElementById('fl_charge');if(d&&desc)d.value=desc;if(fluid&&values.fluide)fluid.value=values.fluide.toUpperCase();if(charge&&values.charge!=='')charge.value=String(values.charge).replace(',','.');
+      const desc=[values.marque,values.modele,values.serie&&'SN '+values.serie].filter(Boolean).join(' — '),d=document.getElementById('fl_desc'),fluid=document.getElementById('fl_fluide'),charge=document.getElementById('fl_charge');if(d&&desc)d.value=desc;if(fluid&&values.fluide)fluid.value=cpFluOption(nxFluideLu(values.fluide)||values.fluide);if(charge&&values.charge!=='')charge.value=String(values.charge).replace(',','.');
       const sel=document.getElementById('fl_equip');if(sel)sel.value='';
     }
     nxCloseContextScanner();nxToast('Plaque préremplie — contrôle obligatoire avant enregistrement','ok');
