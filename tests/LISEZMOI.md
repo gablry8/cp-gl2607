@@ -484,3 +484,14 @@ l'adresse de fonction est écrite en dur) : elles sont servies par une simulatio
   - **AK1d** : `next-avoir.js` arrive après le cœur, on l'attend.
   - **AO4, déconnexion** : se déconnecter recharge la page. On attend la page neuve, au lieu de 700 ms fixes.
 - **suiteK-fiscal.mjs**, « Profil modifié » (02/01/2027) : joué dans une page à part, horloge figée sur `REF`. À la vraie date, l'ACRE de son profil d'essai finit le 30/06/2027.
+
+## PETITS-4 (02/01/2027)
+- **suiteAR-petits-4.mjs** (≈ 4 min, 3 essais de front ; banc `banc-appareils.mjs`, horloge tirée de `REF`, données fictives, PC et iPhone 390 × 664) : les lots 1 à 5 de `docs/PETITS4-COMPTE-RENDU.md`.
+  Inscrite dans `run-all.sh`, `isolation/rapport.mjs` (`resAR.json`) et la liste WebKit. `CP_AR_PARTIES=1,4` ne joue que ces parties : le numéro est celui du lot.
+  - `portrait(A, nom)` (AR3) lit tout ce que l'appli retrouve d'un client. Le test compare le portrait **avant** et **après** le changement de nom : un nouvel endroit qui relie par le nom s'ajoute là.
+  - AR3e : pour fusionner, un appareil doit avoir **quitté l'éditeur**. Sinon la fusion attend (c'est voulu) et les deux appareils restent différents.
+  - AR4 : `S.auth.lien(appareil).adresse` fabrique l'adresse d'un lien « mot de passe oublié » ; `S.auth.demandes` garde ce que l'appli a demandé ; `options.lienSansActuel = false` joue le refus « mot de passe actuel demandé » (hypothèse).
+  - AR4v joue le **vrai** supabase-js embarqué : c'est lui qui lit l'adresse, l'efface et range la session.
+  - AR5 : `nxParseOCR` n'est pas publique. Le test passe par la vraie fenêtre « Scanner la plaque », avec un moteur de lecture qui rend le texte voulu.
+- **faux-auth.mjs** : `createClient(…, { auth: { storage } })`, `initialize()`, `resetPasswordForEmail()` et l'arrivée par `#access_token=…&type=recovery`, comme la bibliothèque.
+- **AK2c** attend `cpEmissionBranchee`. `calme()` rend la main après 10 s, même si l'émission n'est pas branchée : ne pas s'y fier seul sur une machine lente.
